@@ -14,7 +14,7 @@ import { nowAbs, residentsOf, type Save, type Resident } from '../core/store.js'
 import type { WorldDef, Stance, ActionDef } from '../core/world.js';
 import { getWorld } from '../core/world.js';
 import { STANCES, type Seat, type TitleRec } from '../core/industry.js';
-import { onDay, onAction, onRelease, onWrap, stanceLink, industryLink, performingLink, engineActions, sceneLines } from './hooks.js';
+import { onDay, onAction, onRelease, onWrap, stanceLink, industryLink, performingLink, engineActions, sceneLines, workSeats } from './hooks.js';
 import { industryOn, peekInd, indOf, outOf, fameOf, fameWords, familyOf, familyLearns, stanceBridge, metPeople, FAME } from './fame.js';
 import { exampleOf } from './dayplan.js';
 import { needsOf, ownStyle } from './intimacy.js';
@@ -84,6 +84,9 @@ export function baseStance(g: Save, w: WorldDef, who: string, seat: Seat = 'perf
     const perform = set?.perform ?? profileStance(g, who);
     if (seat === 'perform') return perform;
     if (seat === 'direct') return atMost(set?.direct ?? (perform === 'no' ? 'uneasy' : 'fine'), 'uneasy');
+    // (night bars) the bars are a seat of their own: the world's word, else from the profile (sim/nightlife.ts reads
+    // which bar you work at to weigh it)
+    if (seat === 'night') return set?.night ?? profileStance(g, who);
     return perform === 'no' ? 'uneasy' : 'fine';
 }
 /** Their stance on a seat now, softened (two steps a stance). */
@@ -106,21 +109,31 @@ export function performingNow(g: Save, w: WorldDef): boolean {
     const since = sincePerformed(g);
     return since === null || since < seasonDays(g);
 }
-/** The seat a stance is about now: performing, else directing, else a label; null with none. */
+/** The industry's seat a stance is about now: performing, else directing, else a label; null with none. */
 export function activeSeat(g: Save, w: WorldDef): Seat | null {
     if (performingNow(g, w)) return 'perform';
     if (industryLink.holds(g, w, 'seat', 'direct')) return 'direct';
     if (industryLink.holds(g, w, 'seat', 'label')) return 'label';
     return null;
 }
+// the industry is the first source of work people have a stance on (hooks.ts's workSeats; the night bars add theirs)
+workSeats.unshift({ id: 'industry', on: (g, w) => industryOn(g, w), seat: activeSeat });
+/** The seat a stance is about now, from the first source that's on and holds one (the industry's first); null with
+ *  none, or with every source off. */
+export function seatNow(g: Save, w: WorldDef): Seat | null {
+    for (const s of workSeats) { if (!s.on(g, w)) continue; const seat = s.seat(g, w); if (seat) return seat; }
+    return null;
+}
+/** Is any source of work people have a stance on on (its system and adult content)? */
+export const stancesOn = (g: Save, w: WorldDef | null | undefined): w is WorldDef => !!w && workSeats.some(s => s.on(g, w));
 /** Do they know of your work? */
 export const knows = (g: Save, who: string) => !!peekRec(g, who)?.knows;
 /** How their stance applies now (null: it doesn't: they don't know, you hold no seat, or the system or adult is off). */
 export function applied(g: Save, w: WorldDef | null | undefined, who: string): Applied | null {
-    if (!industryOn(g, w)) return null;
+    if (!stancesOn(g, w)) return null;
     const rec = peekRec(g, who);
     if (!rec?.knows) return null;
-    const seat = activeSeat(g, w);
+    const seat = seatNow(g, w);
     if (!seat) return null;
     const told = rec.told !== undefined && g.day - rec.told < seasonDays(g);
     let stance = stanceOf(g, w, who, seat);
@@ -339,7 +352,7 @@ onAction.push((g, w, a) => {
 
 /* ---------- what the AI is told ---------- */
 
-const SEAT_WORDS: Record<Seat, string> = { perform: 'work in adult video', direct: 'directing adult video', label: 'adult video label', stills: 'stills photography for adult video' };   // (stills: never a stance's seat, activeSeat)
+const SEAT_WORDS: Record<Seat, string> = { perform: 'work in adult video', direct: 'directing adult video', label: 'adult video label', stills: 'stills photography for adult video', night: 'work at the night bars' };   // (stills: never a stance's seat, activeSeat)
 /** For each person here who knows: their stance in words ("Kaho is uneasy about {{user}}'s work in adult video"), and
  *  an ex who left over it once it has lifted. */
 export function stanceLines(g: Save, w: WorldDef, present: Resident[]): string[] {

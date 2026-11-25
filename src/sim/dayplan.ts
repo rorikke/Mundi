@@ -26,6 +26,7 @@ import { saveSeed } from './relations.js';
 import { ties } from './living.js';
 import { npcCareer, npcPath, setNpcPath, pathTo, trackOf } from './work.js';
 import { npcRank } from './longlife.js';
+import { nightPeopleOf } from '../core/nightwork.js';
 import { homeIdAt, visSig } from './visitors.js';
 
 const H = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
@@ -45,7 +46,9 @@ export function exampleOf(w: WorldDef, r: Resident): ExampleCharacter | null {
     const ex = (tag ? w.cast.examples.find(e => exampleTag(w, e) === tag) : undefined) ?? w.cast.examples.find(e => e.name === r.name)
         // (adult industry) a job-only performer on a set is no example of the world's, but her roster entry has the same
         // shape (her outfits, `wear` and its `from`), so what she wears follows the same rules
-        ?? (r.onset ? (w.industry?.roster ?? []).find(p => p.name === r.name) : undefined) ?? null;
+        ?? (r.onset ? (w.industry?.roster ?? []).find(p => p.name === r.name) : undefined)
+        // (night bars) someone who exists only at a bar: her entry in that bar job's night, the same shape
+        ?? (r.onset?.bar ? nightPeopleOf(w, r.onset.bar).find(p => p.name === r.name) : undefined) ?? null;
     m.set(k, ex);
     return ex;
 }

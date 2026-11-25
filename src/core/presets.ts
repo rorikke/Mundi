@@ -11,6 +11,7 @@ import { upgradeCollection } from './collection.js';
 import { upgradeTiers } from './tiers.js';
 import { upgradePhoto, upgradeStudios } from './photo.js';
 import { upgradeIndustry } from './industry.js';
+import { upgradeNight } from './nightwork.js';
 
 // Something the shop sells (catalogs.shop). Every field after `price` is optional, so older and user-made worlds read
 // as before; the defaults are read where they're used (`catOf`, `onlineOf`, `toldOf` in sim/shop.ts). The fields say
@@ -489,6 +490,8 @@ export function upgradeWorld(w: WorldDef): WorldDef {
     upgradeStudios(w);
     // (adult industry) the industry block and its fields elsewhere made safe; no key for a world without them
     upgradeIndustry(w);
+    // (night bars) a bar job's night and the people's visits made safe; nothing added where a world has none
+    upgradeNight(w);
     // storylines: their new fields made safe (no key is added where a world has none)
     for (const ex of w.cast?.examples ?? []) for (const t of ex.threads ?? []) upgradeThread(t);
     // (museum) people who unlock, and a street story's renown and damage: made safe where a world has them

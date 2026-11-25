@@ -113,9 +113,10 @@ export function upgradeIndustry(w: WorldDef) {
     for (const ex of w.cast?.examples ?? []) {
         const x: any = ex;
         if (!('stance' in x)) continue;
-        const s = obj(x.stance), perform = STANCES.includes(s?.perform) ? s.perform as Stance : undefined;
-        if (!perform) { delete x.stance; continue; }
-        x.stance = { perform, ...(STANCES.includes(s.direct) ? { direct: s.direct as Stance } : {}) };
+        // (night bars: `night` kept beside them; a stance with neither `perform` nor `night` is dropped)
+        const s = obj(x.stance), perform = STANCES.includes(s?.perform) ? s.perform as Stance : undefined, night = STANCES.includes(s?.night) ? s.night as Stance : undefined;
+        if (!perform && !night) { delete x.stance; continue; }
+        x.stance = { ...(perform ? { perform } : {}), ...(perform && STANCES.includes(s.direct) ? { direct: s.direct as Stance } : {}), ...(night ? { night } : {}) };
     }
     for (const v of w.ventures ?? []) { const ways: any = (v as any).ways; if (ways && 'when' in ways) { const c = when(ways.when); if (c) ways.when = c; else delete ways.when; } }
     if (!('industry' in w)) return;
@@ -145,8 +146,9 @@ export function upgradeIndustry(w: WorldDef) {
 
 /** A seat on a title: performing, directing, the label above it, or taking its stills (a photographer on the set of
  *  someone else's title, plans/industry-lens.md Part 1: no share of the sales, no fame as a performer, no stance
- *  about performing). */
-export type Seat = 'perform' | 'direct' | 'label' | 'stills';
+ *  about performing). (night bars) `night`: work at the night bars, a seat of its own for stances and recognition,
+ *  never one of a title's (plans/night-bars.md). */
+export type Seat = 'perform' | 'direct' | 'label' | 'stills' | 'night';
 /** How a scene went (the private moments' three results). */
 export type SceneGrade = 'great' | 'good' | 'poor';
 /** One part of a scene's roll, by name, as the photo shoot's parts (shown in a scene's result). */
