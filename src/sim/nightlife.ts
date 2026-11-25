@@ -22,7 +22,7 @@ import { nowAbs, residentsOf, type Save, type Resident } from '../core/store.js'
 import type { WorldDef, Occupation, Stance, ActionDef, NightDef } from '../core/world.js';
 import { STANCES } from '../core/industry.js';
 import { onDay, onLook, onAction, engineActions, sceneLines, workSeats } from './hooks.js';
-import { nightOn, peekNight, nightOf, barJobs, myNight, nightApi } from './nightwork.js';
+import { nightOn, peekNight, nightOf, barJobs, myNight, nightApi, nightRolls } from './nightwork.js';
 import {
     learn, knows, tell, startTalk, talkNow, answerTalk, openTalk, softenAll, appliedFor, stanceOf, nightBridge, peekLife, lifeOf,
     stanceRec, STANCE, type LifeStance, type TalkAnswer, type TalkCard,
@@ -286,6 +286,8 @@ export function nightsInARow(g: Save, w: WorldDef): number {
 }
 /** What a night's rolls lose now (sim/patrons.ts and sim/barnights.ts read it): 2 a night in a row over five. */
 export const nightBurnout = (g: Save, w: WorldDef) => NIGHTLIFE.burn * Math.max(0, nightsInARow(g, w) - NIGHTLIFE.row);
+// (merge) a worn-out night rolls worse (sim/nightwork.ts's night, sim/barnights.ts's event-night scenes)
+nightRolls.push((g, w) => -nightBurnout(g, w));
 
 /* ---------- day by day ---------- */
 

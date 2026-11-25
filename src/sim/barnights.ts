@@ -15,10 +15,10 @@
 // nothing here happens and nothing is written to the save.
 import { nowAbs, adultOn, type Save, type Resident } from '../core/store.js';
 import { WEEKDAY_IDS, exampleTag, type WorldDef, type NightPerson, type RosterPerson, type ActionDef, type BarEventDef, type BarSceneDef, type RequestDef, type NightDef, type Occupation } from '../core/world.js';
-import { nightOn, myNight, nightOf, peekNight, barOf, NIGHT_KEEP, type NightOffer } from './nightwork.js';
+import { nightOn, myNight, nightOf, peekNight, barOf, NIGHT_KEEP, nightScores, nightRolls, type NightOffer } from './nightwork.js';
 import { nightLink, engineActions, sceneLines, onLook, onHour, onDay, onRoll } from './hooks.js';
 import { dressRules, kindOf } from './dress.js';
-import { myJob, shiftOn, jobPlace, addPerf, hourlyPay, rankOf, type ShiftTime } from './work.js';
+import { myJob, shiftOn, jobPlace, addPerf, hourlyPay, rankOf, shiftCredit, type ShiftTime } from './work.js';
 import { trackOf } from './tracks.js';
 import { presentAt } from './people.js';
 import { rollBonus, rollD20 } from './dice.js';
@@ -268,6 +268,8 @@ export function rollNightScene(g: Save, w: WorldDef, l: LiveNight, i: number, rn
     }
     const mentor = mentorsOf(g, l.bar).find(r => atBar(g, w, l.place).some(x => x.avatar === r.avatar));
     if (mentor) add(`${mentor.name}'s notes`, BARNIGHTS.mentor);
+    // (the night's own rolls: burnout from too many nights in a row, sim/nightlife.ts)
+    add('Worn out', Math.min(0, nightRolls.reduce((n, f) => n + (f(g, w, l.bar) || 0), 0)));
     if (extra) parts.push(extra);
     const bonus = rollBonus(g, w, { skill, tags: ['night', l.ev, sc.kind].filter(Boolean) });
     const sum = parts.reduce((n, p) => n + p.add, 0), dc = nightDc(sc, i);
@@ -324,6 +326,8 @@ function inShift(g: Save, w: WorldDef, day: number, minutes: number): string[] {
 /** Minutes of a shift (by its day) spent on event-night scenes and requests, already paid and counted as shift time.
  *  (For sim/work.ts at the merge: lateness should not count them.) */
 export const nightPlayed = (g: Save, day: number) => peekBarNights(g)?.played?.[day] ?? 0;
+// (merge) the minutes played inside a shift count toward it: the rest of the shift isn't late for them (sim/work.ts)
+shiftCredit.push(nightPlayed);
 
 /** Plays the next scene here (the last one ends the night). */
 export function playNightScene(g: Save, w: WorldDef, rnd: () => number = Math.random): { lines: string[]; ai: string } {
@@ -369,6 +373,8 @@ export function endNight(g: Save, w: WorldDef, how: 'done' | 'left' | 'late' = '
 }
 /** The bar's event-night and request points in a month (ranking points: sim/patrons.ts adds them to the board through
  *  the `nightScores` hook list at the merge). `month`: sim/industry.ts's `monthOf` (a third of a season). */
+// (merge) the ranking sums these points with the nights' own (sim/nightwork.ts)
+nightScores.push((g, w, bar, month) => eventScore(g, w, bar, month));
 export function eventScore(g: Save, w: WorldDef, bar: string, month: number = monthOf(g)): number {
     if (!nightOn(g, w)) return 0;
     return peekBarNights(g)?.scores?.[bar]?.[String(month)] ?? 0;

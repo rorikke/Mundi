@@ -11,18 +11,18 @@ import { worldFile, getWorld, type WorldDef } from '../core/world.js';
 import { num, safeUrl } from '../core/safe.js';
 import { nightPeopleOf } from '../core/nightwork.js';
 import { nightApi, myNight, peekNight, type TonightView } from '../sim/nightwork.js';
+import { takeRequest, refuseRequest } from '../sim/barnights.js';
 import { thumb } from '../st/bridge.js';
 import { ACT } from './reg.js';
 
 /* ---------- the calls the merge fills in ---------- */
 
-/** What a request's buttons call. Session B's `takeRequest`/`refuseRequest` (sim/barnights.ts) go here at the merge
- *  (`tonightActs.take = (g, w, id) => takeRequest(g, w, id)…`): each answers with the line to show ('' for none). Until
- *  then they do nothing, so the panel can be drawn and tested before the engine is there. */
+/** What a request's buttons call: sim/barnights.ts's `takeRequest`/`refuseRequest`, each answering with the line to
+ *  show ('' for none). A hook object, so a test can put its own in. */
 export const tonightActs: {
     take: (g: Save, w: WorldDef, id: string) => string;
     refuse: (g: Save, w: WorldDef, id: string) => string;
-} = { take: () => '', refuse: () => '' };
+} = { take: (g, w, id) => takeRequest(g, w, id).text, refuse: (g, w, id) => refuseRequest(g, w, id).text };
 
 /* ---------- the night's card ---------- */
 

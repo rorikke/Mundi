@@ -235,7 +235,7 @@ function overtimeRoom(g: Save, w: WorldDef, o: Occupation): number {
 export function canWork(g: Save, w: WorldDef, o: Occupation): { kind: 'shift' | 'overtime' | 'none'; shift?: ShiftTime; early?: boolean; late?: boolean; why?: string; hours?: number } {
     o = trackOf(g, o);
     const s = shiftNow(g, w, o), now = nowAbs(g), grace = workRules(g, w).grace;
-    if (s) return { kind: 'shift', shift: s, early: now < s.start, late: grace !== null && now > s.latest + grace };
+    if (s) return { kind: 'shift', shift: s, early: now < s.start, late: grace !== null && now - shiftCredit.reduce((n, f) => n + (f(g, s.day) || 0), 0) > s.latest + grace };
     const j = jobOf(g);
     if (noShiftsIn(g, w, o)) return { kind: 'none', why: shiftlessApp(g, w)!.text };
     if (o.overtime && isOpen(g, o) && j?.extraDay !== g.day && !(j?.start !== undefined && g.day < j.start)) {   // one overtime shift a day
@@ -699,6 +699,9 @@ const OVERTIME_PAY = 0.25;
 /** (night bars) What else a shift's end brings, after its pay and performance (`(g, w, job, hours)` → lines): a bar
  *  shift's night (sim/nightwork.ts, only for a job with a night). Filled in by them so this file needn't load them. */
 export const shiftEnds: ((g: Save, w: WorldDef, o: Occupation, hours: number) => string[])[] = [];
+/** Minutes of a shift's day already worked inside it some other way (the night bars' event-night parts,
+ *  sim/barnights.ts), taken off the time a late start is measured by. */
+export const shiftCredit: ((g: Save, day: number) => number)[] = [];
 // `hours`: a shorter shift (leaving early for a date): pay, tiredness and progress are for the hours worked.
 export function workShift(g: Save, w: WorldDef, mode: WorkMode = 'normal', hours?: number): string[] {
     const j = jobOf(g); const o = myJob(g, w);
