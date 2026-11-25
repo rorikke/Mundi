@@ -1,6 +1,7 @@
 // The Calendar's agenda: a strip of the next seven days, and the chosen day with everything in it in time order: your
 // shifts and classes, plans with people (and photo shoots), what's on in town, festivals, weddings of people you know,
-// bills coming due, Lens briefs due, a degree's finals and its first term; in adult video (adult content and the industry on), your shoot days, releases, an
+// bills coming due, Lens briefs due, a degree's finals and its first term; the night bars' event nights and booked
+// requests (adult content and the night bars on); in adult video (adult content and the industry on), your shoot days, releases, an
 // edit's last day and the monthly test. Each opens where you act on it. It reads the engine and moves nothing; the
 // buttons are the ones the other apps already have.
 import { esc, nowAbs, notify, adultOn, type Save } from '../core/store.js';
@@ -22,6 +23,7 @@ import { billList, billAmount, billName, owed, daysLeft, billsApp } from '../sim
 import { peekPhoto, briefOf, photoOn } from '../sim/photo.js';
 import { industryOn, inIndustry } from '../sim/industry.js';
 import { titlesView, offersView, TITLES } from '../sim/titles.js';
+import { nightAgenda } from '../sim/barnights.js';
 import { icon } from './icons.js';
 import { waitGoBtn } from './waitgo.js';
 import { ACT } from './reg.js';
@@ -66,6 +68,9 @@ export function dayItems(g: Save, w: WorldDef, d: number): Item[] {
                 : live ? '' : `${going ? waitGoBtn({ kind: 'event', id: x.key }) : ''}<button class="mu-ghost" data-act="ce-go" data-key="${esc(x.key)}">${esc(going ? tr('✓ Going') : tr("I'll go"))}</button>` });
     }
     if (industryOn(g, w)) industryItems(g, w, d, out);
+    // (night bars) an event night on your shift at the bar, the requests booked for the day (both open the Work app)
+    for (const x of nightAgenda(g, w, d)) out.push({ from: x.from, ...(x.to ? { to: x.to } : {}), ...(x.allDay ? { allDay: true } : {}), kind: x.kind, icon: x.kind === 'barnight' ? 'star' : 'calendar', emoji: x.kind === 'barnight' ? '🍸' : '🌙',
+        title: x.title, titleData: true, sub: x.allDay ? x.sub : `${span(x.from, x.to)} · ${x.sub}`, done: x.done, tap: 'data-act="ph-go" data-app="jobs"' });
     // festivals, weddings, bills and briefs: all day (an adult festival, such as the industry's expo, only with adult content on)
     for (const x of festivalsAhead(g, w, DAYS).filter(x => x.day <= d && d < x.day + (x.f.days ?? 1) && (!x.f.adult || adultOn(g))))
         out.push({ from: start, allDay: true, kind: 'festival', icon: 'sparkles', emoji: x.f.icon || '🎊', title: x.f.name, titleData: true, sub: x.f.desc ?? '' });
