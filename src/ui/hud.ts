@@ -49,7 +49,7 @@ import { customActionRow, customModalHtml } from './custom.js';
 import { doingHtml } from './doing.js';
 import { apptActions, apptReminderHtml, conflictHtml } from './appts.js';
 import { social, isWith, withYou, giftable, giveKeepsake, keepsakesOf, giftsForSale, buyKeepsake, giftPrice } from '../sim/social.js';
-import { sleepHere, bookedHere, nightPrice } from '../sim/stays.js';
+import { sleepHere, bookedHere, nightPrice, napOffered, napWhy } from '../sim/stays.js';
 import { refreshPrompt } from '../sim/prompt.js';
 import { bumpHtml } from './bump.js';
 import { newPeopleHtml } from './newpeople.js';
@@ -257,6 +257,7 @@ function actsColumn(g: Save, w: WorldDef) {
         ...jobs.map(o => `<button class="mh-act mh-glass" data-act="apply" data-id="${esc(o.id)}" ${missingCourses(g, w, o).length || triedToday(g, o.id, o, traitsOf(g)) || !interviewChance(g, o, traitsOf(g)) ? 'aria-disabled="true"' : ''}><i>${icon('briefcase')}</i><b>Apply: ${esc(o.name)}</b><small>${missingCourses(g, w, o).length ? `${lex(w, 'needsCourse')}: ${esc(missingCourses(g, w, o).join(', '))}` : `${money(w, payOf(g, o.ranks[0].pay))}/h · ${interviewChance(g, o, traitsOf(g)) ? `interview 🎲 ${interviewChance(g, o, traitsOf(g))}%` : 'out of your reach for now'}${(() => { const s = interviewSkill(g, o); return s ? ` · ${esc(skillName(w, s.id))} ${s.level} helps` : ''; })()}`}</small></button>`),
         ...(atHome && lockedOut(g) ? [`<button class="mh-act mh-glass is-warn" data-act="ph-open-bills"><i>${icon('home')}</i><b>${lex(w, 'lockedOutShort')}</b><small>${lex(w, 'lockedOutHint', appRef(w, 'homes'), money(w, toGetBackIn(g, w, 'rent')))}</small></button>`] : []),
         ...((atHome && !lockedOut(g)) || g.player.loc === SECOND_HOME_ID || stayHere(g) ? [`<button class="mh-act mh-glass" data-act="sleep"><i>${icon('moon')}</i><b>Sleep until morning</b><small>${atHome || g.player.loc === SECOND_HOME_ID ? 'Rest' : 'Staying the night here'}</small></button>`] : []),
+        ...(((atHome && !lockedOut(g)) || g.player.loc === SECOND_HOME_ID) && napOffered(g, w) ? [napRow(g, w)] : []),
         ...innRows(g, w, atHome),
         ...acts.map(a => `<button class="mh-act mh-glass ${a.outing ? 'is-outing' : ''}" data-act="do" data-id="${esc(a.id)}" ${canAfford(g, a) ? '' : 'aria-disabled="true" title="Not enough money"'}><i>${a.icon ?? ''}</i><b>${esc(a.label)}</b><small>${isScenario(w) ? '' : `${a.cost < 0 ? `+${money(w, -a.cost)}` : a.cost ? money(w, a.cost) : 'Free'} · `}${a.minutes} min${a.roll && !isScenario(w) ? ` · 🎲 ${chanceOf(g, a)}% chance` : ''}${trainedSkill(w, a)}${a.together && mates.length ? ` · with <span data-notr>${esc(mates.map(m => g.cast[m]?.name ?? '').join(', '))}</span>` : ''}</small></button>`),
         ...shopHereRows(g, w),
@@ -270,6 +271,12 @@ function actsColumn(g: Save, w: WorldDef) {
     return `<aside class="mh-acts ${open ? '' : 'is-closed'}" aria-label="Things to do">
         <button class="mh-acts-head mh-glass" data-act="dock-toggle">${icon(open ? 'up' : 'down')}<span>Things to do</span>${onPhone() ? `<em>${shownRows(html)}</em>` : ''}</button>
         ${open ? `<div class="mh-acts-list" data-keep="dock">${html}</div>` : ''}</aside>`;
+}
+
+// The day's nap at home (sim/stays.ts): shown while one is allowed, greyed out when you aren't tired.
+function napRow(g: Save, w: WorldDef): string {
+    const why = napWhy(g, w);
+    return `<button class="mh-act mh-glass" data-act="nap" ${why ? `aria-disabled="true" title="${esc(why)}"` : ''}><i>${icon('moon')}</i><b>Take a nap</b><small>${why ? 'Not tired enough' : '90 min · once a day'}</small></button>`;
 }
 
 // The rows a player sees: a slot with nothing to offer is empty and one slot may hold several rows, so the list's

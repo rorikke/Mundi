@@ -94,6 +94,14 @@ export function conflictHtml(g: Save, w: WorldDef): string {
         <small class="mu-muted">If you don't go, ${esc(r.name)} will wait an hour and won't be happy about it.</small></section></div>`;
 }
 
+/** When a nap of `mins` from now has to end: in time for a plan or a party it would run over (`at` itself otherwise). */
+export function napEnd(g: Save, w: WorldDef, mins: number): number {
+    const now = nowAbs(g), p = houseParty(g) as any, a = conflictWith(g, mins);
+    let at = now + mins;
+    if (partyConflict(g, mins)) at = Math.min(at, p.from);
+    if (a && !(a as any).okToSkip) at = Math.min(at, napUntil(g, w, a));
+    return at;
+}
 // When to wake up to get to a plan on time (what the trip there takes, from where you sleep).
 const napUntil = (g: Save, w: WorldDef, a: Appointment) => a.from - travelMinutes(g, w, g.player.loc, a.place);
 

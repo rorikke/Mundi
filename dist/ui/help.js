@@ -252,6 +252,7 @@ const topics = (w) => {
                 ['Actions take time', 'Each action shows its cost and how long it takes. The clock moves forward when you do it.'],
                 ['Talking takes time', 'Each message you send is a few minutes, a longer one a few more (☰ → This world → World sets how many, or turns it off).'],
                 ['Sleep', 'At home (or where you stay the night). The night ends the day: your diary is written and you see how the day went with everyone.'],
+                ['A nap', 'Once a day at home, between 9:00 and 20:00, when you are tired: an hour and a half that gives back some energy. It wakes you in time for your plans.'],
                 ['Let time pass', 'Click the clock: time jumps to the next part of the day.'],
                 ...(billList ? [['Rent and bills', `${billList} are weekly bills: pay them ${appRef(w, w ? billsApp(w) : 'homes')} (they turn red when due). One left unpaid for a week stops (or, for the rent, you are locked out of your home) until you pay what is overdue; you can pay part of a bill, and one that stopped owes no more weeks.`]] : []),
                 ['Difficulty', 'Easy, Normal or Hard (chosen when you start, changeable in ☰ → This world): it changes what work pays and what things cost.'],

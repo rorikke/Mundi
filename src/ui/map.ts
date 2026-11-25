@@ -9,7 +9,7 @@ import { hobbyNeed } from '../sim/hobbies.js';
 import { doAction, playsInScene, isPrivateAct } from '../sim/actions.js';
 import { bansNow, BAN_WORDS } from '../sim/caught.js';
 import { startInScene, finishFirst } from './sceneact.js';
-import { sleepHere, bookNight, bookedHere, nightMinutes, wakeUpAt, restAfterNight } from '../sim/stays.js';
+import { sleepHere, bookNight, bookedHere, nightMinutes, wakeUpAt, restAfterNight, restAfterNap, napWhy, NAP_MINUTES } from '../sim/stays.js';
 
 import { state, notify, esc, game, toast, saveGame, ROOT_ID, nowAbs, uiZoom, UI, residentsOf } from '../core/store.js';
 import { runPlans } from './plans.js';
@@ -38,7 +38,7 @@ import { presentAt, whereNow } from '../sim/people.js';
 import { writeDiary, diaryOn, markDayStart } from '../sim/diary.js';
 import { verdictNow, daySnapshot, dayChanges } from '../sim/verdict.js';
 import { openWork, diaryWaiting, diaryReady, showDayRecap, shiftLabel, nextRankLine, perfWord, askTrack } from './relui.js';
-import { askAboutPlans } from './appts.js';
+import { askAboutPlans, napEnd } from './appts.js';
 import { doing, isDoing } from './doing.js';
 import { stayOf } from './events.js';
 import { actionSound, lifeSound } from './sfx.js';
@@ -639,8 +639,9 @@ const sleepMinutes = (g: Save, w: WorldDef, inn: ReturnType<typeof sleepHere>) =
 
 // `wakeAt`: wake up at that moment (absolute minutes) instead of in the morning ("Sleep until the party"): a nap
 // rests you in proportion to how long it lasted, and the day goes on (no diary unless a new day began).
+// `nap`: the day's nap at home (sim/stays.ts), which rests you by its own rule.
 export const sleepUntil = (wakeAt: number) => sleep(wakeAt);
-async function sleep(wakeAt?: number) {
+async function sleep(wakeAt?: number, nap = false) {
     const { g, w } = ctxW();
     const stay = stayOf(g); const away = !!stay && stay.where === g.player.loc && g.player.loc !== playerHomeId;
     const inn = innHere(g, w, away);   // (E6) a capsule, a manga café, a ryokan…
@@ -662,16 +663,17 @@ async function sleep(wakeAt?: number) {
     g.asleep = false;
     // a bed away from home gives back part of a night at home (a capsule less than a ryokan); a nap, part of a night
     const rest = inn ? wakeUpAt(g, w, at, inn) : null;
-    restAfterNight(g, w, rest, rest || part < 0.5 ? 0 : sleepMood(g, w), part);   // (a good bed at home lifts the mood)
-    if (at === SECOND_HOME_ID && part >= 0.5) tallyEvent(g, 'night_away');   // (housing) the weekend place: a night away from home
-    if (isRpg(w) && part >= 0.75) longRest(g, w);   // RPG: a long rest (hit points, focus, preparing spells)
+    if (nap) restAfterNap(g, w, mins);
+    else restAfterNight(g, w, rest, rest || part < 0.5 ? 0 : sleepMood(g, w), part);   // (a good bed at home lifts the mood)
+    if (!nap && at === SECOND_HOME_ID && part >= 0.5) tallyEvent(g, 'night_away');   // (housing) the weekend place: a night away from home
+    if (!nap && isRpg(w) && part >= 0.75) longRest(g, w);   // RPG: a long rest (hit points, focus, preparing spells)
     msgs.forEach(m => toast(m, 'warn'));
     runPlans();
     saveGame();
     await syncScene();
     lifeSound('sleep');
     if (isScenario(w)) state.view = 'scene';   // Home: you wake up where you were
-    if (g.day === dayEnded) { showTransition('Rested', `${weekday(g.day)} · ${hm(g.minutes)}`, 'night'); notify(); return; }   // a nap: the same day goes on
+    if (g.day === dayEnded) { showTransition(nap ? 'After a nap' : 'Rested', `${weekday(g.day)} · ${hm(g.minutes)}`, 'night'); notify(); return; }   // a nap: the same day goes on
     showTransition(`Day ${g.day}`, weekday(g.day), 'night');
     notify();
     // the day becomes a diary entry (one AI call), while the night passes on screen; then how the day went with
@@ -747,6 +749,14 @@ Object.assign(ACT, {
         const mins = sleepMinutes(g, w, innHere(g, w, !!stay && stay.where === g.player.loc && g.player.loc !== playerHomeId));
         if (askAboutPlans(g, mins, 'sleep')) return;
         return sleep();
+    },
+    // the day's nap: an hour and a half, or less to wake up in time for a plan
+    nap: () => {
+        const { g, w } = ctxW();
+        const why = napWhy(g, w); if (why) { toast(why, 'info'); return; }
+        const at = napEnd(g, w, NAP_MINUTES);
+        if (at - nowAbs(g) < 30) { toast('No time for a nap before your plans.', 'info'); return; }
+        return sleep(at, true);
     },
     do: async (el) => {
         const { g, w } = ctxW();

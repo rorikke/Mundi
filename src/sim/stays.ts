@@ -6,7 +6,7 @@
 // the morning, and the shifts until then are sick days. You may still walk out; nothing waits for you.
 import { nowAbs, type Save } from '../core/store.js';
 import { addStatus } from './needs.js';
-import { isScenario, type WorldDef, type PlaceSleep } from '../core/world.js';
+import { isScenario, activeStatuses, type WorldDef, type PlaceSleep } from '../core/world.js';
 import { onHour, onLook } from './hooks.js';
 import { sickLeave } from './work.js';
 import { priceOf } from './bills.js';
@@ -132,4 +132,27 @@ export function restAfterNight(g: Save, w: WorldDef, rest: { share: number; mood
     for (const [id, v] of Object.entries({ hunger: -20, thirst: -25, hygiene: -25 })) addStatus(g, w, id, Math.round((k > 1 ? v / k : v) * part));
     const m = rest ? rest.mood : homeMood;
     if (m && part >= 0.5) addStatus(g, w, 'mood', m);
+}
+
+/* ---------- a nap at home ---------- */
+// Once a day, by day, in your own bed: an hour and a half that gives back a fixed amount of energy. (A night's share
+// for so short a sleep would be worth less than a coffee.) Only with energy in play (the needs system).
+export const NAP_MINUTES = 90;
+const NAP_ENERGY = 30, NAP_FROM = 9 * 60, NAP_UNTIL = 20 * 60, NAP_TIRED = 80;
+/** Whether a nap is offered now (energy in play, the day's hours, none yet today). */
+export const napOffered = (g: Save, w: WorldDef) =>
+    activeStatuses(w, g).some(s => s.id === 'energy') && g.minutes >= NAP_FROM && g.minutes < NAP_UNTIL && g.tick?.nap !== g.day;
+/** Why you can't nap now ('' when you can). */
+export function napWhy(g: Save, w: WorldDef): string {
+    if (!napOffered(g, w)) return 'You can nap once a day, between 9:00 and 20:00.';
+    return (g.player.stats.energy ?? 100) >= NAP_TIRED ? "You're not tired enough to nap." : '';
+}
+/** What a nap of `mins` gives back (its share of a full one when plans cut it short); marks the day's nap. */
+export function restAfterNap(g: Save, w: WorldDef, mins: number) {
+    g.tick ??= {}; g.tick.nap = g.day;
+    const part = Math.min(1, mins / NAP_MINUTES), tired = (g.player.stats.energy ?? 100) < 40;
+    addStatus(g, w, 'energy', Math.round(NAP_ENERGY * effectMul(g, w, 'rest', ['sleep', 'nap']) * part));
+    g.tick['decay:energy'] = nowAbs(g);   // the waking hours count again from now
+    if (tired && part >= 0.5) addStatus(g, w, 'mood', 3);   // (a nap when you needed one)
+    for (const [id, v] of Object.entries({ hunger: -5, thirst: -8, hygiene: -5 })) addStatus(g, w, id, Math.round(v * part));
 }
