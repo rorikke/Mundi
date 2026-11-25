@@ -33,8 +33,16 @@ const wordsOf = (text: string) => (text.match(/\S+/g) ?? []).length;
 const counts = (g: Save) => perMessage(g) && clockMode(g) !== 'live' && state.view === 'scene' && !sceneAct(g);
 
 let pending = 0;
+// lines Mundi sends for you that already spent their time (an action you did: map.ts), not counted as talk
+const done: string[] = [];
+const norm = (t: string) => t.replace(/\s+/g, ' ').trim();
+/** The next line you send with this text has already spent its time: it adds no minutes. */
+export function notTalk(text: string) { done.push(norm(text)); if (done.length > 5) done.shift(); }
+
 /** A line you sent (SillyTavern's MESSAGE_SENT): its minutes wait for the reply to end. Returns them (0: none). */
 export function chatSent(g: Save, m: any): number {
+    const own = done.indexOf(textOf(m));
+    if (own >= 0) { done.splice(own, 1); return 0; }
     if (!counts(g)) return 0;
     const fp = fpOf(m), seen: string[] = ((g as any).chatSeen ??= []);
     if (seen.includes(fp)) return 0;

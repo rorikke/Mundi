@@ -17,7 +17,8 @@ import { maybeBump, dropBump, BUMP } from './bump.js';
 import { withYou } from '../sim/social.js';
 import { approachOn } from '../sim/approach.js';
 import { gradeName } from '../sim/dice.js';
-import { setPrompt, sendCanned, cannedText, addUserLine } from '../st/bridge.js';
+import { setPrompt, sendText, cannedText, addUserLine } from '../st/bridge.js';
+import { notTalk } from '../sim/chattime.js';
 import { beforeTravel, beforeSleep } from '../sim/plans.js';
 import { getWorld, worldFile, systemOn, type WorldDef, isScenario } from '../core/world.js';
 import { openNow, pictureAt, entryDue, payEntry } from '../sim/daynight.js';
@@ -806,10 +807,11 @@ Object.assign(ACT, {
 // "The AI narrates what you do right away" (Settings → Game, on by default): the action goes into the chat as what you
 // do, and the people with you answer with how it goes (the hint above tells them the result). Done on your own, it
 // goes into the story without a reply: a narration would only retell what the screen already showed, with nothing
-// decided by it. (The hint stays for the next reply.)
+// decided by it. (The hint stays for the next reply.) The action already moved the clock, so its line isn't talk.
 async function narrateNow(g: Save, w: WorldDef, label: string) {
     if (state.view !== 'scene' || state.generating || UI().narrateActions === false) return;
-    const line = `*${label.charAt(0).toLowerCase()}${label.slice(1)}*`;
-    if (!approachOn(w) || withYou(g, w).length) { sendCanned(line); return; }
-    await addUserLine(await cannedText(line));
+    const line = await cannedText(`*${label.charAt(0).toLowerCase()}${label.slice(1)}*`);
+    notTalk(line);
+    if (!approachOn(w) || withYou(g, w).length) { sendText(line); return; }
+    await addUserLine(line);
 }
