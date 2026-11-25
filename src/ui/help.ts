@@ -340,6 +340,7 @@ const topics = (w: WorldDef | null): Topic[] => {
             ...(goalsOn ? [[app('goals'), 'Your life goal, its steps and the goals you could follow; its Rewards tab spends your life points.'] as [string, string]] : []),
             ...(modern ? [['Settings', 'Change the wallpaper: a picture from your computer, a link, or your gallery.'] as [string, string]] : []),
             ...(modern ? [['Unfold', 'The button next to ✕ makes the phone twice as wide: Messages and People show the list and what it opens side by side. Back goes one step back; the bar at the bottom goes home.'] as [string, string]] : []),
+            ...(modern ? [['Other side', 'The button before Unfold moves the phone to the other side of the screen, so it stays clear of what you are doing.'] as [string, string]] : []),
         ] },
     ...(goalsOn ? [<Topic>{ id: 'goals', icon: 'star', title: 'Life goals and life points', intro: `Like in The Sims: follow one life goal at a time, ${appRef(w, 'goals')}. Nothing is required; a goal gives your days a direction, and finishing it gives you something for good.`,
         items: [

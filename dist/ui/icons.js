@@ -34,6 +34,9 @@ const P = {
     // the phone unfolding to twice its width, and folding back
     unfold: '<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M5 9l-3 3 3 3M19 9l3 3-3 3"/>',
     fold: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M6.5 10l2 2-2 2M17.5 10l-2 2 2 2"/>',
+    // the phone moving to the other side of the screen
+    sideL: '<rect x="13" y="4" width="8" height="16" rx="2"/><path d="M10 12H3M6 9l-3 3 3 3"/>',
+    sideR: '<rect x="3" y="4" width="8" height="16" rx="2"/><path d="M14 12h7M18 9l3 3-3 3"/>',
     upload: '<path d="M12 16V4M7 9l5-5 5 5M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/>',
     sort: '<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>',
     download: '<path d="M12 4v12M7 11l5 5 5-5M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/>',

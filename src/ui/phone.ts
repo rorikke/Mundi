@@ -217,6 +217,8 @@ function openApp(app: App) {
 
 // A computer only: on a phone's screen the phone already fills it.
 const isWide = () => !!(settings() as any).phoneWide && !document.getElementById('mundi-root')?.dataset.mobile;
+// On the left of the screen instead of the right (a setting, like unfolded): the scene's buttons stay reachable.
+const onLeft = () => !!(settings() as any).phoneLeft;
 // Unfolded, a list and the view it opens show together: the conversation next to Messages, the person next to People.
 const PAIRS: Partial<Record<App, App>> = { messages: 'messages', thread: 'messages', people: 'people', person: 'people' };
 function pairHtml(g: Save, w: WorldDef, list: App): string {
@@ -851,12 +853,14 @@ export function phoneHtml(): string {
     // data-keep: the phone keeps its identity when the screen is redrawn (a dialog opening right before it is never
     // taken for it, which rebuilt the phone and replayed its slide-in). The screen's key changes with the app, so an app
     // opens at its top instead of where the last one was scrolled to.
-    // No frame around the screen: the status bar holds the time and the buttons (unfold, close), the bar at the bottom
-    // goes to the home screen.
-    const bg = wallpaper();
-    return `<div class="mu-phone ${P.closing ? 'is-closing' : ''} ${wide ? 'is-wide' : ''} ${bg ? 'has-bg' : ''}" data-keep="phone" role="dialog" aria-label="Phone" style="${bg ? `--ph-bg:${esc(cssUrl(bg))}` : ''}"><div class="mu-ph-status">
+    // No frame around the screen: the status bar holds the time and the buttons (other side, unfold, close), the bar at
+    // the bottom goes to the home screen.
+    const bg = wallpaper(), left = onLeft();
+    const sideWord = left ? 'Move the phone to the right' : 'Move the phone to the left';
+    return `<div class="mu-phone ${P.closing ? 'is-closing' : ''} ${wide ? 'is-wide' : ''} ${left ? 'is-left' : ''} ${bg ? 'has-bg' : ''}" data-keep="phone" role="dialog" aria-label="Phone" style="${bg ? `--ph-bg:${esc(cssUrl(bg))}` : ''}"><div class="mu-ph-status">
             <span class="mu-ph-left"><b>${hm(g.minutes)}</b>${unread ? `<i class="mu-ph-notif" title="${unread}">${icon('chat')}</i>` : ''}</span>
             <span class="mu-ph-right">${SIGNAL}<span class="mu-ph-batt"><i><b></b></i></span>
+                <button class="mu-ph-sbtn mu-ph-side" data-act="ph-side" aria-label="${sideWord}" title="${sideWord}">${icon(left ? 'sideR' : 'sideL')}</button>
                 <button class="mu-ph-sbtn mu-ph-fold" data-act="ph-fold" aria-pressed="${wide}" aria-label="${wide ? 'Fold the phone' : 'Unfold the phone'}" title="${wide ? 'Fold the phone' : 'Unfold the phone'}">${icon(wide ? 'fold' : 'unfold')}</button>
                 <button class="mu-ph-sbtn" data-act="ph-close" aria-label="${esc(T('closeDevice'))}" title="${esc(T('closeDevice'))}">${icon('x')}</button></span></div>
         <div class="mu-ph-screen" data-keep="ph-screen-${esc(pair ?? P.app)}">${body}</div>
@@ -925,6 +929,7 @@ Object.assign(ACT, {
         openApp(v?.app ?? ((el.dataset.app as App) || 'home'));
     },
     'ph-fold': () => { (settings() as any).phoneWide = !(settings() as any).phoneWide; saveSettings(); notify(); },
+    'ph-side': () => { (settings() as any).phoneLeft = !(settings() as any).phoneLeft; saveSettings(); notify(); },
     // Spark
     'sp-look': (el) => { const g = game(); if (!g) return; const l = dating(g).profile.looking; const v = el.dataset.v!; const i = l.indexOf(v); i >= 0 ? l.splice(i, 1) : l.push(v); notify(); },
     'sp-int': (el) => { const g = game(); if (!g) return; const l = dating(g).profile.interests; const v = el.dataset.v!; const i = l.indexOf(v); i >= 0 ? l.splice(i, 1) : l.length < 5 && l.push(v); notify(); },
