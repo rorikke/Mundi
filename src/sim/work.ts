@@ -696,6 +696,9 @@ export const WORK_MODES: { id: WorkMode; name: string; desc: string; icon: strin
     { id: 'easy', name: 'Take it easy', desc: 'Less tiring, but your performance drops and the boss notices.', icon: '😌' },
 ];
 const OVERTIME_PAY = 0.25;
+/** (night bars) What else a shift's end brings, after its pay and performance (`(g, w, job, hours)` → lines): a bar
+ *  shift's night (sim/nightwork.ts, only for a job with a night). Filled in by them so this file needn't load them. */
+export const shiftEnds: ((g: Save, w: WorldDef, o: Occupation, hours: number) => string[])[] = [];
 // `hours`: a shorter shift (leaving early for a date): pay, tiredness and progress are for the hours worked.
 export function workShift(g: Save, w: WorldDef, mode: WorkMode = 'normal', hours?: number): string[] {
     const j = jobOf(g); const o = myJob(g, w);
@@ -745,6 +748,8 @@ export function workShift(g: Save, w: WorldDef, mode: WorkMode = 'normal', hours
         if (!g.player.job) return out;   // fired
         rollWorkEvent(g, w, o);
     }
+    // (night bars) a shift at a bar is a night: who came, its earning lines, a patron's moment (sim/nightwork.ts)
+    for (const f of shiftEnds) { out.push(...f(g, w, o, h)); if (!g.player.job) return out; }
     out.push(...tryPromote(g, w, o));
     if (pendingBranch(g, o) && !j.toldBranch) { j.toldBranch = j.rank; out.push(lex(w, 'choosePath', o.name)); }
     if (s) out.push(...askForDrinks(g, w, o, s.start, mates));
