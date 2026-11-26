@@ -2146,7 +2146,8 @@
    "tk_nightcollector",
    "tk_photographer",
    "tk_director",
-   "tk_label"
+   "tk_label",
+   "tk_firstweek"
   ],
   "rewards": [
    "omikuji",
