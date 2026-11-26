@@ -6,7 +6,8 @@
 // (sim/dress.ts) still call for what they did when it was asked, and a settle (leaving, sleeping, a verdict) ends it.
 // What someone can be in: what they have on and their own clothes, always; in a private place with adult content on,
 // naked, a half-undressed state of what they have on (kind `undressed`, or any outfit whose WearDef.from names it),
-// dressing back into what that's a state of, and lingerie (worn under their clothes, or under the outfits its `from`
+// dressing back into what that's a state of (and, once naked, half-undressed or in underwear, into anything they wore
+// earlier in the scene: they took it off here), and lingerie (worn under their clothes, or under the outfits its `from`
 // names); in public too, a `from` that
 // isn't adult and stays within how bold they go in public (a beach shirt taken off); any other outfit only where they
 // can change (their own home, or anywhere in a Home). Nothing here changes
@@ -57,6 +58,27 @@ export function storyOutfit(g, avatar, under) {
     }
     return undefined;
 }
+/** What someone wore earlier in the open scene, as its answers say (what they had on when asked and what each answer
+ *  left them in), newest first: only the answers since the codes last called for something else than `under`. */
+export function wornInScene(g, avatar, under) {
+    const out = [];
+    if (!storyDressOn(g))
+        return out;
+    const list = openMessages();
+    const add = (o) => { const x = String(o ?? ''); if (!out.some(y => same(x, y)))
+        out.push(x); };
+    for (let i = list.length - 1; i >= 0; i--) {
+        const r = readOf(list[i]);
+        if (!r || !Object.prototype.hasOwnProperty.call(r.at, avatar))
+            continue;
+        if ((r.under?.[avatar] ?? '') !== under)
+            break;
+        add(r.at[avatar]);
+        if (r.was && Object.prototype.hasOwnProperty.call(r.was, avatar))
+            add(r.was[avatar]);
+    }
+    return out;
+}
 // a card's own folder that's underwear rather than something to change into
 const LINGERIE = /lingerie|underwear|\bbra\b|panties|undies|briefs|boxers|negligee/i;
 // the outfits one is a state of, as the world says (null: it says nothing)
@@ -68,9 +90,9 @@ const fromSet = (d) => {
 // a half-undressed state that says nothing is one of their own clothes
 const fromOf = (d) => fromSet(d) ?? [OWN];
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
-/** The outfits someone could be in at the end of the next reply, what they have on first. Null: their folders are
- *  still being looked up. */
-export function optionsFor(g, w, r, current, have) {
+/** The outfits someone could be in at the end of the next reply, what they have on first. `worn`: what they wore
+ *  earlier in the scene (wornInScene()). Null: their folders are still being looked up. */
+export function optionsFor(g, w, r, current, have, worn = []) {
     const a = r.avatar;
     const adult = adultOn(g);
     const privateHere = adult && privateScene(g, w, scenePlace(g, w));
@@ -81,7 +103,8 @@ export function optionsFor(g, w, r, current, have) {
     // naked, half-undressed or in underwear: dressing again partly is possible from there too
     const bare = curKind === 'naked' || curKind === 'undressed' || curKind === 'lingerie';
     // what they have on is a state of (`from`): they can dress back into it (in public, only into what isn't adult)
-    const back = curKind === 'undressed' ? fromOf(cur) : fromSet(cur) ?? [];
+    // and naked, half-undressed or in underwear, back into anything they wore earlier in the scene (taken off here)
+    const back = [...(curKind === 'undressed' ? fromOf(cur) : fromSet(cur) ?? []), ...(bare ? worn : [])];
     // how bold they go in public: a `from` that stays within it (a beach shirt taken off) works anywhere
     const publicLevel = comfortFor(g, w, a);
     const label = (o) => o === OWN ? 'own clothes' : o === UNDRESSED ? 'naked' : o;
@@ -110,7 +133,7 @@ export function optionsFor(g, w, r, current, have) {
         const ad = d ? adultWear(d) : outfitLevel(g, w, a, o) >= 4;
         if (ad && !adult)
             continue;
-        // (from naked or underwear, only back into a state of their own clothes: what they took off isn't known)
+        // (from naked or underwear, only into a state of their own clothes, besides what they wore earlier: `back`)
         // Any outfit with a `from` (a sheer robe over a bikini taken off, a rope harness under a robe) is also a state
         // of those outfits, whatever its kind: in private, or anywhere when it isn't adult and stays within how bold
         // they go in public (a beach shirt taken off); and they can dress back into what it's a state of. Lingerie is
@@ -219,7 +242,7 @@ async function ask(g, w, m, fp, list) {
         if (r.avatar !== speaker && !named(text, r.name, all))
             continue;
         const current = outfitOf(r.avatar);
-        const options = optionsFor(g, w, r, current, have);
+        const options = optionsFor(g, w, r, current, have, wornInScene(g, r.avatar, codeFor(g, w, r.avatar)));
         if (!options) {
             looking = true;
             continue;
@@ -262,7 +285,8 @@ async function ask(g, w, m, fp, list) {
         return;
     }
     tries.delete(fp);
-    const read = { fp, at, under: Object.fromEntries(people.filter(p => p.avatar in at).map(p => [p.avatar, codeFor(g, w, p.avatar)])) };
+    const asked = people.filter(p => p.avatar in at);
+    const read = { fp, at, was: Object.fromEntries(asked.map(p => [p.avatar, p.current])), under: Object.fromEntries(asked.map(p => [p.avatar, codeFor(g, w, p.avatar)])) };
     const ad = people.filter(p => p.avatar in at && p.options.find(x => x.key === at[p.avatar])?.adult).map(p => p.avatar);
     if (ad.length)
         read.ad = ad;
