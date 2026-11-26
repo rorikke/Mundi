@@ -11,10 +11,21 @@ import { addRep } from './standing.js';
 import { personaName } from '../st/bridge.js';
 const on = (w) => systemOn(w, 'legends');
 export const legendsOf = (g) => (g.legends ??= []);
-const H = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-} return (h >>> 0) / 4294967296; };
+// (FNV-1a, then a final mix: without it, keys that differ only in their last characters, a tale's id and the day, came
+// out nearly equal, so a tale travelled or grew on every day of a run or on none)
+const H = (s) => {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+    }
+    h ^= h >>> 16;
+    h = Math.imul(h, 0x85ebca6b);
+    h ^= h >>> 13;
+    h = Math.imul(h, 0xc2b2ae35);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+};
 // The deeds that become legends: quests finished, fights won, titles, levels gained, unmaskings, factions founded.
 const LEGENDARY = /finished a quest|won a fight|was unmasked|founded|rose to|reached level|became a|miracle/;
 export const LEVELS = ['as it happened', 'a little embellished', 'greatly exaggerated', 'grown into a wild legend'];

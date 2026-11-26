@@ -8,7 +8,8 @@ import { breakOf } from './daylife.js';
 import { onHour, onDay } from './hooks.js';
 import { social, bondOf, bump, textFrom } from './social.js';
 import { quiet, personaName } from '../st/bridge.js';
-import { note } from './facts.js';
+import { note, facts, fill } from './facts.js';
+import { exampleOf } from './dayplan.js';
 import { playerHomeId } from './places.js';
 import { homeSpot, takenHomes, homeKey, normalizeHomes } from './homes.js';
 import { partnersOf, setStatus, fr, ro, gain, lose, attracted } from './rel.js';
@@ -94,7 +95,55 @@ function neighborHour(g, w) {
 const pickThing = (w, v) => { const list = w.style === 'medieval' || (w.kind ?? '').toLowerCase().includes('medieval') ? ['a cup of flour', 'a hammer', 'some candles', 'a ladder', 'a pot'] : ['some sugar', 'a drill', 'a ladder', 'a phone charger', 'a pan']; return list[Math.floor(v * list.length)]; };
 // (museum) the museum's curator keeps the job the museum gave them while they hold it: no offer elsewhere, no quitting
 // for a dream (asked or decided on their own), so the museum keeps its curator
-const keepsJob = (w, r) => { const m = w.collection?.museum; return !!m?.curator && !!m.curatorJob && r.occupation === m.curatorJob && (r.name === m.curator || r.name.split(/\s+/)[0] === m.curator); };
+// Who a dilemma never moves out of a job: the museum's curator, and anyone the world names (its people keep their jobs,
+// as the weekly change in sim/living.ts already leaves them; their own storylines may still move them, and
+// `anchored: false` lets one change like anyone). A mentor quitting by chance left careers with nobody at the counter.
+export const keepsJob = (w, r) => {
+    const m = w.collection?.museum;
+    if (m?.curator && m.curatorJob && r.occupation === m.curatorJob && (r.name === m.curator || r.name.split(/\s+/)[0] === m.curator))
+        return true;
+    const ex = exampleOf(w, r);
+    return !!ex && ex.anchored !== false;
+};
+// the dilemmas' facts (the job one shares its words with sim/living.ts's weekly change, which never moves a named person)
+const QUIT_FACT = '{0} quit the job to follow a dream.', TOOK_FACT = '{0} started a new job: {1}.';
+/** What the history says when one of the world's people goes back to the job a dilemma took them from. */
+export const REJOIN_FACT = { quit: '{0} went back to work as {1}: the dream needed savings first.', took: '{0} went back to work as {1}: the other job didn\'t work out.' };
+/** (schema 11) The world's named people a dilemma moved out of their job, before named people were kept out of them, go
+ *  back to the job their world gives them: only when that dilemma is the last word on it (what it left still stands:
+ *  no job after quitting, the job it gave), so a storyline's job, a room rented to them or a job chosen at the start
+ *  stays. A line in the history for each (kind `life`); returns the lines for the player, for those back at the job
+ *  the player works (a dilemma's fact long gone from the history is not found: nobody moves then). */
+export function settleRejoin(g, w) {
+    if (!systemOn(w, 'jobs'))
+        return [];
+    const list = facts(g), tell = [];
+    for (const r of Object.values(g.cast)) {
+        if (r.gone || r.onset)
+            continue;
+        const ex = exampleOf(w, r), job = ex?.occupation ? w.occupations.find(o => o.id === ex.occupation) : undefined;
+        if (!ex || ex.anchored === false || !job || r.occupation === job.id)
+            continue;
+        let last;
+        for (let i = list.length - 1; i >= 0 && !last; i--) {
+            const f = list[i];
+            if ((f.t === QUIT_FACT || f.t === TOOK_FACT) && f.who?.includes(r.avatar))
+                last = f;
+        }
+        if (!last)
+            continue;
+        const still = last.t === QUIT_FACT ? !r.occupation : !!r.occupation && w.occupations.find(o => o.id === r.occupation)?.name === last.a?.[1];
+        if (!still)
+            continue;
+        const t = last.t === QUIT_FACT ? REJOIN_FACT.quit : REJOIN_FACT.took;
+        r.occupation = job.id;
+        delete (g.living?.ranks ?? {})[r.avatar];
+        note(g, t, [r.name, job.name], [r.avatar], job.place || `home:${r.avatar}`, 'life');
+        if (g.player.job?.id === job.id)
+            tell.push(fill(t, [r.name, job.name]));
+    }
+    return tell;
+}
 const others = (g, r) => residentsOf(g).filter(x => x.avatar !== r.avatar && !isKid(g, x.avatar));
 const DILEMMAS = [
     { id: 'job', yes: 'Take it', no: 'Stay where you are',
