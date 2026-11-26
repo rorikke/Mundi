@@ -406,6 +406,8 @@ const serviceWords = (g, it) => `${it.name} (${serviceLeft(daysLeft(g, it.id))})
 // (housing) a home's adult fixtures (a bedroom suite) are adult things of yours too, told under the same rules; their
 // `ai` is a noun phrase (the home's line lists fixtures), so it stands for their name here
 const fixtureList = (w) => (Array.isArray(w.homes?.fixtures) ? w.homes.fixtures : []).filter(f => !!f?.id);
+// The name of what an action needs (`needsItem`): a shop item or a home's fixture (the home bar), else its id.
+export const neededName = (w, id) => [...shopItems(w), ...fixtureList(w)].find(x => x.id === id)?.name ?? id;
 const isFixtureOf = (w, it) => fixtureList(w).some(f => f.id === it.id);
 const thingName = (w, it) => (isFixtureOf(w, it) ? it.ai?.trim().replace(/[.!]$/, '') || it.name : it.name);
 function adultThings(g, w) {
