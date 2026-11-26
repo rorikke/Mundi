@@ -196,7 +196,7 @@ moves up one, since those careers have a new first rank. Your old trait lists ar
 ## Life goals and life points
 
 A life goal is something you work toward over a few weeks of play: get rich, find love, become a regular, make it in
-Tokyo. You follow one at a time, it moves in steps, and finishing it gives you a **perk** that stays with you for good.
+Tokyo. You follow one at a time (two, with a reward for good), it moves in steps, and finishing it gives you a **perk** that stays with you for good.
 Steps and goals also earn **life points**, which you spend in a small shop.
 
 ### Following a goal
@@ -271,6 +271,12 @@ own](#a-café-of-your-own), and *Mentor* through [training together](#training-t
 | Change a trait | swap a personality or interest trait (your persona card is updated) | 500 |
 | Skip a step | the current step counts as done; never the last one, once per goal, and it pays no points | 400 |
 | A second chance | one storyline that didn't end well begins again from the start: the secret stays known, what its ending changed stays, someone it took away comes back, and Tokyo memories follows how it ends next time | 1,000 |
+| One more interest | room for one more interest, for good, picked when you buy it; it counts wherever interests do (your mood, the traits a job likes, dating matches) | 1,000 |
+| A second life goal | follow two goals at once, for good: each counts its own steps and pays its own points and perk | 3,000 |
+
+- **The two for good** give room, not numbers, and are bought once. With two goals followed, picking a third asks which
+  one it replaces (that one is paused, as when you switch), and Skip a step or the daruma asks which goal it's for, once
+  for each.
 
 - **Tokyo's shrines** sell their own, at Sensō-ji, Meiji Jingū, Kanda Myōjin and Tsukimi Inari: an *omikuji* (a lucky
   week, 500), four *omamori* charms for love, study, health and work (a week each, 300), a *daruma* that doubles the

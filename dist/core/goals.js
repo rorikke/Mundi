@@ -38,8 +38,10 @@ export const FOLDED_GOALS = { fit: 'athlete' };
  *  game) `dealer` (a missing piece you pick comes with the dealer's next visit, at the asked price), `auction` (one more
  *  lot at the next sale: a missing piece you pick), `restore` (everything in the museum's workshop ready tomorrow, the
  *  fee as it was), `tenant` (each home you let has a tenant every week for a season); `redo` (one of someone's storylines
- *  that didn't end well begins again: sim/threads.ts). None of them lowers a price. */
-export const REWARD_KINDS = ['boost', 'refill', 'nudge', 'clear', 'fresh', 'forgive', 'invite', 'quiet', 'insight', 'retrait', 'skip', 'rentfree', 'cleanslate', 'double', 'dealer', 'auction', 'restore', 'tenant', 'redo'];
+ *  that didn't end well begins again: sim/threads.ts). None of them lowers a price. Two are for good, and give room
+ *  rather than numbers: `traitslot` (one more trait in a group, `group`, interests by default, picked when bought:
+ *  sim/traits.ts) and `goalslot` (a second life goal followed at once: sim/goals.ts). */
+export const REWARD_KINDS = ['boost', 'refill', 'nudge', 'clear', 'fresh', 'forgive', 'invite', 'quiet', 'insight', 'retrait', 'skip', 'rentfree', 'cleanslate', 'double', 'dealer', 'auction', 'restore', 'tenant', 'redo', 'traitslot', 'goalslot'];
 /** One-off kinds that act on a museum piece you pick. */
 export const PIECE_KINDS = ['dealer', 'auction'];
 /** One-off kinds that act on a person you pick. */
@@ -170,6 +172,9 @@ export const GENERAL_REWARDS = [
     { id: 'changetrait', name: 'Change a trait', icon: '🎭', desc: 'Swap a personality or interest trait.', price: 500, kind: 'retrait' },
     { id: 'secondchance', name: 'A second chance', icon: '🔁', desc: "One storyline that didn't end well begins again from the start. What its ending changed stays, but someone it took away comes back.", price: 1000, kind: 'redo', needs: ['living'] },
     { id: 'skipstep', name: 'Skip a step', icon: '⏭️', desc: 'The current step of your goal counts as done (never the last).', price: 400, kind: 'skip', limit: { per: 'goal' } },
+    // for good: room, not numbers (dear on purpose: a goal pays about 600)
+    { id: 'interestslot', name: 'One more interest', icon: '✨', desc: 'Room for one more interest, picked now and yours for good. It counts wherever interests do: your mood, the traits a job likes, dating matches.', price: 1000, kind: 'traitslot', group: 'interests', limit: { per: 'ever' } },
+    { id: 'goalslot', name: 'A second life goal', icon: '🎯', desc: 'Follow two life goals at once, for good: each counts its own steps and pays its own points and perk.', price: 3000, kind: 'goalslot', limit: { per: 'ever' } },
 ];
 /* ---------- a world's goals and rewards ---------- */
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -239,7 +244,7 @@ function cleanReward(x) {
     const lim = isObj(x.limit) ? clean({ per: ['day', 'week', 'season', 'year', 'goal', 'ever'].includes(x.limit.per) ? x.limit.per : undefined, n: nums(x.limit.n), person: x.limit.person === true ? true : undefined }) : undefined;
     const days = nums(x.days) !== undefined ? Math.max(BOOST_DAYS.min, Math.min(BOOST_DAYS.max, Math.round(x.days))) : undefined;
     return clean({ ...x, price: Math.max(0, Math.round(nums(x.price) ?? 0)), effects: x.effects !== undefined ? cleanEffects(x.effects, BOOST_LIMITS) : undefined, days, limit: lim && Object.keys(lim).length ? lim : undefined,
-        roles: strs(x.roles), needs: strs(x.needs), adult: x.adult === true ? true : undefined });
+        roles: strs(x.roles), needs: strs(x.needs), adult: x.adult === true ? true : undefined, group: str(x.group) });
 }
 const cleanNames = (v) => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, n]) => typeof n === 'string' && n)) : undefined);
 /** A world's `goals` made safe: bad entries dropped, perks inside the perk limits. Nothing there: undefined. */

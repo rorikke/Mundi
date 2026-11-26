@@ -852,7 +852,9 @@ export interface PerkDef { name: string; desc?: string; effects: EffectDef[]; wa
 export interface RewardDef { id: string; name: string; icon?: string; /** a picture shown instead of the icon */ pic?: string; desc?: string; price: number; kind: string; effects?: EffectDef[]; days?: number; need?: string;
     limit?: RewardLimit; roles?: string[]; when?: string; needs?: string[]; adult?: boolean;
     /** An `insight` item kept to these questions (`heart`, `view`, `secret`, `bed`); missing: all of them. */
-    questions?: string[] }
+    questions?: string[];
+    /** A `traitslot` item's trait group (`interests`, `personality`); missing: interests. */
+    group?: string }
 export interface RewardLimit { per?: 'day' | 'week' | 'season' | 'year' | 'goal' | 'ever'; n?: number; person?: boolean }
 /** A world's life goals beside the general ones: `off` (general goals it doesn't offer), `names` (general goals renamed:
  *  id → name; the rest of the goal still comes from the engine), `add` (its own goals; one with a general goal's id

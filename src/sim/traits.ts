@@ -2,7 +2,8 @@
 // on the game's numbers, through the effects engine), interests (doing something that fits one lifts your mood a
 // little more) and, with adult content and Desire in play, the Drive (how fast Desire drains and what a night gives:
 // sim/drive.ts uses it). Also what the AI is told about you every turn, swapping a trait later (life goals' "Change a
-// trait"), and `settleTraits`, which brings a save made under the old rules (every trait a flat bonus, courses and
+// trait"), one more trait in a group bought for good (the rewards shop's One more interest: `addTraitSlot`), and
+// `settleTraits`, which brings a save made under the old rules (every trait a flat bonus, courses and
 // goals handing out traits) onto the new ones once its world is known.
 import { adultOn, type Save } from '../core/store.js';
 import { systemOn, activeStatuses, getWorld, type WorldDef, type TraitGroup } from '../core/world.js';
@@ -239,6 +240,32 @@ export function swapTrait(g: Save, w: WorldDef, groupId: string, from: string, t
     mine[i] = to;
     note(g, '{u} changed: no longer {0}, now {1}.', [from.toLowerCase(), to.toLowerCase()], [], g.player.loc, 'skill');
     return { ok: true, text: `You are no longer ${from.toLowerCase()}. You are now ${to.toLowerCase()}.` };
+}
+
+/** Places bought beyond a group's `max` (the rewards shop's One more interest), for one group or all of them. */
+export function traitSlots(g: Save, groupId?: string): number {
+    const s = g.player.traitSlots ?? {};
+    const one = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
+    return groupId ? one(s[groupId]) : Object.values(s).reduce((a: number, n) => a + one(n), 0);
+}
+/** How many traits of this group you may have: its `max`, and the places you bought for it. */
+export const traitMax = (g: Save, grp: TraitGroup): number => grp.max + traitSlots(g, grp.id);
+/** The traits one more place in this group could take now (none you have, none that clashes with yours). */
+export function slotOptions(g: Save, w: WorldDef, grp: TraitGroup): string[] {
+    const mine = traitNames(g);
+    return groupOptions(g, grp).filter(o => !mine.includes(o) && !clashOf(w, o, mine));
+}
+/** One more place in a group, for good, and the trait that fills it (strengths are skill levels: never). */
+export function addTraitSlot(g: Save, w: WorldDef, groupId: string, to: string): { ok: boolean; text: string } {
+    const grp = (w.sheet?.traits ?? []).find(x => x.id === groupId);
+    if (!grp || strengthGroups(w).includes(grp)) return { ok: false, text: 'There is no room to make there.' };
+    if (!slotOptions(g, w, grp).includes(to)) return { ok: false, text: traitNames(g).includes(to) ? `You already are ${to.toLowerCase()}.` : `${to} is not something you can take.` };
+    const traits = (g.player.traits ??= {}) as Record<string, string[]>;
+    (traits[groupId] ??= []).push(to);
+    const s = (g.player.traitSlots ??= {});
+    s[groupId] = traitSlots(g, groupId) + 1;
+    note(g, groupId === 'interests' ? '{u} took up a new interest: {0}.' : '{u} has become {0}.', [to.toLowerCase()], [], g.player.loc, 'skill');
+    return { ok: true, text: groupId === 'interests' ? `A new interest for good: ${to}.` : `You are now ${to.toLowerCase()}, for good.` };
 }
 
 /* ---------- a save from before: the new rules ---------- */

@@ -13,11 +13,14 @@
 // piece you pick, on the ask's terms or as one more lot: sim/market.ts), the workshop's priority (everything in the
 // museum's workshop ready tomorrow, the fee as it was: sim/museum.ts) and a good tenant (sim/letting.ts): none lowers a
 // price. A second chance begins again one of someone's storylines that didn't end well (`redoThread()` in
-// sim/threads.ts). What the AI hears is a fact, as for anything else that happens.
+// sim/threads.ts). Two are for good and give room, not numbers: One more interest (a trait group's place and the trait
+// in it: `addTraitSlot()` in sim/traits.ts) and A second life goal (sim/goals.ts through `goalLink`). With two goals
+// followed, Skip a step and the daruma ask which goal; a limit per goal counts for each. What the AI hears is a fact,
+// as for anything else that happens.
 // All of it belongs to the `goals` system: with it off the shop is empty.
 import { nowAbs, adultOk, adultOn, type Save, type Resident, residentsOf } from '../core/store.js';
 import { systemOn, activeStatuses, placeIs, type WorldDef, type RewardDef } from '../core/world.js';
-import { rewardsOf, isOwnReward, isSystemNeed, PERSON_KINDS, PIECE_KINDS } from '../core/goals.js';
+import { rewardsOf, isOwnReward, isSystemNeed, goalOf, PERSON_KINDS, PIECE_KINDS } from '../core/goals.js';
 import { goalLink } from './hooks.js';
 import { pointsState, pointsOf, spendPoints, yearOf, whileSkipping, type Bought } from './points.js';
 import { liftBan } from './caught.js';
@@ -40,7 +43,7 @@ import { inviteSoon, invitesDue, wantOf } from './initiative.js';
 import { approvalOf, approve, rumorsAboutYou, quietRumor, type Rumor } from './living.js';
 import { threadsOf, threadStates, advanceThreads, revealThread, goneFromMap, redoable, redoThread } from './threads.js';
 import { exampleOf, secretCouple } from './dayplan.js';
-import { swapTrait, traitNames, strengthGroups, groupOptions, isAdultTrait } from './traits.js';
+import { swapTrait, traitNames, strengthGroups, groupOptions, isAdultTrait, addTraitSlot, slotOptions } from './traits.js';
 import { refreshPersona } from './game.js';
 import { skipBills, billsToPay } from './bills.js';
 import { cleanSlate, slateToClean } from './work.js';
@@ -51,8 +54,9 @@ import { nextMonday } from './owning.js';
 import { toLet } from './housing.js';
 
 /** What an item needs picked before it's bought: a person (with `meter` for the Nudge and `question` for Insight), a
- *  trait, a rumor. */
-export type RewardPick = 'person' | 'trait' | 'rumor' | 'piece';
+ *  trait to swap, a rumor, a museum piece, the trait for a new place (`newtrait`), which goal (`goal`: Skip a step and
+ *  the daruma while you follow two). */
+export type RewardPick = 'person' | 'trait' | 'rumor' | 'piece' | 'newtrait' | 'goal';
 /** An item as the Rewards tab shows it. `own`: the world's own item (not a general one). `limit`: its limit and how
  *  much of it is used now (`used` is left out for limits per person: see `peopleFor`). `ok`: it can be bought now (a
  *  person or choice still to pick aside); else `why`. */
@@ -63,12 +67,18 @@ export interface ShopItem {
 /** What the buyer picked: the person (an avatar), the Nudge's meter (`f` friendship, `r` romance), Insight's question,
  *  Change a trait's group with the trait to swap (`from`) and the new one (`to`), the rumor's id, A second chance's
  *  storyline (`thread`). */
-export interface RewardChoice { person?: string; meter?: Meter; question?: InsightId; group?: string; from?: string; to?: string; rumor?: string; /** (track 7) a museum piece */ piece?: string; thread?: string }
+export interface RewardChoice { person?: string; meter?: Meter; question?: InsightId; group?: string; from?: string; to?: string; rumor?: string; /** (track 7) a museum piece */ piece?: string; thread?: string;
+    /** the goal Skip a step or the daruma is for (one you follow) */ goal?: string }
 /** What buying did. `persona`: the persona card being written again (Change a trait). */
 export interface RewardResult { ok: boolean; lines: string[]; persona?: Promise<boolean> }
 
 const PER_WORDS: Record<string, string> = { day: 'today', week: 'this week', season: 'this season', year: 'this year', goal: 'for this goal', ever: '' };
-const pickOf = (kind: string): RewardPick | null => ((PERSON_KINDS as string[]).includes(kind) ? 'person' : (PIECE_KINDS as string[]).includes(kind) ? 'piece' : kind === 'retrait' ? 'trait' : kind === 'quiet' ? 'rumor' : null);
+const pickOf = (kind: string): RewardPick | null => ((PERSON_KINDS as string[]).includes(kind) ? 'person' : (PIECE_KINDS as string[]).includes(kind) ? 'piece' : kind === 'retrait' ? 'trait' : kind === 'quiet' ? 'rumor' : kind === 'traitslot' ? 'newtrait' : null);
+// Kinds that act on a goal you follow: with two followed, you pick which.
+const GOAL_KINDS = ['skip', 'double'];
+const pickFor = (g: Save, def: RewardDef): RewardPick | null => (GOAL_KINDS.includes(def.kind) && goalLink.followed(g).length > 1 ? 'goal' : pickOf(def.kind));
+// The trait group a `traitslot` item makes room in, if this world has it (never a strengths group).
+const slotGroup = (w: WorldDef, def: RewardDef) => { const id = def.group ?? 'interests', t = (w.sheet?.traits ?? []).find(x => x.id === id); return t && !strengthGroups(w).includes(t) ? t : null; };
 const shopOn = (g: Save, w: WorldDef | null | undefined): w is WorldDef => !!w && systemOn(w, 'goals') && !!g;
 // Needs it counts on that are needs (not systems) must be in play in this game.
 const inPlay = (g: Save, w: WorldDef, need: string) => activeStatuses(w, g).some(s => s.id === need);
@@ -76,7 +86,7 @@ const inPlay = (g: Save, w: WorldDef, need: string) => activeStatuses(w, g).some
 /** The items this game has (whether or not they can be bought now). */
 export function offeredRewards(g: Save, w: WorldDef | null | undefined): RewardDef[] {
     if (!shopOn(g, w)) return [];
-    return rewardsOf(w).filter(x => adultOk(g, x) && (x.kind !== 'refill' || (!!x.need && inPlay(g, w, x.need)))
+    return rewardsOf(w).filter(x => adultOk(g, x) && (x.kind !== 'refill' || (!!x.need && inPlay(g, w, x.need))) && (x.kind !== 'traitslot' || !!slotGroup(w, x))
         && (x.needs ?? []).every(n => isSystemNeed(n) || inPlay(g, w, n)));
 }
 
@@ -84,15 +94,16 @@ export function offeredRewards(g: Save, w: WorldDef | null | undefined): RewardD
 
 const week = (day: number) => Math.floor((Math.max(1, day) - 1) / 7);
 const season = (g: Save, day: number) => Math.floor((Math.max(1, day) - 1) / seasonDays(g));
-// Purchases that count against an item's limit now (for one person, when the limit is per person).
-function usedOf(g: Save, def: RewardDef, person?: string): number {
+// Purchases that count against an item's limit now (for one person, when the limit is per person; for one goal you
+// follow, when it's per goal: missing, the first).
+function usedOf(g: Save, def: RewardDef, person?: string, forGoal?: string): number {
     const lim = def.limit; if (!lim) return 0;
-    const per = lim.per ?? 'ever', goal = goalLink.active(g);
+    const per = lim.per ?? 'ever', goal = forGoal ?? goalLink.active(g);
     const same = (b: Bought) => per === 'day' ? b.day === g.day : per === 'week' ? week(b.day) === week(g.day) : per === 'season' ? season(g, b.day) === season(g, g.day)
         : per === 'year' ? yearOf(g, b.day) === yearOf(g) : per === 'goal' ? !!goal && b.goal === goal : true;
     return pointsState(g).bought.filter(b => b.id === def.id && (!lim.person || b.person === person) && same(b)).length;
 }
-const limitLeft = (g: Save, def: RewardDef, person?: string) => (def.limit ? (def.limit.n ?? 1) - usedOf(g, def, person) : Infinity);
+const limitLeft = (g: Save, def: RewardDef, person?: string, goal?: string) => (def.limit ? (def.limit.n ?? 1) - usedOf(g, def, person, goal) : Infinity);
 const againWords = (def: RewardDef) => { const p = def.limit?.per ?? 'ever'; return p === 'ever' ? 'Already used' : `Used up ${PER_WORDS[p]}`; };
 
 /* ---------- what each kind needs now ---------- */
@@ -102,12 +113,14 @@ const activeBoost = (g: Save, id: string) => boostsOf(g).some(b => b.id === id &
 function whyNot(g: Save, w: WorldDef, def: RewardDef): string | null {
     if (def.roles?.length && !def.roles.some(r => placeIs(placeOf(g, w, g.player.loc), r))) return `Only at a ${def.roles.join(' or ')}`;
     if (def.when && !whenHolds(g, w, def.when, { key: `reward|${def.id}` })) return 'Not now';
-    if (!def.limit?.person && limitLeft(g, def) <= 0) return againWords(def);
-    const k = def.kind;
+    const k = def.kind, perGoal = GOAL_KINDS.includes(k);
+    // (a goal kind's limit per goal is counted for each goal you follow, in `goalsFor`)
+    if (!def.limit?.person && !(perGoal && def.limit?.per === 'goal') && limitLeft(g, def) <= 0) return againWords(def);
+    if (k === 'goalslot' && goalLink.slots(g) >= 2) return 'Already yours';
     if (k === 'boost' && activeBoost(g, def.id)) return 'Still going';
     if (k === 'refill') { const s = activeStatuses(w, g).find(x => x.id === def.need); if (s && (g.player.stats[s.id] ?? s.start) >= s.max) return 'Already full'; }
-    if (k === 'skip' && !goalLink.canSkip(g, w)) return 'No step to skip';
-    if (k === 'double') { const goal = goalLink.active(g); if (!goal) return 'Pick a life goal first'; if (pointsState(g).double.includes(goal)) return 'Already for this goal'; }
+    if (perGoal) { const gs = goalsFor(g, w, def); if (!gs.length) return k === 'skip' ? 'No step to skip' : 'Pick a life goal first'; if (!gs.some(x => x.ok)) return gs[0].why ?? 'Not now'; }
+    if (k === 'traitslot') { const t = slotGroup(w, def); if (!t || !slotOptions(g, w, t).length) return 'Nothing left to take'; }
     if (k === 'cleanslate' && !slateToClean(g, w)) return 'Nothing to forget at work';
     if (k === 'rentfree' && !billsToPay(g, w).length) return 'Nothing to pay';
     // (track 7)
@@ -129,7 +142,7 @@ export function shopItems(g: Save, w: WorldDef | null | undefined): ShopItem[] {
     if (!shopOn(g, w)) return [];
     return offeredRewards(g, w).map(def => {
         const why = whyNot(g, w, def), lim = def.limit;
-        return { id: def.id, name: def.name, icon: def.icon ?? '🎁', desc: def.desc ?? '', price: def.price, kind: def.kind, own: isOwnReward(def.id), pick: pickOf(def.kind),
+        return { id: def.id, name: def.name, icon: def.icon ?? '🎁', desc: def.desc ?? '', price: def.price, kind: def.kind, own: isOwnReward(def.id), pick: pickFor(g, def),
             limit: lim ? { per: lim.per ?? 'ever', n: lim.n ?? 1, ...(lim.person ? {} : { used: usedOf(g, def) }), person: !!lim.person } : null,
             ok: !why, ...(why ? { why } : {}), def };
     });
@@ -190,6 +203,43 @@ export function piecesFor(g: Save, w: WorldDef | null | undefined, id: string): 
     if (!def || pickOf(def.kind) !== 'piece') return [];
     const list = def.kind === 'dealer' ? tippable(g, w) : earlyPieces(g, w);
     return list.map(p => ({ ...p, ok: true }));
+}
+
+/* ---------- a goal you follow (Skip a step, the daruma) ---------- */
+
+/** A goal you follow that an item can be for, or why not. */
+export interface RewardGoal { id: string; name: string; icon: string; ok: boolean; why?: string }
+// Why a goal item can't be for this goal now (null: it can): its limit per goal, then what the kind needs.
+function goalWhy(g: Save, w: WorldDef, def: RewardDef, goal: string): string | null {
+    if (def.limit?.per === 'goal' && !def.limit.person && limitLeft(g, def, undefined, goal) <= 0) return againWords(def);
+    if (def.kind === 'skip' && !goalLink.canSkip(g, w, goal)) return 'No step to skip';
+    if (def.kind === 'double' && pointsState(g).double.includes(goal)) return 'Already for this goal';
+    return null;
+}
+function goalsFor(g: Save, w: WorldDef, def: RewardDef): RewardGoal[] {
+    return goalLink.followed(g).map(id => goalOf(w, id)).filter((x): x is NonNullable<typeof x> => !!x)
+        .map(x => { const why = goalWhy(g, w, def, x.id); return { id: x.id, name: x.name, icon: x.icon ?? '⭐', ok: !why, ...(why ? { why } : {}) }; });
+}
+/** The goals you follow that an item can be for (for the Rewards tab's picker, while you follow two). */
+export function goalsForItem(g: Save, w: WorldDef | null | undefined, id: string): RewardGoal[] {
+    if (!shopOn(g, w)) return [];
+    const def = offeredRewards(g, w).find(x => x.id === id);
+    return def && GOAL_KINDS.includes(def.kind) ? goalsFor(g, w, def) : [];
+}
+// The goal an item acts on: the one picked, else the only one it can be for.
+function goalChosen(g: Save, w: WorldDef, def: RewardDef, c: RewardChoice): string | null {
+    const ok = goalsFor(g, w, def).filter(x => x.ok);
+    if (c.goal) return ok.some(x => x.id === c.goal) ? c.goal : null;
+    return ok.length === 1 ? ok[0].id : null;
+}
+
+/* ---------- One more interest ---------- */
+
+/** What One more interest (a `traitslot` item) can add: its group and the traits that could fill the new place. */
+export function slotChoices(g: Save, w: WorldDef | null | undefined, id: string): { group: string; name: string; can: string[] } | null {
+    if (!shopOn(g, w)) return null;
+    const def = offeredRewards(g, w).find(x => x.id === id), t = def && def.kind === 'traitslot' ? slotGroup(w, def) : null;
+    return t ? { group: t.id, name: t.label, can: slotOptions(g, w, t) } : null;
 }
 
 /* ---------- Clear the air, A fresh start ---------- */
@@ -369,7 +419,11 @@ function act(g: Save, w: WorldDef, def: RewardDef, c: RewardChoice): string | { 
             if (!res.ok) return res.text;
             return { lines: [res.text], persona: refreshPersona(g, w, c.group).catch(() => false) };
         }
-        case 'skip': { if (!goalLink.canSkip(g, w)) return 'No step to skip'; return { lines: whileSkipping(() => goalLink.skip(g, w)) }; }
+        case 'skip': {
+            const goal = goalChosen(g, w, def, c); if (!goal) return 'Pick the goal';
+            if (!goalLink.canSkip(g, w, goal)) return 'No step to skip';
+            return { lines: whileSkipping(() => goalLink.skip(g, w, goal)) };
+        }
         case 'rentfree': { const lines = skipBills(g, w); return lines ? { lines } : 'Nothing to pay'; }
         case 'cleanslate': {
             const lines = cleanSlate(g, w); if (!lines) return 'Nothing to forget at work';
@@ -377,7 +431,26 @@ function act(g: Save, w: WorldDef, def: RewardDef, c: RewardChoice): string | { 
             if (job) note(g, '{u} got a clean slate at work ({0}).', [job.name], [], job.place, 'reward');
             return { lines };
         }
-        case 'double': { const goal = goalLink.active(g); if (!goal) return 'Pick a life goal first'; pointsState(g).double.push(goal); return { lines: [`${def.name}: finishing this goal pays double.`] }; }
+        case 'double': {
+            const goal = goalChosen(g, w, def, c); if (!goal) return goalLink.followed(g).length ? 'Pick the goal' : 'Pick a life goal first';
+            pointsState(g).double.push(goal);
+            return { lines: goalLink.followed(g).length > 1 ? [`${def.name}: finishing ${goalOf(w, goal)?.name ?? 'that goal'} pays double.`] : [`${def.name}: finishing this goal pays double.`] };
+        }
+        case 'traitslot': {
+            const t = slotGroup(w, def); if (!t) return 'Not in this world';
+            if (!c.to) return 'Pick what to take';
+            const res = addTraitSlot(g, w, t.id, c.to);
+            if (!res.ok) return res.text;
+            // the dating app's profile, made from your interests, gets the new one while it has room
+            const prof = (social(g) as any).dating?.profile as { interests?: string[] } | undefined;
+            if (t.id === 'interests' && Array.isArray(prof?.interests) && !prof!.interests.includes(c.to) && prof!.interests.length < 5) prof!.interests.push(c.to);
+            return { lines: [res.text], persona: refreshPersona(g, w, t.id).catch(() => false) };
+        }
+        case 'goalslot': {
+            if (!goalLink.addSlot(g)) return 'Already yours';
+            note(g, '{u} made room in life for a second goal.', [], [], g.player.loc, 'goal');
+            return { lines: [`${def.name}: you can follow two life goals at once now. Pick the second in the Goals tab.`] };
+        }
         // (track 7)
         case 'dealer': { if (!c.piece) return 'Pick a piece'; const why = tipDealer(g, w, c.piece); if (why) return why; return { lines: [`${def.name}: ${pieceName(w, c.piece)} comes with the dealer's next visit.`] }; }
         case 'auction': { if (!c.piece) return 'Pick a piece'; const why = earlyLot(g, w, c.piece); if (why) return why; return { lines: [`${def.name}: ${pieceName(w, c.piece)} is one more lot at the next sale.`] }; }
@@ -403,10 +476,12 @@ export function buyReward(g: Save, w: WorldDef | null | undefined, id: string, c
     if (!def) return no('That is not in the shop.');
     const why = whyNot(g, w, def);
     if (why) return no(why);
+    // (the goal it's for, asked before acting: after a skip it may not be one it could be for)
+    const forGoal = GOAL_KINDS.includes(def.kind) ? goalChosen(g, w, def, choice) : goalLink.active(g);
     const done = act(g, w, def, choice);
     if (typeof done === 'string') return no(done);
     spendPoints(g, def.price, def.id);
-    pointsState(g).bought.push({ id: def.id, day: g.day, ...(choice.person && pickOf(def.kind) === 'person' ? { person: choice.person } : {}), ...(goalLink.active(g) ? { goal: goalLink.active(g)! } : {}) });
+    pointsState(g).bought.push({ id: def.id, day: g.day, ...(choice.person && pickOf(def.kind) === 'person' ? { person: choice.person } : {}), ...(forGoal ? { goal: forGoal } : {}) });
     tidyBought(g, w);
     return { ok: true, lines: done.lines, ...(done.persona ? { persona: done.persona } : {}) };
 }

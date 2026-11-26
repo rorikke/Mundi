@@ -17,7 +17,7 @@ import { placeOf } from './places.js';
 import { whereNow, residents } from './people.js';
 import { social, isPartner, bondAtLeast, wordsIn } from './social.js';
 import { sharedLikes, likesOf } from './private.js';
-import { groupOptions } from './traits.js';
+import { groupOptions, traitSlots } from './traits.js';
 import { levelOf, skillDef } from './hobbies.js';
 import { onDay, tierLink } from './hooks.js';
 
@@ -231,7 +231,7 @@ export function matchChance(g: Save, w: WorldDef, avatar: string): number {
     const p = theirProfile(g, w, r), mine = d.profile.looking;
     let chance = 10;
     if (mine.includes(p.looking)) chance += 15;
-    chance += 8 * Math.min(3, p.interests.filter(i => d.profile.interests.includes(i)).length) + 5 * Math.min(2, sharedLikes(g, avatar).length);
+    chance += 8 * Math.min(3 + traitSlots(g, 'interests'), p.interests.filter(i => d.profile.interests.includes(i)).length) + 5 * Math.min(2, sharedLikes(g, avatar).length);
     if (d.profile.bio.trim().length >= 40) chance += 5;
     if (skillDef(w, 'charisma')) chance += Math.min(10, 2 * levelOf(g, 'charisma'));
     const only = (x: string) => mine.length > 0 && mine.every(m => m === x);

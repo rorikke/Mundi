@@ -1,10 +1,12 @@
-// The Goals app (its own icon on the phone) and its Rewards tab. Goals: the goal you follow (its perk first, its steps
+// The Goals app (its own icon on the phone) and its Rewards tab. Goals: the goal you follow, or both with A second
+// life goal (each: its perk first, its steps
 // as pips, the current step's objectives with how far you are and how to do them), or "Pick a life goal" with the badge
 // (D-7); goals suggested for you; every goal this game offers in the nine categories, folded (finished ones with a
 // check, the world's own with a mark; nothing greyed out: goals a game can't offer simply aren't there; Hide finished
 // leaves them out); a goal's page (steps, objectives, step rewards, perk; its Back returns where the list was
 // scrolled); the perks you have. Rewards: your life points and the shop (sim/rewards.ts), with the pickers an item
-// needs (a person, the Nudge's meter, Insight's question, A second chance's storyline, a trait, a rumor). Unfolded, like Messages: the goal you
+// needs (a person, the Nudge's meter, Insight's question, A second chance's storyline, a trait, a rumor, the trait for
+// One more interest, which goal while you follow two). Unfolded, like Messages: the goal you
 // follow, Suggested, the categories and Your perks as a list on the left, what's picked (or the goal you follow) on
 // the right; Rewards has the points on the left and the shop on the right. The engine owns every number
 // (sim/goals.ts, sim/points.ts, sim/rewards.ts); this file only draws and calls. With the `goals` system off there is
@@ -12,9 +14,9 @@
 import { esc, game, toast, notify, saveGame, SAVE, type Save } from '../core/store.js';
 import { getWorld, systemOn, type WorldDef, type GoalDef, type GoalStep } from '../core/world.js';
 import { GOAL_CATEGORIES, GOAL_POINTS, isOwnGoal } from '../core/goals.js';
-import { goalsState, offeredGoals, activeGoal, canPick, pickGoal, goalProgress, stepProgress, suggestedGoals, perksOf, needsPick, type Objective } from '../sim/goals.js';
+import { goalsState, offeredGoals, activeGoal, activeGoals, goalSlots, canPick, pickGoal, goalProgress, stepProgress, suggestedGoals, perksOf, needsPick, type Objective } from '../sim/goals.js';
 import { pointsOf } from '../sim/points.js';
-import { shopItems, peopleFor, traitChoices, rumorsToQuiet, piecesFor, buyReward, type ShopItem, type RewardChoice, type InsightId } from '../sim/rewards.js';
+import { shopItems, peopleFor, traitChoices, rumorsToQuiet, piecesFor, goalsForItem, slotChoices, buyReward, type ShopItem, type RewardChoice, type InsightId } from '../sim/rewards.js';
 import { countedOf, homeMap, endgameWords, visitablePlaces } from '../sim/when.js';
 import { beenTo, isRegular } from '../sim/tally.js';
 import { placeOf } from '../sim/places.js';
@@ -34,10 +36,10 @@ import { itemIco } from './itempic.js';
  *  what was picked for it. `said`: the last lines shown (toasted); `back`: where the list was scrolled, to come back to. */
 export const GS = {
     tab: 'goals' as 'goals' | 'rewards', open: [] as string[], detail: '', cat: '', hideDone: false,
-    buy: '', person: '', meter: '' as '' | Meter, question: '' as '' | InsightId, group: '', from: '', to: '', rumor: '', piece: '', thread: '',
+    buy: '', person: '', meter: '' as '' | Meter, question: '' as '' | InsightId, group: '', from: '', to: '', rumor: '', piece: '', thread: '', goal: '',
     said: [] as string[], back: null as { sel: string; top: number } | null,
 };
-const clearPick = () => Object.assign(GS, { buy: '', person: '', meter: '', question: '', group: '', from: '', to: '', rumor: '', piece: '', thread: '' });
+const clearPick = () => Object.assign(GS, { buy: '', person: '', meter: '', question: '', group: '', from: '', to: '', rumor: '', piece: '', thread: '', goal: '' });
 // What the app shows belongs to one game: a game opened starts again on the Goals tab, with nothing open or picked.
 SAVE.hooks.push(() => { Object.assign(GS, { tab: 'goals', open: [], detail: '', cat: '', back: null }); clearPick(); });
 
@@ -224,20 +226,26 @@ const perkLine = (goal: GoalDef) => (goal.perk ? `${goal.perk.name}${goal.perk.d
 export function pipsHtml(done: number, total: number, finished: boolean): string {
     return `<span class="mu-gl-pips" aria-label="${esc(`${done} of ${total} steps`)}">${Array.from({ length: total }, (_, i) => `<i class="${i < done ? 'is-done' : i === done && !finished ? 'is-now' : ''}"></i>`).join('')}</span>`;
 }
+// A second slot (A second life goal) still free while you follow one.
+const secondFree = (g: Save, w: WorldDef) => goalSlots(g).length > 1 && activeGoals(g, w).length === 1 && needsPick(g, w);
+const secondEmpty = () => `<section class="mu-ph-card mu-gl-active is-empty"><b>Pick a second life goal <em class="mu-gl-badge">!</em></b>
+    <small>${esc('You can follow two at once: each counts its own steps.')}</small></section>`;
 function activeHtml(g: Save, w: WorldDef): string {
-    const goal = activeGoal(g, w);
-    if (!goal) {
-        const notice = goalsState(g).notice?.text;
+    const goals = activeGoals(g, w);
+    if (!goals.length) {
+        const notice = goalsState(g).notice?.text, two = goalSlots(g).length > 1;
         return `<section class="mu-ph-card mu-gl-active is-empty"><b>Pick a life goal <em class="mu-gl-badge">!</em></b>
-            <small>${esc(notice || 'It guides your days, and finishing it gives you a perk.')}</small><small class="mu-muted">One goal at a time; switch whenever you like, nothing is lost.</small></section>`;
+            <small>${esc(notice || 'It guides your days, and finishing it gives you a perk.')}</small><small class="mu-muted">${esc(two ? 'Two goals at once; switch whenever you like, nothing is lost.' : 'One goal at a time; switch whenever you like, nothing is lost.')}</small></section>`;
     }
-    const p = goalProgress(g, w, goal.id), i = Math.min(p.done, goal.steps.length - 1), st = goal.steps[i];
-    return `<section class="mu-ph-card mu-gl-active"><small>Your life goal</small>
+    return goals.map(goal => {
+        const p = goalProgress(g, w, goal.id), i = Math.min(p.done, goal.steps.length - 1), st = goal.steps[i];
+        return `<section class="mu-ph-card mu-gl-active"><small>Your life goal</small>
         <button class="mu-gl-title" data-act="gl-open" data-id="${esc(goal.id)}"><i>${esc(goal.icon ?? '⭐')}</i><b>${esc(goal.name)}</b></button>
         ${goal.perk ? `<small class="mu-gl-perk"><b>Perk:</b> ${esc(perkLine(goal))}</small>` : ''}
         ${pipsHtml(p.done, p.total, p.finished)}
         <small>Step ${n(i + 1)} of ${n(p.total)}: <b>${esc(st.name)}</b></small>
         ${waysHtml(g, w, goal, i)}</section>`;
+    }).join('') + (secondFree(g, w) ? secondEmpty() : '');
 }
 // The small mark a world's own goal carries in a list (Suggested and the categories).
 const ownMark = (w: WorldDef, goal: GoalDef) => (isOwnGoal(goal.id) ? ` <span class="mu-gl-own" title="${esc(`${w.name}'s own`)}">✦</span>` : '');
@@ -300,7 +308,7 @@ function rewardWords(w: WorldDef, st: GoalStep): string {
 }
 // `back`: the words of the page's Back (where it came from), or none (unfolded, the goal you follow shown by default).
 function detailHtml(g: Save, w: WorldDef, goal: GoalDef, back = 'Goals'): string {
-    const p = goalProgress(g, w, goal.id), cur = activeGoal(g, w);
+    const p = goalProgress(g, w, goal.id), now = activeGoals(g, w), cur = now[0] ?? null;
     const cat = categoriesOf([goal])[0];
     const status = p.finished ? 'Finished' : p.active ? 'Your life goal now' : p.paused ? `Paused: ${p.done} of ${p.total} steps done, progress kept` : '';
     const steps = goal.steps.map((st, i) => {
@@ -309,8 +317,12 @@ function detailHtml(g: Save, w: WorldDef, goal: GoalDef, back = 'Goals'): string
             ${i < p.done ? '' : waysHtml(g, w, goal, i)}
             <small class="mu-gl-gives">${esc(rewardWords(w, st))}${st.hold ? ` · ${esc(st.hold === 'season' ? 'held a season' : `held ${st.hold} days`)}` : ''}</small></li>`;
     }).join('');
-    const pick = canPick(g, w, goal.id)
-        ? `<button class="mu-primary" data-act="gl-pick" data-id="${esc(goal.id)}">${cur ? 'Switch to this goal' : 'Pick this goal'}</button>${cur ? `<small class="mu-muted">${esc(cur.name)} is paused and keeps its progress.</small>` : ''}` : '';
+    // (with two slots: a free one takes it; both full, you pick which goal it takes the place of)
+    const slots = goalSlots(g), free = now.length < slots.length, slotNo = (x: GoalDef) => slots.findIndex(y => y.active === x.id);
+    const pick = !canPick(g, w, goal.id) ? ''
+        : free ? `<button class="mu-primary" data-act="gl-pick" data-id="${esc(goal.id)}">${now.length ? 'Follow this goal too' : 'Pick this goal'}</button>`
+        : now.length === 1 ? `<button class="mu-primary" data-act="gl-pick" data-id="${esc(goal.id)}">Switch to this goal</button><small class="mu-muted">${esc(cur!.name)} is paused and keeps its progress.</small>`
+        : `${now.map(x => `<button class="mu-primary" data-act="gl-pick" data-id="${esc(goal.id)}" data-slot="${slotNo(x)}">${esc(`Instead of ${x.name}`)}</button>`).join('')}<small class="mu-muted">${esc('The goal it replaces is paused and keeps its progress.')}</small>`;
     return `<div class="mu-gl-detail">${back ? `<button class="mu-gl-back" data-act="gl-close"><i aria-hidden="true">‹</i> <span>${esc(back)}</span></button>` : ''}
         <header><i>${esc(goal.icon ?? '⭐')}</i><span><b>${esc(goal.name)}${isOwnGoal(goal.id) ? ` <span class="mu-gl-own">✦ ${esc(`${w.name}'s own`)}</span>` : ''}</b><small>${esc(cat ? `${cat.icon} ${cat.name}` : '')}</small></span></header>
         ${goal.desc ? `<p>${esc(goal.desc)}</p>` : ''}
@@ -338,17 +350,20 @@ export function closeGoal(): boolean {
 
 /* ---------- unfolded: the list on the left, what's picked on the right ---------- */
 
-// The goal you follow, small: it opens on the right (where it shows anyway until something else is picked).
+// The goals you follow, small: the first opens on the right (where it shows anyway until something else is picked),
+// a second opens its page.
 function activeSmall(g: Save, w: WorldDef): string {
-    const goal = activeGoal(g, w);
+    const goals = activeGoals(g, w);
     // (with none followed it only says so: Suggested, under it, is where to pick one)
-    if (!goal) return `<section class="mu-ph-card mu-gl-active is-empty"><b>Pick a life goal <em class="mu-gl-badge">!</em></b>
+    if (!goals.length) return `<section class="mu-ph-card mu-gl-active is-empty"><b>Pick a life goal <em class="mu-gl-badge">!</em></b>
         <small>${esc('It guides your days, and finishing it gives you a perk.')}</small></section>`;
-    const p = goalProgress(g, w, goal.id), i = Math.min(p.done, goal.steps.length - 1);
-    const on = GS.detail === goal.id || (GS.cat === '' && !GS.detail);
-    return `<button class="mu-ph-card mu-gl-active mu-gl-pane-btn ${on ? 'is-on' : ''}" data-act="gl-show" data-v=""><small>Your life goal</small>
+    return goals.map((goal, k) => {
+        const p = goalProgress(g, w, goal.id), i = Math.min(p.done, goal.steps.length - 1);
+        const on = GS.detail === goal.id || (!k && GS.cat === '' && !GS.detail);
+        return `<button class="mu-ph-card mu-gl-active mu-gl-pane-btn ${on ? 'is-on' : ''}" ${k ? `data-act="gl-open" data-id="${esc(goal.id)}"` : 'data-act="gl-show" data-v=""'}><small>Your life goal</small>
         <span class="mu-gl-title"><i>${esc(goal.icon ?? '⭐')}</i><b>${esc(goal.name)}</b></span>${pipsHtml(p.done, p.total, p.finished)}
         <small>Step ${n(i + 1)} of ${n(p.total)}: <b>${esc(goal.steps[i].name)}</b></small></button>`;
+    }).join('') + (secondFree(g, w) ? secondEmpty() : '');
 }
 function goalsList(g: Save, w: WorldDef): string {
     const goals = offeredGoals(g, w), sug = suggestedGoals(g, w, SUGGEST_WIDE), on = (v: string) => GS.cat === v && !GS.detail;
@@ -456,6 +471,21 @@ function pickerHtml(g: Save, w: WorldDef, it: ShopItem): string {
         }
         return `<div class="mu-rw-pick"><small>What changes?</small>${kinds}${more}<small class="mu-muted">Strengths are skill levels: they can't be swapped.</small>${buy(ready)}</div>`;
     }
+    // One more interest: the trait that fills the new place
+    if (it.pick === 'newtrait') {
+        const c = slotChoices(g, w, it.id);
+        if (!c) return '';
+        return `<div class="mu-rw-pick"><small>${esc(`Your new place in ${c.name}`)}</small>${c.can.length ? `<div class="mu-chips">${c.can.map(t => chip('rw-to', t, t, GS.to === t)).join('')}</div>` : '<p class="mu-muted">Nothing left to take.</p>'}
+            <small class="mu-muted">For good: Change a trait can still swap it later.</small>${buy(c.can.includes(GS.to))}</div>`;
+    }
+    // Skip a step and the daruma while you follow two goals: which one
+    if (it.pick === 'goal') {
+        const list = goalsForItem(g, w, it.id);
+        return `<div class="mu-rw-pick"><small>For which goal?</small><div class="mu-chips">${list.map(x => x.ok
+            ? `<button class="mu-chip ${GS.goal === x.id ? 'is-on' : ''}" data-act="rw-goal" data-v="${esc(x.id)}">${esc(`${x.icon} ${x.name}`)}</button>`
+            : `<span class="mu-chip mu-rw-no" aria-disabled="true">${esc(`${x.icon} ${x.name}`)} <small>${esc(x.why ?? '')}</small></span>`).join('')}</div>
+            ${buy(list.some(x => x.ok && x.id === GS.goal))}</div>`;
+    }
     // (track 7) the dealer's tip and an early catalogue: a missing piece, with what it would cost now
     if (it.pick === 'piece') {
         const list = piecesFor(g, w, it.id);
@@ -539,12 +569,19 @@ Object.assign(ACT, {
         const id = el.dataset.id ?? '';
         if (!canPick(x.g, x.w, id)) return;
         const goal = offeredGoals(x.g, x.w).find(y => y.id === id);
-        const lines = pickGoal(x.g, x.w, id);
+        const slot = el.dataset.slot !== undefined && el.dataset.slot !== '' ? Number(el.dataset.slot) : undefined;
+        const lines = pickGoal(x.g, x.w, id, Number.isInteger(slot) ? slot : undefined);
         say([...(goal ? [`New life goal: ${goal.name}.`] : []), ...lines]);
         GS.detail = '';
         saveGame(); refreshPrompt(); notify();
     },
-    'rw-choose': (el) => { const id = el.dataset.id ?? ''; const again = GS.buy === id; clearPick(); if (!again) GS.buy = id; notify(); },
+    'rw-choose': (el) => {
+        const id = el.dataset.id ?? ''; const again = GS.buy === id; clearPick(); if (!again) GS.buy = id;
+        // a single goal it can be for is picked for you
+        const x = here(), ok = x && !again ? goalsForItem(x.g, x.w, id).filter(y => y.ok) : [];
+        if (ok.length === 1) GS.goal = ok[0].id;
+        notify();
+    },
     'rw-person': (el) => {
         const x = here(); if (!x) return;
         GS.person = el.dataset.v ?? ''; GS.meter = ''; GS.question = ''; GS.thread = '';
@@ -563,6 +600,7 @@ Object.assign(ACT, {
     'rw-rumor': (el) => { GS.rumor = el.dataset.v ?? ''; notify(); },
     'rw-piece': (el) => { GS.piece = el.dataset.v ?? ''; notify(); },
     'rw-thread': (el) => { GS.thread = el.dataset.v ?? ''; notify(); },
+    'rw-goal': (el) => { GS.goal = el.dataset.v ?? ''; notify(); },
     'rw-buy': (el) => {
         const x = here(); if (!x || el.getAttribute('aria-disabled')) return;
         const id = el.dataset.id ?? '';
@@ -573,6 +611,8 @@ Object.assign(ACT, {
             if (it.pick === 'trait') { c.group = GS.group; c.from = GS.from; c.to = GS.to; }
             if (it.pick === 'rumor') c.rumor = GS.rumor;
             if (it.pick === 'piece') c.piece = GS.piece;
+            if (it.pick === 'newtrait') c.to = GS.to;
+            if (it.pick === 'goal') c.goal = GS.goal;
         }
         const res = buyReward(x.g, x.w, id, c);
         say(res.lines, res.ok ? 'success' : 'info');

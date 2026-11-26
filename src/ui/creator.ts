@@ -2932,7 +2932,9 @@ const REWARD_KIND_NAMES: Record<string, string> = { boost: 'A boost for a few da
     // (track 7: the museum and homes you let; none lowers a price)
     dealer: 'A dealer\'s tip: a missing piece you pick comes with the next visit (at the asked price)', auction: 'An early catalogue: one more lot at the next sale, a missing piece you pick',
     restore: 'The workshop\'s priority: everything being restored or mounted ready tomorrow', tenant: 'A good tenant: every home you let has a tenant each week for a season',
-    redo: "A second chance: one of someone's storylines that didn't end well begins again" };
+    redo: "A second chance: one of someone's storylines that didn't end well begins again",
+    // (for good: room, not numbers)
+    traitslot: 'One more trait in a group, for good (picked when bought)', goalslot: 'A second life goal followed at once, for good' };
 // What an Insight item can tell (sim/rewards.ts): `bed` stands for the three adult ones.
 const INSIGHT_QUESTIONS: Opt[] = [['heart', 'Their heart'], ['view', 'How they see you'], ['secret', 'Their secret'], ['bed_like', 'Something they like (adult)'], ['bed_limit', "Something they won't do (adult)"], ['bed_drive', 'Their drive (adult)'], ['bed', 'Anything about them in bed (adult)']];
 const LIMIT_PER: Opt[] = [['', 'No limit'], ['day', 'A day'], ['week', 'A week'], ['season', 'A season'], ['year', 'A year'], ['goal', 'For each goal you follow'], ['ever', 'Ever']];
@@ -3116,6 +3118,7 @@ function rewardForm(w: WorldDef, i: number) {
         : `<p class="mu-muted">${(PERSON_KINDS as string[]).includes(kind) ? 'The player picks a person you know when buying it. ' : ''}It works as the general item of this kind does, under this item's own name and words.</p>`}
         ${kind === 'insight' || r.questions ? `<div class="mu-field"><span>What it can tell (none picked: everything Insight asks)</span>${pairChips(INSIGHT_QUESTIONS.filter(([v]) => v !== 'bed' || (r.questions ?? []).includes('bed')), `${p}.questions`, true)}</div>
             ${(r.questions ?? []).some(q => q.startsWith('bed')) && !r.adult ? '<p class="mu-warn">A question about someone in bed is adult: mark the item adult below.</p>' : ''}` : ''}
+        ${kind === 'traitslot' || r.group ? sel('The trait group it makes room in', `${p}.group`, [['', 'Interests (the default)'], ...(w.sheet?.traits ?? []).filter(t => !t.skills).map(t => [t.id, t.label] as [string, string])], 'opt') : ''}
         <h4>How often</h4>
         <div class="mu-row2"><label class="mu-field"><span>At most once</span><select data-input="cw-rlimit" data-path="${esc(`${p}.limit.per`)}">${LIMIT_PER.map(([v, l]) => `<option value="${v}" ${(r.limit ? r.limit.per ?? 'ever' : '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
             ${r.limit ? num('Times (empty: once)', `${p}.limit.n`, 1) : '<span></span>'}</div>

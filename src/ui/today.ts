@@ -4,11 +4,11 @@
 // the engine and moves nothing; each part opens the app where you act on it. Folded it stacks; unfolded (the phone's
 // container 600px or wider, see 99z-today.css) each page spreads into columns.
 import { esc, nowAbs, notify, type Save } from '../core/store.js';
-import { systemOn, type WorldDef } from '../core/world.js';
+import { systemOn, type WorldDef, type GoalDef } from '../core/world.js';
 import { tr } from '../core/tr.js';
 import { fmtClock as hm } from '../core/fmt.js';
 import { weekday } from '../sim/time.js';
-import { activeGoal, goalProgress, stepProgress, suggestedGoals } from '../sim/goals.js';
+import { activeGoals, goalProgress, stepProgress, suggestedGoals } from '../sim/goals.js';
 import { skillsOf, skillXp, progressOf, titleOf } from '../sim/hobbies.js';
 import { myJob, rankOf, perfOf, promoNeeds, promoProgress, pendingBranch, isFreelance, bookedJob } from '../sim/work.js';
 import { takingNow, stateOf } from '../sim/courses.js';
@@ -87,11 +87,15 @@ function soonPart(g: Save, days: AgendaItem[][]): string {
     return `<div class="mu-pt-part mu-pt-soon"><h5>${esc('Coming up')}</h5>${rows.length ? `<div class="mu-pt-list">${rows.join('')}</div>` : `<p>${esc('Nothing planned this week.')}</p>`}</div>`;
 }
 
-// The life goal you follow: its step, pips, and the first objective still to do (with how far you are).
+// The life goals you follow (one, or two with A second life goal): each one's step, pips, and the first objective
+// still to do (with how far you are).
 function goalPart(g: Save, w: WorldDef): string {
-    const goal = activeGoal(g, w), open = 'data-act="ph-go" data-app="goals" data-nav="root"';
-    if (!goal) return goalsBadge(g, w) ? `<button class="mu-pt-part mu-pt-goal is-empty" ${open}><h5>${esc('Your life goal')}</h5>
+    const goals = activeGoals(g, w), open = 'data-act="ph-go" data-app="goals" data-nav="root"';
+    if (!goals.length) return goalsBadge(g, w) ? `<button class="mu-pt-part mu-pt-goal is-empty" ${open}><h5>${esc('Your life goal')}</h5>
         <b>Pick a life goal <em class="mu-gl-badge">!</em></b><small>${esc('It guides your days, and finishing it gives you a perk.')}</small></button>` : '';
+    return goals.map(goal => oneGoalPart(g, w, goal, open)).join('');
+}
+function oneGoalPart(g: Save, w: WorldDef, goal: GoalDef, open: string): string {
     const p = goalProgress(g, w, goal.id), i = Math.min(p.done, goal.steps.length - 1), sp = stepProgress(g, w, goal.id);
     const o = sp?.ways.map(way => way.find(x => !x.ok)).find(Boolean), x = o ? objectiveWords(g, w, o) : null;
     const num = x && x.have !== undefined && x.need !== undefined ? ` <span class="mu-pt-num">${esc(`${Math.min(x.have, x.need)}/${x.need}`)}</span>` : '';
@@ -180,15 +184,18 @@ function weekPage(g: Save, days: AgendaItem[][]): string {
             ${list.length ? `<span class="mu-pt-list">${list.map(it => `<span class="mu-pt-row">${itemInner(g, it, it.allDay ? '' : hm(it.from % 1440))}</span>`).join('')}</span>` : `<p>${esc('Free day')}</p>`}</button>`;
     }).join('')}</div>`;
 }
-// The goal's current step with every objective and how far you are, the steps after it, and the perk at the end.
+// Each goal's current step with every objective and how far you are, the steps after it, and the perk at the end.
 // With none followed, the goals suggested now.
 function goalPage(g: Save, w: WorldDef): string {
-    const goal = activeGoal(g, w), open = 'data-act="ph-go" data-app="goals" data-nav="root"';
-    if (!goal) {
+    const goals = activeGoals(g, w), open = 'data-act="ph-go" data-app="goals" data-nav="root"';
+    if (!goals.length) {
         const sug = suggestedGoals(g, w, 3);
         return `<button class="mu-pt-part mu-pt-gnone" ${open}><b>Pick a life goal <em class="mu-gl-badge">!</em></b><small>${esc('It guides your days, and finishing it gives you a perk.')}</small>
             ${sug.length ? `<h5>${esc('Suggested')}</h5>${sug.map(x => `<span class="mu-pt-gtitle"><i>${esc(x.icon ?? '⭐')}</i><b>${esc(x.name)}</b></span>`).join('')}` : ''}</button>`;
     }
+    return goals.map(goal => oneGoalPage(g, w, goal, open)).join('');
+}
+function oneGoalPage(g: Save, w: WorldDef, goal: GoalDef, open: string): string {
     const p = goalProgress(g, w, goal.id), i = Math.min(p.done, goal.steps.length - 1), sp = stepProgress(g, w, goal.id);
     const ways = (sp?.ways ?? []).map(way => `<ul class="mu-pt-objs">${way.map(o => {
         const x = objectiveWords(g, w, o), num = x.have !== undefined && x.need !== undefined;

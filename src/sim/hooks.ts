@@ -58,9 +58,15 @@ export const onGoalStep: ((g: Save, w: WorldDef, goal: string, step: number, las
 // What the rewards shop asks of life goals; sim/goals.ts fills these in (until then: no goal, nothing to skip).
 export const goalLink: {
     active: (g: Save) => string | null;
-    canSkip: (g: Save, w: WorldDef) => boolean;
-    skip: (g: Save, w: WorldDef) => string[];
-} = { active: () => null, canSkip: () => false, skip: () => [] };
+    /** every goal followed (two with A second life goal), the first slot's first */
+    followed: (g: Save) => string[];
+    /** how many goals you may follow at once (1, or 2 with A second life goal) */
+    slots: (g: Save) => number;
+    /** A second life goal: the second slot (false: already there) */
+    addSlot: (g: Save) => boolean;
+    canSkip: (g: Save, w: WorldDef, id?: string) => boolean;
+    skip: (g: Save, w: WorldDef, id?: string) => string[];
+} = { active: () => null, followed: () => [], slots: () => 1, addSlot: () => false, canSkip: () => false, skip: () => [] };
 // A keepsake gained (actions, stories, goal steps, the shop, a gift bought): the collection remembers it was held.
 export const onKeepsake: ((g: Save, id: string) => void)[] = [];
 // What the condition grammar asks of the collection (sim/collection.ts fills these in; until then nothing holds):

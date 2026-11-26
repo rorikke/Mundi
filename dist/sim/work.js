@@ -4,6 +4,7 @@
 // The work rules (presets Realistic, Reduced, Relaxed, or your own) ease or switch off each pressure per save.
 // Moving home and the bank's ledger live here too (the money side of the world).
 import { hobbyFits, hobbyNeed, levelOf, trainSkill, skillName } from './hobbies.js';
+import { traitSlots } from './traits.js';
 import { addRep } from './standing.js';
 import { lex } from '../core/lexicon.js';
 import { bump, bondOf, social } from './social.js';
@@ -491,7 +492,8 @@ export function rankDays(g, w, o, rank, path = jobPath(g), traits = traitsOf(g))
     const sum = weights.reduce((a, b, i) => a + (c.ranks[i + 1]?.beyond ? 0 : Math.max(0.1, b)), 0);
     if (!sum || rank >= weights.length || c.ranks[rank + 1]?.beyond)
         return 0;
-    const liked = Math.min(3, c.likes.filter(t => traits.includes(t)).length);
+    // (three at most, and one more for each trait place bought in the rewards shop)
+    const liked = Math.min(3 + traitSlots(g), c.likes.filter(t => traits.includes(t)).length);
     // (a path's pace: reaching one of its ranks takes that many times as long)
     return (topDays(g, w, o) * Math.max(0.1, weights[rank]) / sum) * (c.pace?.[rank + 1] ?? 1) * (1 - 0.05 * liked) * effectMul(g, w, 'career', 'rank');
 }

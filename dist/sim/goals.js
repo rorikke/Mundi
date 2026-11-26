@@ -1,4 +1,5 @@
-// Life goals: the one goal you follow (D-1), its steps done in order, what a step and a finished goal give, and the
+// Life goals: the goal you follow (D-1; two at once once the rewards shop's A second life goal is bought: each in
+// its own slot, with its own counts and hold, and every rule below holds for each), its steps done in order, what a step and a finished goal give, and the
 // goals a game offers. A step is a condition (sim/when.ts); a counted objective ("cook 15 meals") counts only while
 // its goal is the active one (D-8): when a goal becomes active the save notes the tally's counters it reads, and when
 // it's paused what changed is added to that goal's own counts, so switching never resets anything and never hands out
@@ -39,9 +40,33 @@ export function goalsState(g) {
     s.bases ??= [];
     s.hold ??= null;
     s.told ??= '';
+    if ((s.slots ?? 1) >= 2) {
+        const b = (s.second ??= emptySlot());
+        b.active ??= null;
+        b.snap ??= {};
+        b.bases ??= [];
+        b.hold ??= null;
+    }
     if (!s.read)
         readOld(g, s);
     return s;
+}
+const emptySlot = () => ({ active: null, snap: {}, bases: [], hold: null });
+/** The slots you have: one, or two once A second life goal is bought. */
+export function goalSlots(g) { const s = goalsState(g); return (s.slots ?? 1) >= 2 && s.second ? [s, s.second] : [s]; }
+/** The ids of the goals you follow (the first slot's first), whether or not this game offers them now. */
+export const followedIds = (g) => goalSlots(g).map(x => x.active).filter((x) => !!x);
+const slotOf = (g, id) => goalSlots(g).find(x => x.active === id) ?? null;
+/** Do you have the second slot (A second life goal)? */
+export const hasSecondSlot = (g) => (goalsState(g).slots ?? 1) >= 2;
+/** The rewards shop's A second life goal: a second slot, for good. False when you have it already. */
+export function addGoalSlot(g) {
+    const s = goalsState(g);
+    if ((s.slots ?? 1) >= 2)
+        return false;
+    s.slots = 2;
+    s.second ??= emptySlot();
+    return true;
 }
 const fold = (id) => FOLDED_GOALS[id] ?? id;
 // Old saves (G7): the aspirations finished count as goals finished (In top shape as Athlete), and the one followed is the
@@ -101,33 +126,33 @@ function noteCounts(g, s, w, goal) {
                 noteBase(g, s.snap, s.bases, k);
 }
 /** What a goal has counted for a tally key (`event:meal`, `tag:karaoke`…): its paused counts, plus what changed since
- *  it became active when it is the active one. */
+ *  it became active when it is one you follow (two goals followed at once both count what you do). */
 export function goalCount(g, id, key) {
-    const s = goalsState(g), own = s.counts[id]?.[key] ?? 0;
-    if (s.active !== id)
+    const own = goalsState(g).counts[id]?.[key] ?? 0, slot = slotOf(g, id);
+    if (!slot)
         return own;
-    noteBase(g, s.snap, s.bases, baseOf(key)); // a key the goal didn't read when it was picked starts counting now
-    return round2(own + Math.max(0, tallyOf(g, key) - (s.snap[key] ?? 0)));
+    noteBase(g, slot.snap, slot.bases, baseOf(key)); // a key the goal didn't read when it was picked starts counting now
+    return round2(own + Math.max(0, tallyOf(g, key) - (slot.snap[key] ?? 0)));
 }
-// Pausing the active goal: what it counted is added to its own counts.
-function pause(g, s) {
-    const id = s.active;
+// Pausing the goal in a slot: what it counted is added to its own counts.
+function pause(g, s, slot) {
+    const id = slot.active;
     if (!id)
         return;
     const c = tally(g).count, own = (s.counts[id] ??= {});
     for (const k of Object.keys(c)) {
-        if (!s.bases.includes(baseOf(k)))
+        if (!slot.bases.includes(baseOf(k)))
             continue;
-        const d = c[k] - (s.snap[k] ?? 0);
+        const d = c[k] - (slot.snap[k] ?? 0);
         if (d > 0)
             own[k] = round2((own[k] ?? 0) + d);
     }
     if (!Object.keys(own).length)
         delete s.counts[id];
-    s.active = null;
-    s.snap = {};
-    s.bases = [];
-    s.hold = null;
+    slot.active = null;
+    slot.snap = {};
+    slot.bases = [];
+    slot.hold = null;
 }
 /* ---------- what a game offers ---------- */
 // Threads in this game whose people are all in it (the owner and everyone their conditions name), with the living world on.
@@ -296,27 +321,40 @@ export function offeredGoals(g, w) {
 // A goal you follow, finished, or paused with something done or counted.
 /** Goals finished that aren't starters (what `goal: 5` counts). */
 export const realDone = (g, w) => goalsState(g).done.filter(id => !goalOf(w, id)?.starter).length;
-const begun = (g, id) => { const s = goalsState(g); return s.active === id || s.done.includes(id) || !!s.steps[id] || !!s.counts[id]; };
+const begun = (g, id) => { const s = goalsState(g); return followedIds(g).includes(id) || s.done.includes(id) || !!s.steps[id] || !!s.counts[id]; };
 const offered = (g, w, id) => (id ? offeredGoals(g, w).find(x => x.id === id) ?? null : null);
-/** Can this goal be picked now (offered, not finished, not the one you follow)? */
+/** Can this goal be picked now (offered, not finished, not one you follow)? */
 export function canPick(g, w, id) {
     const s = goalsState(g);
-    return systemOn(w, 'goals') && !!offered(g, w, id) && !s.done.includes(id) && s.active !== id;
+    return systemOn(w, 'goals') && !!offered(g, w, id) && !s.done.includes(id) && !followedIds(g).includes(id);
 }
 /* ---------- picking, steps, finishing ---------- */
-/** The goal you follow now, if this game offers it. */
-export function activeGoal(g, w) {
-    return systemOn(w, 'goals') ? offered(g, w, goalsState(g).active) : null;
+/** The goals you follow now that this game offers, slot by slot. */
+export function activeGoals(g, w) {
+    return systemOn(w, 'goals') ? goalSlots(g).map(x => offered(g, w, x.active)).filter((x) => !!x) : [];
 }
-/** Follow this goal (switching needs no warning: the one you followed is paused and keeps its progress). Returns what
- *  happened at once (a step whose objectives already hold is done). */
-export function pickGoal(g, w, id) {
+/** The goal you follow now (the first, with two), if this game offers it. */
+export function activeGoal(g, w) {
+    return activeGoals(g, w)[0] ?? null;
+}
+// The slot a newly picked goal goes into: the one asked for, else the first free (or holding a goal this game doesn't
+// offer now), else the first.
+function slotFor(g, w, slot) {
+    const slots = goalSlots(g);
+    if (slot !== undefined && slots[slot])
+        return slots[slot];
+    return slots.find(x => !offered(g, w, x.active)) ?? slots[0];
+}
+/** Follow this goal (switching needs no warning: the one it replaces is paused and keeps its progress). `slot`: the
+ *  goal it takes the place of when you follow two (0 or 1); missing, a free slot, else the first. Returns what happened
+ *  at once (a step whose objectives already hold is done). */
+export function pickGoal(g, w, id, slot) {
     if (!canPick(g, w, id))
         return [];
-    const s = goalsState(g), goal = offered(g, w, id);
-    pause(g, s);
-    s.active = id;
-    noteCounts(g, s, w, goal);
+    const s = goalsState(g), goal = offered(g, w, id), at = slotFor(g, w, slot);
+    pause(g, s, at);
+    at.active = id;
+    noteCounts(g, at, w, goal);
     note(g, '{u} set a life goal: {0}.', [goal.name], [], g.player.loc, 'goal');
     return checkGoals(g, w);
 }
@@ -341,9 +379,10 @@ function heldCount(g, s, id, not) {
         return Math.max(0, tallyOf(g, key) - (h.snap[key] ?? 0));
     };
 }
-// Is the active goal's current step done now? (Starts or ends its hold as its objectives hold or stop holding.)
-function stepDone(g, w, s, goal) {
-    const i = s.steps[goal.id] ?? 0, st = goal.steps[i];
+// Is the current step of the goal in this slot done now? (Starts or ends its hold as its objectives hold or stop
+// holding.)
+function stepDone(g, w, state, s, goal) {
+    const i = state.steps[goal.id] ?? 0, st = goal.steps[i];
     if (!st)
         return false;
     const key = `goal|${goal.id}|${i}`;
@@ -355,7 +394,7 @@ function stepDone(g, w, s, goal) {
     const ok = waysOf(st).some(holds);
     if (!ok) {
         // a hold already going on: in the night and just after waking, its needs may be low (the rest must hold)
-        if (s.hold && needGrace(g, s) && waysOf(st).some(way => parseWhen(way).conds.some(c => c.key === 'need') && holds(withoutNeeds(way))))
+        if (s.hold && needGrace(g, state) && waysOf(st).some(way => parseWhen(way).conds.some(c => c.key === 'need') && holds(withoutNeeds(way))))
             return false;
         s.hold = null;
         return false;
@@ -387,10 +426,10 @@ function give(g, w, goal, r, mood) {
 }
 // The current step counts as done: its reward, a fact, the goal finished after the last one, and whatever listens
 // (`onGoalStep`: the points ledger). A skipped step goes the same way.
-function finishStep(g, w, s, goal) {
+function finishStep(g, w, s, slot, goal) {
     const i = s.steps[goal.id] ?? 0, st = goal.steps[i], last = i >= goal.steps.length - 1;
     s.steps[goal.id] = i + 1;
-    s.hold = null;
+    slot.hold = null;
     const out = [];
     const k = give(g, w, goal, st.reward, STEP_MOOD);
     note(g, '{u} reached a step of a life goal ({0}): {1}.', [goal.name, st.name], [], g.player.loc, 'goal');
@@ -399,9 +438,9 @@ function finishStep(g, w, s, goal) {
         if (!s.done.includes(goal.id))
             s.done.push(goal.id);
         delete s.counts[goal.id];
-        s.active = null;
-        s.snap = {};
-        s.bases = [];
+        slot.active = null;
+        slot.snap = {};
+        slot.bases = [];
         const gk = give(g, w, goal, goal.reward, GOAL_MOOD);
         note(g, '{u} reached a life goal: {0}!', [goal.name], [], g.player.loc, 'goal');
         if (goal.perk?.was)
@@ -412,17 +451,19 @@ function finishStep(g, w, s, goal) {
         out.push(...f(g, w, goal.id, i, last));
     return out;
 }
-/** Moves the active goal on: every step that's done now, in order (a held one waits for its time). Then the notice when
- *  there's no goal to follow. Runs every game hour; returns the lines to show. */
+/** Moves the goals you follow on: every step that's done now, in order (a held one waits for its time), slot by slot.
+ *  Then the notice when there's a goal to pick. Runs every game hour; returns the lines to show. */
 export function checkGoals(g, w) {
     if (!systemOn(w, 'goals'))
         return [];
     const s = goalsState(g), out = [];
     if (g.asleep)
         s.slept = nowAbs(g);
-    const goal = activeGoal(g, w);
-    for (let n = 0; goal && s.active === goal.id && n < goal.steps.length && stepDone(g, w, s, goal); n++)
-        out.push(...finishStep(g, w, s, goal));
+    for (const slot of goalSlots(g)) {
+        const goal = offered(g, w, slot.active);
+        for (let n = 0; goal && slot.active === goal.id && n < goal.steps.length && stepDone(g, w, s, slot, goal); n++)
+            out.push(...finishStep(g, w, s, slot, goal));
+    }
     out.push(...pickNotice(g, w), ...perkNotes(g, w, s));
     return out;
 }
@@ -439,36 +480,41 @@ function perkNotes(g, w, s) {
     }
     return out;
 }
-/** Can the active goal's current step be skipped (a step that isn't its last)? */
-export function canSkip(g, w) {
-    const goal = activeGoal(g, w);
+// A goal you follow (`id`; missing: the first).
+const followedGoal = (g, w, id) => (id ? activeGoals(g, w).find(x => x.id === id) ?? null : activeGoal(g, w));
+/** Can the current step of a goal you follow (`id`; missing: the first) be skipped (a step that isn't its last)? */
+export function canSkip(g, w, id) {
+    const goal = followedGoal(g, w, id);
     return !!goal && (goalsState(g).steps[goal.id] ?? 0) < goal.steps.length - 1;
 }
-/** Counts the active goal's current step as done, with its reward, the way a real step is (the rewards shop's Skip a
- *  step; its once-per-goal limit is the shop's). */
-export function skipStep(g, w) {
-    if (!canSkip(g, w))
+/** Counts the current step of a goal you follow (`id`; missing: the first) as done, with its reward, the way a real step
+ *  is (the rewards shop's Skip a step; its once-per-goal limit is the shop's). */
+export function skipStep(g, w, id) {
+    if (!canSkip(g, w, id))
         return [];
-    const out = finishStep(g, w, goalsState(g), activeGoal(g, w));
+    const goal = followedGoal(g, w, id), slot = slotOf(g, goal.id);
+    const out = finishStep(g, w, goalsState(g), slot, goal);
     return [...out, ...checkGoals(g, w)];
 }
 /* ---------- leading you to a goal (D-7) ---------- */
-/** No goal followed and one to pick: the Goals app's badge. */
+/** A slot with no goal followed and one to pick: the Goals app's badge. */
 export function needsPick(g, w) {
     if (!systemOn(w, 'goals'))
         return false;
-    const s = goalsState(g);
-    return !activeGoal(g, w) && offeredGoals(g, w).some(x => !s.done.includes(x.id));
+    const s = goalsState(g), now = activeGoals(g, w);
+    return now.length < goalSlots(g).length && offeredGoals(g, w).some(x => !s.done.includes(x.id) && !now.includes(x));
 }
-// One notice each time you're left without a goal (a new game, a goal just finished); never blocks anything.
+// One notice each time a slot is left without a goal (a new game, a goal just finished, a second slot bought); never
+// blocks anything.
 function pickNotice(g, w) {
-    const s = goalsState(g), at = `pick:${s.done.length}`;
+    const s = goalsState(g), one = !!activeGoal(g, w), at = `pick:${s.done.length}${one ? ':2' : ''}`;
     if (s.told === at || !needsPick(g, w))
         return [];
     s.told = at;
     const starter = suggestedGoals(g, w, 1)[0];
-    const text = starter?.starter ? `Pick a life goal in the Goals app: ${starter.name} is a short one to start with.`
-        : s.done.length ? 'Pick your next life goal in the Goals app.' : 'Pick a life goal in the Goals app: it guides your days, and finishing it gives you a perk.';
+    const text = one ? 'Pick a second life goal in the Goals app: you can follow two at once.'
+        : starter?.starter ? `Pick a life goal in the Goals app: ${starter.name} is a short one to start with.`
+            : s.done.length ? 'Pick your next life goal in the Goals app.' : 'Pick a life goal in the Goals app: it guides your days, and finishing it gives you a perk.';
     s.notice = { text, day: g.day };
     return [text];
 }
@@ -477,7 +523,8 @@ function pickNotice(g, w) {
 export function goalProgress(g, w, id) {
     const s = goalsState(g), goal = goalOf(w, id), total = goal?.steps.length ?? 0, finished = s.done.includes(fold(id));
     const done = finished ? total : Math.min(total, s.steps[fold(id)] ?? 0);
-    return { done, total, finished, active: s.active === fold(id), paused: !finished && s.active !== fold(id) && (done > 0 || !!s.counts[fold(id)]) };
+    const on = followedIds(g).includes(fold(id));
+    return { done, total, finished, active: on, paused: !finished && !on && (done > 0 || !!s.counts[fold(id)]) };
 }
 /** The current step of a goal (or `step`), each way of doing it with its objectives, and its hold (days held so far, days
  *  it needs). Counts are the goal's own (D-8). */
@@ -488,10 +535,10 @@ export function stepProgress(g, w, id, step) {
     const s = goalsState(g), i = step ?? Math.min(goal.steps.length - 1, s.steps[goal.id] ?? 0), st = goal.steps[i];
     if (!st)
         return null;
-    const live = st.hold && s.active === goal.id && (s.steps[goal.id] ?? 0) === i;
+    const slot = slotOf(g, goal.id), live = st.hold && slot && (s.steps[goal.id] ?? 0) === i ? slot : null;
     const ways = waysOf(st).map(way => parseWhen(way).conds.map(c => {
         const text = `${c.key}: ${c.not ? 'not ' : ''}${c.values.join(' or ')}`;
-        const count = live ? heldCount(g, s, goal.id, readsOf(w, way).not) : (k) => goalCount(g, goal.id, k);
+        const count = live ? heldCount(g, live, goal.id, readsOf(w, way).not) : (k) => goalCount(g, goal.id, k);
         const o = { text, key: c.key, not: c.not, ok: whenHolds(g, w, text, { count }) };
         const v = c.values[0];
         if ((c.key === 'did' || c.key === 'attended') && !c.not && c.values.length === 1) {
@@ -533,19 +580,20 @@ export function stepProgress(g, w, id, step) {
         }
         return o;
     }));
-    const h = st.hold ? { days: s.hold && s.hold.goal === goal.id && s.hold.step === i ? Math.floor((nowAbs(g) - s.hold.from) / 1440) : 0, need: st.hold === 'season' ? seasonDays(g) : st.hold } : undefined;
+    const held = slot?.hold;
+    const h = st.hold ? { days: held && held.goal === goal.id && held.step === i ? Math.floor((nowAbs(g) - held.from) / 1440) : 0, need: st.hold === 'season' ? seasonDays(g) : st.hold } : undefined;
     return { step: i, name: st.name, ways, ...(h ? { hold: h } : {}) };
 }
 /** Goals to suggest (D-7), from where you are: a starter first while you've finished no other goal, then those made for your start, then those you've made progress on, how
  *  far you already are into a goal's first step, and what you're doing (learning goals while you study, career goals
  *  once you hold a job, not before), who you are (a goal training a skill you're good at or an interest covers), the
- *  categories you've finished least; never a finished one or the one you follow.
+ *  categories you've finished least; never a finished one or one you follow.
  *  Early on (your first season) a goal that starts by moving out isn't suggested while you share a home: you just got
  *  there. No two of the same category, while there are others. */
 export const SUGGEST = { starter: 200, start: 100, paused: 50, near: 40, trueNow: 0.3, fits: 25, noJob: 30, moveOut: 60, doneCat: 10 };
 export function suggestedGoals(g, w, n = 3) {
     const s = goalsState(g), start = g.player.start ?? g.player.origin;
-    const list = offeredGoals(g, w).filter(x => !s.done.includes(x.id) && s.active !== x.id);
+    const list = offeredGoals(g, w).filter(x => !s.done.includes(x.id) && !followedIds(g).includes(x.id));
     const doneIn = (cat) => s.done.filter(id => goalOf(w, id)?.category === cat).length;
     const job = !!g.player.job, studying = !!degreeOf(g, w) || (g.player.learning?.taking?.length ?? 0) > 0;
     const fresh = realDone(g, w) === 0;
@@ -608,10 +656,10 @@ export function perksOf(g, w) {
 }
 export { GOAL_CATEGORIES };
 /* ---------- the AI (G12) ---------- */
-/** What the AI is told about your goal (the `you` block): its name, nothing about perks (D-5). */
+/** What the AI is told about your goals (the `you` block): their names, nothing about perks (D-5). */
 export function goalLine(g, w) {
-    const goal = activeGoal(g, w);
-    return goal ? `{{user}}'s life goal: ${goal.name.toLowerCase()}.` : '';
+    const list = activeGoals(g, w).map(x => x.name.toLowerCase());
+    return list.length > 1 ? `{{user}}'s life goals: ${list.join(' and ')}.` : list.length ? `{{user}}'s life goal: ${list[0]}.` : '';
 }
 export const ASPIRATIONS = GENERAL_GOALS.map(x => ({ id: x.id, name: x.name, icon: x.icon ?? '⭐', desc: x.desc ?? '', reward: x.perk?.name,
     check: (g, w) => { const p = goalProgress(g, w, x.id); return [p.done, p.total]; } }));
@@ -620,6 +668,9 @@ export function setAspiration(g, id) { const w = getWorld(g.world); if (w)
     pickGoal(g, w, id); }
 /* ---------- hooks ---------- */
 onHour.push((g, w) => checkGoals(g, w));
-goalLink.active = g => goalsState(g).active;
+goalLink.active = g => followedIds(g)[0] ?? null;
+goalLink.followed = followedIds;
+goalLink.addSlot = addGoalSlot;
+goalLink.slots = g => goalSlots(g).length;
 goalLink.canSkip = canSkip;
 goalLink.skip = skipStep;

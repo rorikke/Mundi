@@ -36,7 +36,7 @@ export const afterFight = [];
 // the points ledger pays for it. Returns lines to show.
 export const onGoalStep = [];
 // What the rewards shop asks of life goals; sim/goals.ts fills these in (until then: no goal, nothing to skip).
-export const goalLink = { active: () => null, canSkip: () => false, skip: () => [] };
+export const goalLink = { active: () => null, followed: () => [], slots: () => 1, addSlot: () => false, canSkip: () => false, skip: () => [] };
 // A keepsake gained (actions, stories, goal steps, the shop, a gift bought): the collection remembers it was held.
 export const onKeepsake = [];
 // What the condition grammar asks of the collection (sim/collection.ts fills these in; until then nothing holds):
