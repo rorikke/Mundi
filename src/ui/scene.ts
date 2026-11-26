@@ -194,7 +194,7 @@ function lineHtml(m: any, i: number, last: boolean, lastChar: number) {
                 ? `<span class="mu-line-ask">Delete this line? <button class="mu-danger" data-act="delete-yes" data-i="${esc(i)}">Delete</button><button data-act="edit-cancel">Cancel</button></span>`
                 : `<span class="mu-line-tools">${m.is_user ? '' : ttsButton(i)}${game() && systemOn(getWorld(game()!.world), 'pins') ? `<button data-act="remember-line" data-i="${esc(i)}" title="Remember this (Journal)">${icon('book')}</button>` : ''}<button data-act="edit" data-i="${esc(i)}" title="Edit">${icon('edit')}</button><button data-act="delete" data-i="${esc(i)}" title="Delete">${icon('trash')}</button></span>`}</div>
         ${editing
-            ? `<textarea class="mu-msgedit" data-focus="edit" rows="4">${esc(m.mes)}</textarea><div class="mu-row"><button class="mu-primary" data-act="edit-save" data-i="${esc(i)}">Save</button><button data-act="edit-cancel">Cancel</button></div>`
+            ? `<textarea class="mu-msgedit" data-input="msg-edit" data-focus="edit" rows="4">${esc(state.modal.text ?? m.mes)}</textarea><div class="mu-row"><button class="mu-primary" data-act="edit-save" data-i="${esc(i)}">Save</button><button data-act="edit-cancel">Cancel</button></div>`
             : `<div class="mu-line-text mes_text">${lineText(m, i)}${attachments(m)}</div>`}
     </div></div>`;
 }
@@ -470,7 +470,11 @@ Object.assign(ACT, {
     delete: (el) => { state.modal = { type: 'delete', i: Number(el.dataset.i) }; notify(); },
     'delete-yes': async (el) => { state.modal = null; await deleteMessageAt(Number(el.dataset.i)); notify(); },
 });
-Object.assign(INPUT, { 'sc-q': (el) => { SC.q = el.value; notify(); } });
+Object.assign(INPUT, {
+    'sc-q': (el) => { SC.q = el.value; notify(); },
+    // the line being edited keeps what you typed when something else redraws the screen (the phone, a menu)
+    'msg-edit': (el) => { if (state.modal?.type === 'edit') state.modal.text = el.value; },
+});
 
 // The invisible narrator for scenes with nobody else: your line goes into the chat, and the narrator answers with the
 // surroundings, the passing moment and how you feel. No character is made to appear.
