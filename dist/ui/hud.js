@@ -39,7 +39,7 @@ import { missingCourses } from '../sim/courses.js';
 import { traitsOf, openJobs, offScreen, jobPlace, myJob, trackOf, noShifts } from '../sim/work.js';
 import { banHere } from '../sim/caught.js';
 import { approachOn, keepToMyself, setKeepToMyself } from '../sim/approach.js';
-import { period, weekday, seasonOf, toNextPeriod } from '../sim/time.js';
+import { period, weekday, seasonOf, toNextPeriod, hm } from '../sim/time.js';
 import { icon } from './icons.js';
 import { featureOn } from '../sim/creator.js';
 import { ACT } from './reg.js';
@@ -50,7 +50,7 @@ import { customActionRow, customModalHtml } from './custom.js';
 import { doingHtml } from './doing.js';
 import { apptActions, apptReminderHtml, conflictHtml } from './appts.js';
 import { social, isWith, withYou, giftable, giveKeepsake, keepsakesOf, giftsForSale, buyKeepsake, giftPrice } from '../sim/social.js';
-import { sleepHere, bookedHere, nightPrice, napOffered, napWhy } from '../sim/stays.js';
+import { sleepHere, bookedHere, nightPrice, napOffered, napWhy, sleepPlan, checkOut } from '../sim/stays.js';
 import { refreshPrompt } from '../sim/prompt.js';
 import { bumpHtml } from './bump.js';
 import { newPeopleHtml } from './newpeople.js';
@@ -256,7 +256,7 @@ function actsColumn(g, w) {
         ...(jobsOn ? [workButton(g, w)] : []),
         ...jobs.map(o => `<button class="mh-act mh-glass" data-act="apply" data-id="${esc(o.id)}" ${missingCourses(g, w, o).length || triedToday(g, o.id, o, traitsOf(g)) || !interviewChance(g, o, traitsOf(g)) ? 'aria-disabled="true"' : ''}><i>${icon('briefcase')}</i><b>Apply: ${esc(o.name)}</b><small>${missingCourses(g, w, o).length ? `${lex(w, 'needsCourse')}: ${esc(missingCourses(g, w, o).join(', '))}` : `${money(w, payOf(g, o.ranks[0].pay))}/h · ${interviewChance(g, o, traitsOf(g)) ? `interview 🎲 ${interviewChance(g, o, traitsOf(g))}%` : 'out of your reach for now'}${(() => { const s = interviewSkill(g, o); return s ? ` · ${esc(skillName(w, s.id))} ${s.level} helps` : ''; })()}`}</small></button>`),
         ...(atHome && lockedOut(g) ? [`<button class="mh-act mh-glass is-warn" data-act="ph-open-bills"><i>${icon('home')}</i><b>${lex(w, 'lockedOutShort')}</b><small>${lex(w, 'lockedOutHint', appRef(w, 'homes'), money(w, toGetBackIn(g, w, 'rent')))}</small></button>`] : []),
-        ...((atHome && !lockedOut(g)) || g.player.loc === SECOND_HOME_ID || stayHere(g) ? [`<button class="mh-act mh-glass" data-act="sleep"><i>${icon('moon')}</i><b>Sleep until morning</b><small>${atHome || g.player.loc === SECOND_HOME_ID ? 'Rest' : 'Staying the night here'}</small></button>`] : []),
+        ...((atHome && !lockedOut(g)) || g.player.loc === SECOND_HOME_ID || stayHere(g) ? [`<button class="mh-act mh-glass" data-act="sleep"><i>${icon('moon')}</i><b>${sleepTitle(g, w, null)}</b><small>${atHome || g.player.loc === SECOND_HOME_ID ? 'Rest' : 'Staying the night here'} · ${wakeText(g, w, null)}</small></button>`] : []),
         ...(((atHome && !lockedOut(g)) || g.player.loc === SECOND_HOME_ID) && napOffered(g, w) ? [napRow(g, w)] : []),
         ...innRows(g, w, atHome),
         ...acts.map(a => `<button class="mh-act mh-glass ${a.outing ? 'is-outing' : ''}" data-act="do" data-id="${esc(a.id)}" ${canAfford(g, a) ? '' : 'aria-disabled="true" title="Not enough money"'}><i>${a.icon ?? ''}</i><b>${esc(a.label)}</b><small>${isScenario(w) ? '' : `${a.cost < 0 ? `+${money(w, -a.cost)}` : a.cost ? money(w, a.cost) : 'Free'} · `}${a.minutes} min${a.roll && !isScenario(w) ? ` · 🎲 ${chanceOf(g, a)}% chance` : ''}${trainedSkill(w, a)}${a.together && mates.length ? ` · with <span data-notr>${esc(mates.map(m => g.cast[m]?.name ?? '').join(', '))}</span>` : ''}</small></button>`),
@@ -299,6 +299,16 @@ function keepRow(g, w) {
     const small = house ? (on ? 'On · only friends come to find you, and rarely' : 'Off · housemates may come to find you') : on ? 'On · only friends come over, and rarely' : 'Off · people here may come over';
     return `<button class="mh-act mh-glass mh-keep ${on ? 'is-on' : ''}" data-act="keep-toggle" aria-pressed="${on}"><i>${icon(on ? 'lock' : 'users')}</i><b>Keep to myself</b><small>${small}</small></button>`;
 }
+// When the night (sim/stays.ts's `sleepPlan`) wakes you, and for how long: "Wake at 14:30 · 7 h 30 min".
+function wakeText(g, w, inn) {
+    const mins = sleepPlan(g, w, inn), h = Math.floor(mins / 60), m = mins % 60;
+    return `Wake at ${hm(g.minutes + mins)} · ${h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`}`;
+}
+// "Sleep until morning" when the night ends at the usual hour or the check-out, "Sleep" when it ends when you're rested.
+const sleepTitle = (g, w, inn) => {
+    const at = (g.minutes + sleepPlan(g, w, inn)) % 1440;
+    return at === w.sleep.until || (inn && at === checkOut(w, inn)) ? 'Sleep until morning' : 'Sleep';
+};
 // (E6) A place you can sleep at: book the night (when it includes things to do first) and sleep in your room.
 const REST_WORD = { poor: 'Poor rest', fair: 'Fair rest', good: 'Good rest', great: 'Great rest' };
 function innRows(g, w, atHome) {
@@ -309,7 +319,7 @@ function innRows(g, w, atHome) {
     const cost = price ? money(w, price) : 'Free';
     return [
         ...(!booked && inn.includes?.length ? [`<button class="mh-act mh-glass" data-act="book-night" ${poor ? 'aria-disabled="true" title="Not enough money"' : ''}><i>🛎️</i><b>Book the night</b><small>${cost} · what the night includes is free</small></button>`] : []),
-        `<button class="mh-act mh-glass" data-act="sleep" ${poor ? 'aria-disabled="true" title="Not enough money"' : ''}><i>${icon('moon')}</i><b>${booked ? 'Sleep until morning' : 'Sleep here'}</b><small>${booked ? 'Your night is booked' : cost} · ${REST_WORD[inn.rest] ?? REST_WORD.fair}</small></button>`,
+        `<button class="mh-act mh-glass" data-act="sleep" ${poor ? 'aria-disabled="true" title="Not enough money"' : ''}><i>${icon('moon')}</i><b>${booked ? sleepTitle(g, w, inn) : 'Sleep here'}</b><small>${booked ? 'Your night is booked' : cost} · ${REST_WORD[inn.rest] ?? REST_WORD.fair} · ${wakeText(g, w, inn)}</small></button>`,
     ];
 }
 // (E35) Keepsakes you can give to someone you know who is here (one row; open it to pick what and to whom).

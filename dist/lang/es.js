@@ -1288,6 +1288,7 @@ const DICT = {
     "Back to the scene": "Volver a la escena",
     "Click the clock: time jumps to the next part of the day.": "Haz clic en el reloj: el tiempo salta a la siguiente parte del día.",
     "Sleep": "Dormir",
+    "Wake at {0}": "Despertar a las {0}",
     "In your bedroom. You wake up in the morning, back where you went to bed, and the diary of the day is written.": "En tu dormitorio. Te despiertas por la mañana, donde te acostaste, y se escribe el diario del día.",
     "Their days": "Sus días",
     "People get up, eat, go to bed, and (if you turned it on in This Home) go out or to work for a while. A job and its shift are written in This Home → Home.": "La gente se levanta, come, se acuesta y (si lo activaste en Este Home) sale o va a trabajar un rato. El empleo y su turno se escriben en Este Home → Casa.",

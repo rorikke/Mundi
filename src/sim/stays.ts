@@ -79,6 +79,34 @@ export function nightMinutes(g: Save, w: WorldDef, s: PlaceSleep): number {
     const until = Math.min(checkOut(w, s), w.sleep.until);
     return g.minutes < until ? until - g.minutes : 1440 - g.minutes + until;
 }
+/* ---------- how long you sleep ---------- */
+// A full night is eight hours, and a shorter one gives back its share (restAfterNight). In bed by the evening, you sleep
+// until the morning (longer if you need more and the bed allows); later than that (after midnight, by day), until
+// you're rested. So a minute before the morning is no longer a whole night, nor a minute after it a whole day.
+export const FULL_NIGHT = 8 * 60;
+const EVENING = 11 * 60;   // the morning at most this far away: you went to bed in the evening (from 20:00 for 7:00)
+const MIN_SLEEP = 60;
+const untilHour = (g: Save, at: number) => (g.minutes < at ? at - g.minutes : 1440 - g.minutes + at);
+// What a night here gives back of energy at most (the bed's share, the perks), and so what it gives per minute.
+function energyNight(g: Save, w: WorldDef, inn: PlaceSleep | null) {
+    const v = (w.sleep.restore.energy ?? 0) * effectMul(g, w, 'rest', ['sleep', inn ? 'sleep away' : 'sleep home']);
+    return inn ? v * (REST[inn.rest] ?? REST.fair).share : v;
+}
+/** Minutes of sleep until energy is back where this bed takes it (a full night without energy in play). */
+export function restNeeded(g: Save, w: WorldDef, inn: PlaceSleep | null): number {
+    const e = activeStatuses(w, g).find(s => s.id === 'energy'), night = energyNight(g, w, inn);
+    if (!e || night <= 0) return FULL_NIGHT;
+    const gap = Math.min(e.max, night) - (g.player.stats.energy ?? e.start);
+    return gap <= 0 ? 0 : Math.min(FULL_NIGHT, Math.ceil((gap / night) * FULL_NIGHT / 15) * 15);
+}
+/** Minutes of sleep from now (`inn`: a bed away from home; null for your own or a host's). A bed you must leave by its
+ *  check-out hour wakes you then at the latest. */
+export function sleepPlan(g: Save, w: WorldDef, inn: PlaceSleep | null): number {
+    const morning = inn ? nightMinutes(g, w, inn) : untilHour(g, w.sleep.until);
+    const need = Math.max(MIN_SLEEP, restNeeded(g, w, inn));
+    const mins = morning <= EVENING ? Math.max(morning, need) : need;
+    return inn ? Math.min(mins, untilHour(g, checkOut(w, inn))) : mins;
+}
 /** After the night: what it gave back (share of a night at home, by the bed), and you remember where you woke up. */
 export function wakeUpAt(g: Save, w: WorldDef, place: string, s: PlaceSleep) {
     delete (g.player as any).booked;
@@ -124,8 +152,9 @@ export function restAfterNight(g: Save, w: WorldDef, rest: { share: number; mood
         const v = k === 1 ? v0 : Math.round(v0 * k);
         const cur = g.player.stats[id] ?? d.start, got = rest ? Math.round(v * rest.share) : v;
         const night = id === 'energy' ? (rest ? Math.max(cur, got) : v) : cur + got;
-        // a nap (`part` of a full night, "Sleep until the party") gives back that part of it
-        g.player.stats[id] = Math.min(d.max, part >= 1 ? night : id === 'energy' ? Math.max(cur, cur + (night - cur) * part) : cur + got * part);
+        // a shorter night (`part` of eight hours) gives back that part of it; energy comes back at a night's pace, up to
+        // what the bed gives, so a short night when you were only a little tired still leaves you rested
+        g.player.stats[id] = Math.min(d.max, part >= 1 ? night : id === 'energy' ? Math.max(cur, Math.min(night, cur + got * part)) : cur + got * part);
         if (d.decay?.awakeOnly) g.tick[`decay:${id}`] = nowAbs(g);   // the waking day starts counting now
     }
     // a better night (a perk) also leaves you less hungry, thirsty and grubby (at home energy is full anyway)

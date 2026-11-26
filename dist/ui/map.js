@@ -9,7 +9,7 @@ import { hobbyNeed } from '../sim/hobbies.js';
 import { doAction, playsInScene, isPrivateAct } from '../sim/actions.js';
 import { bansNow, BAN_WORDS } from '../sim/caught.js';
 import { startInScene, finishFirst } from './sceneact.js';
-import { sleepHere, bookNight, bookedHere, nightMinutes, wakeUpAt, restAfterNight, restAfterNap, napWhy, NAP_MINUTES } from '../sim/stays.js';
+import { sleepHere, bookNight, bookedHere, sleepPlan, FULL_NIGHT, wakeUpAt, restAfterNight, restAfterNap, napWhy, NAP_MINUTES } from '../sim/stays.js';
 import { state, notify, esc, game, toast, saveGame, ROOT_ID, nowAbs, uiZoom, UI, residentsOf } from '../core/store.js';
 import { runPlans } from './plans.js';
 import { maybeBump, dropBump, BUMP } from './bump.js';
@@ -761,14 +761,9 @@ async function goTo(loc) {
 }
 // (E6) The place's own bed (a capsule, a ryokan) when you sleep here and not at home or at someone's place.
 const innHere = (g, w, away) => (g.player.loc !== playerHomeId && !away ? sleepHere(g, w) : null);
-const sleepMinutes = (g, w, inn) => {
-    if (inn)
-        return nightMinutes(g, w, inn);
-    const until = w.sleep.until;
-    return g.minutes < until ? until - g.minutes : 1440 - g.minutes + until;
-};
-// `wakeAt`: wake up at that moment (absolute minutes) instead of in the morning ("Sleep until the party"): a nap
-// rests you in proportion to how long it lasted, and the day goes on (no diary unless a new day began).
+// How long you sleep is sim/stays.ts's `sleepPlan` (the morning, or until you're rested), and a night shorter than a
+// full one rests you in proportion. `wakeAt`: wake up at that moment (absolute minutes) at the latest ("Sleep until
+// the party"); the day goes on unless a new one began (no diary then).
 // `nap`: the day's nap at home (sim/stays.ts), which rests you by its own rule.
 export const sleepUntil = (wakeAt) => sleep(wakeAt);
 async function sleep(wakeAt, nap = false) {
@@ -793,9 +788,9 @@ async function sleep(wakeAt, nap = false) {
     }
     finishFirst(g, w); // (E14.6) what you were doing in the scene ends first
     sleepRoom(g, w); // (homerooms) bed is in your own room: you walk there first, and wake up there
-    const night = sleepMinutes(g, w, inn);
+    const night = sleepPlan(g, w, inn);
     const mins = wakeAt !== undefined ? Math.max(0, Math.min(night, wakeAt - nowAbs(g))) : night;
-    const part = wakeAt !== undefined ? Math.min(1, mins / (8 * 60)) : 1; // how much of a full night's rest
+    const part = Math.min(1, mins / FULL_NIGHT); // how much of a full night's rest
     const at = g.player.loc;
     const dayEnded = g.day;
     const judged = await endVisit(g, w);
@@ -936,7 +931,7 @@ Object.assign(ACT, {
     sleep: () => {
         const { g, w } = ctxW();
         const stay = stayOf(g);
-        const mins = sleepMinutes(g, w, innHere(g, w, !!stay && stay.where === g.player.loc && g.player.loc !== playerHomeId));
+        const mins = sleepPlan(g, w, innHere(g, w, !!stay && stay.where === g.player.loc && g.player.loc !== playerHomeId));
         if (askAboutPlans(g, mins, 'sleep'))
             return;
         return sleep();
