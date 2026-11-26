@@ -1,6 +1,6 @@
 // Life points (save key `points`): what the rewards shop (sim/rewards.ts) spends. The active goal pays the most: each
-// step (the step's own `reward.points`, else 100) and finishing it (200, twice that with a daruma bought for it), through
-// the `onGoalStep` hook sim/goals.ts calls. Second sources pay a little, so goals stay the main way: a festival or a city
+// step (the step's own `reward.points`, else 100) and finishing it (the goal's own `reward.points`, else 200; twice that
+// with a daruma bought for it), through the `onGoalStep` hook sim/goals.ts calls. Second sources pay a little, so goals stay the main way: a festival or a city
 // event the first time each year (10), a street story finished (15), a secret learned (20), a thread you knew reaching
 // its end (20), a keepsake you never had before (10), a like or a hard limit of someone's learned (10, once each: adult
 // content only, from `learn()` through `onLearned`); at most 60 a day from these together, so nothing can be farmed.
@@ -89,7 +89,7 @@ export function payStep(g: Save, w: WorldDef, goal: string, step: number, last: 
     if (n) out.push(`${pointsLine(n)}${last ? '' : shopHint(g, w)}`);
     if (last) {
         const p = pointsState(g), twice = p.double.includes(goal);
-        const m = credit(g, pointsFor(g, w, 'goal', GOAL_POINTS.goal * (twice ? 2 : 1)), `goal:${goal}`);
+        const m = credit(g, pointsFor(g, w, 'goal', (def?.reward?.points ?? GOAL_POINTS.goal) * (twice ? 2 : 1)), `goal:${goal}`);
         if (twice) p.double = p.double.filter(x => x !== goal);
         if (m) out.push(`${pointsLine(m)} for finishing it${twice ? ' (doubled)' : ''}${shopHint(g, w)}`);
     }

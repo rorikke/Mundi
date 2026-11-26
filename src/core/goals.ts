@@ -55,11 +55,19 @@ export const PERSON_KINDS: RewardKind[] = ['nudge', 'clear', 'fresh', 'forgive',
 
 const s = (name: string, when: string, hold?: number | 'season'): GoalStep => (hold ? { name, when, hold } : { name, when });
 const perk = (name: string, desc: string, ...effects: EffectDef[]): PerkDef => ({ name, desc, effects });
+// A starter's step: a little mood and half a step's points.
+const r = (st: GoalStep): GoalStep => ({ ...st, reward: { mood: 5, points: GOAL_POINTS.step / 2 } });
 
 /** The general goals, in every world whose systems they need. Steps are conditions (the grammar in sim/when.ts); amounts
  *  of money are in the world's usual pay (`money: 2 weeks`), so they scale. `fit` isn't here: it's folded into
  *  `athlete`. Ids are permanent (saves keep them). */
 export const GENERAL_GOALS: GoalDef[] = [
+    // the first days' goal: each step a little of how the game goes, its rewards half a usual goal's and no perk, so it
+    // doesn't stand in for a real one
+    { id: 'starter', name: 'Finding your feet', icon: '🗺️', category: 'explorer', desc: 'Your first days: look after yourself, find your way around, meet someone, earn your keep.', starter: true, steps: [
+        r(s('Look after yourself', 'did: meal; need: all 40')), r(s('Out and about', 'visited: 4; did: trip')), r(s('A familiar face', 'friends: 1 acquaintance; did: with:any')),
+        r({ ...s('Earn your keep', 'job: any; did: shift'), or: ['owns: 1'] })],
+        reward: { mood: 15, points: 100 } },
     { id: 'rich', name: 'Get rich', icon: '💰', category: 'fortune', desc: 'Save up a fortune.', steps: [
         s('Two weeks\' pay saved', 'money: 2 weeks'), s('Two months\' pay saved', 'money: 2 months'), s('Half a year\'s pay saved', 'money: 6 months'), s('A fortune', 'money: fortune')],
         perk: perk('Shrewd', 'Prices 5% lower everywhere.', { kind: 'price', target: 'prices', value: -0.05 }) },

@@ -317,7 +317,7 @@ function detailHtml(g: Save, w: WorldDef, goal: GoalDef, back = 'Goals'): string
         ${goal.perk ? `<section class="mu-ph-card mu-gl-perkcard"><small>Perk for finishing it</small><b>${esc(goal.perk.name)}</b>${goal.perk.desc ? `<small>${esc(goal.perk.desc)}</small>` : ''}<small class="mu-muted">A perk is not a trait: it changes numbers in the game, for good.</small></section>` : ''}
         ${pipsHtml(p.done, p.total, p.finished)}${status ? `<small class="mu-gl-status">${esc(status)}</small>` : ''}
         <ol class="mu-gl-steps">${steps}</ol>
-        <small class="mu-muted">Finishing it: +${n(GOAL_POINTS.goal)} life points${goal.perk ? ` and the perk ${esc(goal.perk.name)}` : ''}.</small>
+        <small class="mu-muted">Finishing it: +${n(goal.reward?.points ?? GOAL_POINTS.goal)} life points${goal.perk ? ` and the perk ${esc(goal.perk.name)}` : ''}.</small>
         ${pick}</div>`;
 }
 const perksHtml = (g: Save, w: WorldDef) => `<section class="mu-gl-perks"><h4>Your perks</h4>${perksListHtml(g, w)}</section>`;
