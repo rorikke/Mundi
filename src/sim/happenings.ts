@@ -129,7 +129,13 @@ export function settleRejoin(g: Save, w: WorldDef): string[] {
         if (!still) continue;
         const t = last.t === QUIT_FACT ? REJOIN_FACT.quit : REJOIN_FACT.took;
         r.occupation = job.id;
-        delete ((g as any).living?.ranks ?? {})[r.avatar];
+        // their rank: quitting never took it, so it's still theirs; another job's did, so they start again at the rank
+        // their world gives them (sim/dayplan.ts's seedRanks gives it once more, the next time ranks are read)
+        if (last.t === TOOK_FACT) {
+            const l = (g as any).living;
+            if (l?.ranks) delete l.ranks[r.avatar];
+            if (Array.isArray(l?.ranked)) l.ranked = l.ranked.filter((a: string) => a !== r.avatar);
+        }
         note(g, t, [r.name, job.name], [r.avatar], job.place || `home:${r.avatar}`, 'life');
         if (g.player.job?.id === job.id) tell.push(fill(t, [r.name, job.name]));
     }
