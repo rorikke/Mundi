@@ -76074,7 +76074,9 @@
    "insight": "items/insight.avif",
    "changetrait": "items/changetrait.avif",
    "skipstep": "items/skipstep.avif",
-   "secondchance": "items/secondchance.avif"
+   "secondchance": "items/secondchance.avif",
+   "interestslot": "items/interestslot.avif",
+   "goalslot": "items/goalslot.avif"
   }
  },
  "intimatePool": {
