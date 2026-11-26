@@ -370,8 +370,9 @@ function phoneButton(w) {
     if (deviceLook(w) === 'book')
         return `<button class="mh-bookbtn mh-glass" data-act="phone" title="${esc(w.features.device ?? 'Journal')}">${icon('book')}${n ? `<em>${n}</em>` : ''}</button>`;
     // the phone as it looks open, peeking up: no frame, the time in its status bar, your wallpaper, frosted icons
-    const g = game(), bg = String(settings().phoneBg ?? '');
-    return `<button class="mh-peek ${bg ? 'has-bg' : ''}" data-act="phone" title="${esc(w.features.device ?? 'Phone')}" style="${bg ? `--ph-bg:url(&quot;${esc(safeUrl(bg))}&quot;)` : ''}"><span class="mh-peek-ic">${icon('phone')}</span><span class="mh-peek-screen">
+    // (in the left corner when the phone was moved to the left, so it opens where it closed)
+    const g = game(), bg = String(settings().phoneBg ?? ''), left = !!settings().phoneLeft;
+    return `<button class="mh-peek ${bg ? 'has-bg' : ''} ${left ? 'is-left' : ''}" data-act="phone" title="${esc(w.features.device ?? 'Phone')}" style="${bg ? `--ph-bg:url(&quot;${esc(safeUrl(bg))}&quot;)` : ''}"><span class="mh-peek-ic">${icon('phone')}</span><span class="mh-peek-screen">
         <b class="mh-peek-bar">${g ? esc(fmtClock(g.minutes % 1440)) : ''}</b>
         <i style="--c:#34c759">${icon('chat')}</i><i style="--c:#ff9f0a">${icon('users')}</i><i style="--c:#0a84ff">${icon('briefcase')}</i>
         <i style="--c:#5e5ce6">${icon('wallet')}</i><i style="--c:#ff9500">${icon('calendar')}</i><i style="--c:#ff4f6d">${icon('flame')}</i></span>${n ? `<em>${n}</em>` : ''}</button>`;

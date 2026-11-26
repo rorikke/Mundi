@@ -1,12 +1,16 @@
 /* The phone on the left of the screen (the button beside Unfold): it slides in from the left, the dialogue box makes
-   room for it on the right, and the messages that pop up stay in their corner on the right. On a phone-sized screen
-   it fills the screen anyway, so the button is hidden there. */
+   room for it on the right, the messages that pop up stay in their corner on the right, and closed it peeks up
+   from the bottom left. On a phone-sized screen it fills the screen anyway, so the button is hidden there. */
 #mundi-root[data-mobile] .mu-ph-side { display: none; }
 #mundi-root:not([data-mobile]) .mu-phone.is-left { right: auto; left: 16px; animation-name: mu-phone-slide-l; }
 #mundi-root:not([data-mobile]) .mu-phone.is-left.is-closing { animation-name: mu-phone-away-l; }
 @keyframes mu-phone-slide-l { from { transform: translateX(calc(-100% - 40px)) rotate(-4deg); opacity: 0; } }
 @keyframes mu-phone-away-l { to { transform: translateX(calc(-100% - 40px)) rotate(-4deg); opacity: 0; } }
 @media (min-width: 761px) { #mundi-root:has(.mu-phone.is-left) #mundi-toasts { right: 18px; } }
+/* closed, it peeks up from the bottom left instead, leaning the other way */
+#mundi-root:not([data-mobile]) .mh-peek.is-left { right: auto; left: 34px; }
+#mundi-root:not([data-mobile]) .mh-peek.is-left:hover { transform: translateY(-36px) rotate(2deg); }
+@media (max-width: 760px) { #mundi-root:not([data-mobile]) .mh-peek.is-left { left: 12px; } }
 
 @media (min-width: 1100px) {
     #mundi-root:not([data-mobile]):has(.mu-phone.is-left) .mu-dialog { left: calc(50% + var(--ph-room) / 2 - 20px); }
