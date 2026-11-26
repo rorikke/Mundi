@@ -12529,5 +12529,17 @@ const DICT = {
     "Free day": "Dia livre",
     "{0}% to level {1} · {2} xp to go": "{0}% até o nível {1} · faltam {2} xp",
     "Top level": "Nível máximo",
+    // what a need does to you now, in its tooltip on the HUD (sim/needfx.ts)
+    "The AI plays it in your scenes": "A IA interpreta isso nas suas cenas",
+    "{0} on dice rolls": "{0} nas rolagens de dados",
+    "{0} work performance a shift": "{0} de desempenho no trabalho por turno",
+    "Afterglow: {0} drains {1}% slower": "Rescaldo: {0} cai {1}% mais devagar",
+    "Drains {0}: {1} an hour": "{0}: {1} por hora",
+    "Drains {0}: {1} every {2}": "{0}: {1} a cada {2}",
+    "A crisis in {0} if people are around": "Uma crise em {0} se houver gente por perto",
+    "A crisis in {0}": "Uma crise em {0}",
+    "A crisis any moment now if people are around": "Uma crise a qualquer momento se houver gente por perto",
+    "A crisis any moment now": "Uma crise a qualquer momento",
+    "No effect now": "Sem efeito agora",
 };
 export default DICT;

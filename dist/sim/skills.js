@@ -110,16 +110,15 @@ export function interviewMerit(g, o, traits) {
     b += effectAdd(g, w, 'interview', o.id); // what effects add (life goals' perks)
     return b;
 }
-/** The state you come to an interview in: unwashed, exhausted or miserable count against you. */
+/** The state you come to an interview in: unwashed, exhausted or miserable count against you (need: below what, it
+ *  costs how much). Nobody hires someone who smells. */
+export const INTERVIEW_LOW = { hygiene: { below: 30, cost: 3 }, energy: { below: 25, cost: 2 }, mood: { below: 25, cost: 2 } };
 export function interviewState(g) {
     const s = g.player.stats;
     let b = 0;
-    if ((s.hygiene ?? 100) < 30)
-        b -= 3; // nobody hires someone who smells
-    if ((s.energy ?? 100) < 25)
-        b -= 2;
-    if ((s.mood ?? 100) < 25)
-        b -= 2;
+    for (const [id, r] of Object.entries(INTERVIEW_LOW))
+        if ((s[id] ?? 100) < r.below)
+            b -= r.cost;
     return b;
 }
 // A roll of 1 always fails, and a 20 passes only when it reaches the number: a job beyond your reach is 0% until you get

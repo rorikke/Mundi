@@ -24,14 +24,16 @@ export interface RollSpec { skill?: string; traits?: string[]; tags?: string[] }
 // The one bonus every roll gets (an action, a street story's choice, a choice at work): +1 for every 2 levels of its
 // skill, −2 each for very low energy and very low mood, the traits a custom world lists (+2 each), and what the
 // effects add (traits, life goals' perks, boosts: aimed at the skill, its group such as `creative`, or a tag).
+/** At or below this, energy and mood cost `LOW_ROLL_COST` on every roll (the needs' tooltips say so: sim/needfx.ts). */
+export const LOW_ROLL = 20, LOW_ROLL_COST = 2;
 export function rollBonus(g: Save, w: WorldDef | null | undefined, r: RollSpec): number {
     const mine = traitsOf(g);
     let bonus = (r.traits ?? []).filter(t => mine.includes(t)).length * 2;
     // (only a skill the world has now: a hobby with the hobbies system off adds nothing, as systems off do nothing)
     if (r.skill && (!w || skillDef(w, r.skill))) bonus += Math.floor(levelOf(g, r.skill) / 2);
     bonus += effectAdd(g, w, 'roll', [r.skill, ...groupsOf(r.skill), ...(r.tags ?? [])]);
-    if ((g.player.stats.energy ?? 100) <= 20) bonus -= 2;
-    if ((g.player.stats.mood ?? 100) <= 20) bonus -= 2;
+    if ((g.player.stats.energy ?? 100) <= LOW_ROLL) bonus -= LOW_ROLL_COST;
+    if ((g.player.stats.mood ?? 100) <= LOW_ROLL) bonus -= LOW_ROLL_COST;
     return bonus;
 }
 /** The die of a roll against `dc` with `bonus`: a natural 20 always works, a natural 1 always fails. A failed one is

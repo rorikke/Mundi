@@ -256,9 +256,10 @@ export function restGain(g, w, a, id, v) {
     const out = k === 1 ? v : Math.round(v * k);
     return gainMods.length ? gainMods.reduce((x, f) => f(g, w, a, id, x), out) : out;
 }
-// A short line for the AI about how the player feels (only what stands out).
+// A short line for the AI about how the player feels (only what stands out: a need at `FEEL_LOW` or below).
+export const FEEL_LOW = 25;
 export function feelings(g, w) {
-    const low = activeStatuses(w, g).filter(s => (g.player.stats[s.id] ?? s.start) <= 25).map(s => `${s.name.toLowerCase()} is low (${g.player.stats[s.id]}/${s.max})`);
+    const low = activeStatuses(w, g).filter(s => (g.player.stats[s.id] ?? s.start) <= FEEL_LOW).map(s => `${s.name.toLowerCase()} is low (${g.player.stats[s.id]}/${s.max})`);
     return [low.length ? `How {{user}} feels: ${low.join(', ')}.` : '', crisisLine(g)].filter(Boolean).join('\n');
 }
 // Is there enough energy for this? `drain` is how much each need goes down (positive numbers). Returns the reason

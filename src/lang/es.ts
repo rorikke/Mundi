@@ -12543,5 +12543,17 @@ const DICT: Record<string, string> = {
  "Free day": "Día libre",
  "{0}% to level {1} · {2} xp to go": "{0}% hasta el nivel {1} · faltan {2} xp",
  "Top level": "Nivel máximo",
+// what a need does to you now, in its tooltip on the HUD (sim/needfx.ts)
+ "The AI plays it in your scenes": "La IA lo interpreta en tus escenas",
+ "{0} on dice rolls": "{0} en las tiradas de dados",
+ "{0} work performance a shift": "{0} de rendimiento en el trabajo por turno",
+ "Afterglow: {0} drains {1}% slower": "Resplandor: {0} baja un {1}% más despacio",
+ "Drains {0}: {1} an hour": "{0}: {1} por hora",
+ "Drains {0}: {1} every {2}": "{0}: {1} cada {2}",
+ "A crisis in {0} if people are around": "Una crisis en {0} si hay gente cerca",
+ "A crisis in {0}": "Una crisis en {0}",
+ "A crisis any moment now if people are around": "Una crisis en cualquier momento si hay gente cerca",
+ "A crisis any moment now": "Una crisis en cualquier momento",
+ "No effect now": "Sin efecto ahora",
 };
 export default DICT;

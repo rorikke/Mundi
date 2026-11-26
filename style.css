@@ -1887,10 +1887,10 @@ body.mundi-open #toast-container { display: none !important; }
 /* the phone open: the dialogue box makes room for it */
 @media (min-width: 1100px) { #mundi-root:has(.mu-phone) .mu-dialog { left: calc(50% - var(--ph-room) / 2 + 20px); width: min(980px, calc(100% - var(--ph-room))); } }
 
-/* needs in words: shown when the mouse is over them */
+/* needs in words, and what they do to you now (a line each): shown when the mouse is over them */
 #mundi-root .mh-bar, #mundi-root .mh-ring { position: relative; cursor: default; }
 #mundi-root .mh-bar::after, #mundi-root .mh-ring::after {
-    content: attr(data-word); position: absolute; left: 50%; top: calc(100% + 6px); transform: translate(-50%, -4px); opacity: 0; pointer-events: none; white-space: nowrap; z-index: 40;
+    content: attr(data-word); position: absolute; left: 50%; top: calc(100% + 6px); transform: translate(-50%, -4px); opacity: 0; pointer-events: none; white-space: pre; text-align: left; line-height: 1.45; z-index: 40;
     padding: 4px 10px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #fff; background: rgba(12, 16, 26, .9); border: 1px solid rgba(255, 255, 255, .2); transition: opacity .15s, transform .15s;
 }
 #mundi-root .mh-bar:hover::after, #mundi-root .mh-ring:hover::after { opacity: 1; transform: translate(-50%, 0); }

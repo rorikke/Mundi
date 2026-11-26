@@ -752,11 +752,17 @@ export function cleanSlate(g, w) {
 // What a shift does to your performance: how you worked, how you came in (rested, fed, clean, in a good mood), whether
 // you have the skills your rank asks for, and how the boss feels about you (J7).
 const MODE_PERF = { normal: 4, hard: 8, social: 2, easy: -4 };
+/** How you come in to a shift: each of these needs below `low` costs `lowCost` performance; with none low, energy and
+ *  mood both at `good` or more add `goodGain`. (The needs' tooltips say so: sim/needfx.ts.) */
+export const SHIFT_NEEDS = { ids: ['energy', 'mood', 'hunger', 'hygiene'], low: 25, lowCost: 2, good: 50, goodGain: 1 };
+/** What the needs you come in with add to a shift's performance (above). */
+export function shiftNeeds(g) {
+    const s = g.player.stats, k = SHIFT_NEEDS;
+    const low = k.ids.filter(id => typeof s[id] === 'number' && s[id] < k.low).length;
+    return low ? -k.lowCost * low : (s.energy ?? 100) >= k.good && (s.mood ?? 100) >= k.good ? k.goodGain : 0;
+}
 function shiftPerf(g, w, o, mode, part) {
-    const s = g.player.stats;
-    let n = MODE_PERF[mode];
-    const low = ['energy', 'mood', 'hunger', 'hygiene'].filter(k => typeof s[k] === 'number' && s[k] < 25).length;
-    n += low ? -2 * low : (s.energy ?? 100) >= 50 && (s.mood ?? 100) >= 50 ? 1 : 0;
+    let n = MODE_PERF[mode] + shiftNeeds(g);
     const needs = Object.entries(rankOf(g, o).needs ?? {}).filter(([id]) => id !== 'performance');
     if (needs.length && needs.every(([id, v]) => levelOf(g, id) >= v))
         n += 1;
