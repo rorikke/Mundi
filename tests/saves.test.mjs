@@ -77,7 +77,9 @@ for (const f of fixtures) {
         // (schema 5: the course being taken moves into `taking`, and the trait lists are settled once the world is known; the old lists stay whole in `traitsBefore`)
         // (schema 2: friendship, romance and couples move into the relationships store, checked just below)
         // (schema 9: the habits you had and their counts go, `habits` and `player.traits.habits`)
-        const moved = (x) => /\.home\.(x|y|n)$/.test(x.split(':')[0]) || /^\.habits\./.test(x) || /^\.(regions|bounty|rep)\.city/.test(x) || /^\.player\.(learning\.current|traits\.)/.test(x) || REL_MOVED.test(x);
+        // (schema 11: one of the world's named people a life dilemma moved out of their job goes back to the world's job)
+        const backToWork = (x) => { const m = /^\.cast\.(.+)\.occupation:/.exec(x); const r = m && g.cast[m[1]]; return !!r && w.cast.examples.some(e => e.name === r.name && e.occupation === r.occupation); };
+        const moved = (x) => /\.home\.(x|y|n)$/.test(x.split(':')[0]) || /^\.habits\./.test(x) || /^\.(regions|bounty|rep)\.city/.test(x) || /^\.player\.(learning\.current|traits\.)/.test(x) || REL_MOVED.test(x) || backToWork(x);
         const lost = kept(orig, g).filter(x => !moved(x)); ok(!lost.length, `nothing lost (${lost.slice(0, 3).join('; ')})`);
         const notMoved = relMoved(orig, g); ok(!notMoved.length, `friendship, romance and couples moved into the relationships store (${notMoved.slice(0, 3).join('; ')})`);
         if (saves.schemaOf(orig) < 5) ok(JSON.stringify(g.player.traitsBefore) === JSON.stringify(orig.player.traits ?? {}) && (!orig.player.learning?.current || g.player.learning.taking?.includes(orig.player.learning.current)), 'the old traits (traitsBefore) and the course being taken (taking) are kept');

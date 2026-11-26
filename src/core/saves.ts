@@ -31,10 +31,11 @@ import { settleHomes } from '../sim/owning.js';
 import { SECOND_HOME_ID, secondHome } from '../sim/housing.js';
 import { STUDIO_ID, myStudio, settleStudio } from '../sim/studio.js';
 import { settleIndustry } from '../sim/bookings.js';   // (adult industry) schema 10's settle
+import { settleRejoin } from '../sim/happenings.js';   // schema 11's settle
 import '../sim/titles.js';   // (adult industry) titles and bookings: their hooks
 
 /** The save format this version of Mundi writes. Raise it together with a new migration. */
-export const SCHEMA = 10;
+export const SCHEMA = 11;
 
 interface Migration { to: number; what: string; run: (g: any) => void }
 // In order. `run` gets a save at schema `to - 1` and leaves it at `to`.
@@ -64,6 +65,9 @@ const MIGRATIONS: Migration[] = [
     // 10 (the adult industry): a job in the industry is worked by bookings, not shifts; whether this save holds it
     // depends on the world, so it's settled once the world is known (settleIndustry, sim/bookings.ts).
     { to: 10, what: 'the adult industry: bookings', run: g => industryTodo(g) },
+    // 11 (named people keep their jobs): the life dilemmas no longer move the world's named people out of their jobs;
+    // those they moved go back, settled once the world is known (settleRejoin, sim/happenings.ts).
+    { to: 11, what: 'named people back in their jobs', run: g => { g.rejoinTodo = true; } },
 ];
 
 // Schema 2. Every value moves as it is: friendship toward you (`social.bond`) and romance (`romance[a]`) become the
@@ -489,6 +493,16 @@ export function checkSave(g: Save) {
             const said = settleIndustry(g, w);
             changed = true;
             if (said) later(() => toast(`${said} A backup of the save was kept (Settings → Game → This save).`, 'info'));
+        }
+        // (schema 11) the world's named people a life dilemma moved out of their job go back to it, once the world is known
+        if ((g as any).rejoinTodo) {
+            const tried = structuredClone(g); delete (tried as any).rejoinTodo; settleRejoin(tried, w);
+            const moves = JSON.stringify(Object.values(tried.cast).map(r => r.occupation)) !== JSON.stringify(Object.values(g.cast).map(r => r.occupation));
+            if (moves && !backedUp) { backup(g, 'before people went back to their jobs'); backedUp = true; }
+            delete (g as any).rejoinTodo;
+            const tell = settleRejoin(g, w);
+            changed = true;
+            if (tell.length) later(() => toast(tell.join(' '), 'info'));
         }
         // (E25) the world's people without a job take the one their world gives them; only remembering who was seen
         // needs no backup

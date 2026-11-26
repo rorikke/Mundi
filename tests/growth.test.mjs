@@ -32,7 +32,7 @@ const modern = world(ext, 'modern'); W.registerWorld(modern);
     for (let i = 0; i < 25; i++) time.advance(g, w, 1440);
     const l = LG.legendsOf(g)[0];
     ok(l.regions.length > 1 && l.level >= 1, `it travels (${l.regions.length} towns) and grows (${LG.LEVELS[l.level]})`);
-    const far = l.regions.find(r => r !== 'aurenfort');
+    const far = l.regions.find(r => r !== 'aurenfort' && w.places.some(p => p.map === r && !p.link));   // (a town with a place to stand in)
     g.player.loc = w.places.find(p => p.map === far && !p.link).id;
     ok(LG.legendLines(g, w).some(x => x.includes('Bandits on the road')) && P.sceneText().includes('A tale told around here'), 'the AI tells it the way the town knows it');
     if (l.level >= 2 && !l.credit) { const before = ST.repIn(g, w, far); LG.legendWelcome(g, w); ok(ST.repIn(g, w, far) > before, 'your legend precedes you: reputation where it has grown'); }
