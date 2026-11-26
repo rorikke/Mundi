@@ -822,8 +822,12 @@ export interface LoreEntry { keys: string[]; content: string; constant?: boolean
  *  `romance`…) and needs (`energy`…) it can't do without: with one off, it isn't offered. `adult`: only with adult
  *  content on. `offer`: offered only while this condition holds (Nihongo jōzu: while Japanese is below 4); a goal you
  *  have started or finished stays. No step may depend on one of the world's people or a thread alone: name them only as
- *  one option (`or`) among others that don't (a person may be left out of a game). */
-export interface GoalDef { id: string; name: string; icon?: string; category: string; desc?: string; starts?: string[]; steps: GoalStep[]; perk?: PerkDef; needs?: string[]; adult?: boolean; offer?: When }
+ *  one option (`or`) among others that don't (a person may be left out of a game). `starter`: a short goal for your first
+ *  days, to learn how the game goes: offered until you finish a goal that isn't one, suggested first, and not counted
+ *  among the goals finished (`goal: 5`). `reward`: what finishing it gives on top of the last step's (missing: the
+ *  engine's mood and points for a finished goal). */
+export interface GoalDef { id: string; name: string; icon?: string; category: string; desc?: string; starts?: string[]; steps: GoalStep[]; perk?: PerkDef; needs?: string[]; adult?: boolean; offer?: When;
+    starter?: boolean; reward?: StepReward }
 /** A step: what it says (`name`, "Cook 15 meals"), its objectives as one condition (`when`: `did: meal 15; skill:
  *  cooking 3`), other ways to do it (`or`: conditions, any one of which also does it: "a set with a musician friend, or
  *  Music 7"; a step that names one of the world's people or a thread needs one that names neither), how long they must

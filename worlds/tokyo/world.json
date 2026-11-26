@@ -73426,6 +73426,53 @@
     }
    },
    {
+    "id": "tk_firstweek",
+    "name": "First week in Tokyo",
+    "icon": "🚃",
+    "category": "explorer",
+    "starter": true,
+    "desc": "How Tokyo works: its crowds, its shrines, its trains and what's on this week.",
+    "steps": [
+     {
+      "name": "The Scramble, and a photo booth",
+      "when": "did: sb_crossing_cross; did: sb_centergai_purikura or ak_arcade_purikura",
+      "reward": {
+       "mood": 6,
+       "points": 50
+      }
+     },
+     {
+      "name": "A prayer and a fortune at a shrine",
+      "when": "did: pray; did: sb_meiji_omikuji or ak_myojin_omikuji or ot_sensoji_omikuji or ot_shrine_fortune",
+      "reward": {
+       "mood": 6,
+       "points": 50
+      }
+     },
+     {
+      "name": "Run for the last train",
+      "when": "did: sj_station_sprint",
+      "reward": {
+       "mood": 6,
+       "points": 50
+      }
+     },
+     {
+      "name": "Something on this week",
+      "when": "attended: any",
+      "reward": {
+       "mood": 6,
+       "points": 50,
+       "keepsake": "temple_charm"
+      }
+     }
+    ],
+    "reward": {
+     "mood": 15,
+     "points": 100
+    }
+   },
+   {
     "id": "tk_nihongo",
     "name": "Nihongo jōzu",
     "icon": "🈶",

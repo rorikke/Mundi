@@ -28,7 +28,7 @@
 // `record: 50%` and `record: all in <record hall>`.
 import { nowAbs, adultOn, type Save, type Resident, residentsOf, residentIds } from '../core/store.js';
 import { systemOn, activeStatuses, WEEKDAY_IDS, type WorldDef, type When, type LoreWhen, type Thread } from '../core/world.js';
-import { FOLDED_GOALS, SKILL_GROUPS } from '../core/goals.js';
+import { FOLDED_GOALS, SKILL_GROUPS, goalOf } from '../core/goals.js';
 import { FRIEND_LEVELS, ROM_LEVELS } from '../core/feel.js';
 import { period, isWeekend, seasonDays, SEASONS } from './time.js';
 import { weatherIs, regionOf, regionState } from './worldstate.js';
@@ -667,7 +667,8 @@ function goalHolds(g: Save, w: WorldDef, v: string): boolean {
     if (!systemOn(w, 'goals')) return false;
     const st = (g as any).goals as { done?: string[]; steps?: Record<string, number> } | undefined;
     const done = new Set([...(st?.done ?? []), ...(((g.player as any).aspDone ?? []) as string[]).map(id => FOLDED_GOALS[id] ?? id)]);
-    if (/^\d+$/.test(v)) return done.size >= Number(v);
+    // a number of goals: starters aren't counted
+    if (/^\d+$/.test(v)) return [...done].filter(id => !goalOf(w, id)?.starter).length >= Number(v);
     if (v === 'all') return collectionLink.goalsAll(g, w);
     const [raw, n] = v.split(/\s+/), id = FOLDED_GOALS[raw] ?? raw;
     return done.has(id) || (n !== undefined && (st?.steps?.[id] ?? 0) >= Number(n));

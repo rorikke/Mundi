@@ -9,7 +9,7 @@
 // `goals` system: with it off nothing moves. Old saves: the old aspiration and the ones finished (`player.aspiration`,
 // `player.aspDone`) are read once into this state and left where they are.
 import { nowAbs, adultOk, adultOn, type Save, residentsOf, residentIds } from '../core/store.js';
-import { systemOn, activeStatuses, getWorld, type WorldDef, type GoalDef, type GoalStep, type When } from '../core/world.js';
+import { systemOn, activeStatuses, getWorld, type WorldDef, type GoalDef, type GoalStep, type StepReward, type When } from '../core/world.js';
 import { goalsOf, goalOf, isSystemNeed, FOLDED_GOALS, SKILL_GROUPS, GENERAL_GOALS, GOAL_CATEGORIES } from '../core/goals.js';
 import type { EffectDef } from '../core/traits.js';
 import { whenHolds, parseWhen, namedIn, personNamed, countKey, countedOf, moneyAmount, homeMap, PLACE_REGULAR, knownHave } from './when.js';
@@ -226,11 +226,12 @@ function wayPossible(g: Save, w: WorldDef, way: When | undefined, inPlay: Set<st
     return p.conds.every(c => c.not || c.values.some(v => canHold(g, w, c.key, v, inPlay)));
 }
 /** Does this game offer the goal? Adult goals only with adult content on; its `offer` condition while you haven't
- *  started it (D-23: a goal begun or finished stays); a need it can't do without must be in play in this game; and every
+ *  started it (D-23: a goal begun or finished stays), and a starter until you finish a goal that isn't one; a need it can't do without must be in play in this game; and every
  *  step must have a way that can be done here. (Systems the world has off: `goalsOf`.) */
 export function goalFits(g: Save, w: WorldDef, goal: GoalDef): boolean {
     if (!adultOk(g, goal)) return false;
     if (goal.offer && !begun(g, goal.id) && !whenHolds(g, w, goal.offer, { key: `offer|${goal.id}` })) return false;
+    if (goal.starter && !begun(g, goal.id) && realDone(g, w) > 0) return false;
     const inPlay = new Set(activeStatuses(w, g).filter(x => !x.rpg).map(x => x.id));
     if ((goal.needs ?? []).some(id => !isSystemNeed(id) && !inPlay.has(id))) return false;
     return goal.steps.every(st => waysOf(st).some(way => wayPossible(g, w, way, inPlay)));
@@ -240,6 +241,8 @@ export function offeredGoals(g: Save, w: WorldDef): GoalDef[] {
     return goalsOf(w).filter(x => goalFits(g, w, x));
 }
 // A goal you follow, finished, or paused with something done or counted.
+/** Goals finished that aren't starters (what `goal: 5` counts). */
+export const realDone = (g: Save, w: WorldDef) => goalsState(g).done.filter(id => !goalOf(w, id)?.starter).length;
 const begun = (g: Save, id: string) => { const s = goalsState(g); return s.active === id || s.done.includes(id) || !!s.steps[id] || !!s.counts[id]; };
 const offered = (g: Save, w: WorldDef, id: string | null) => (id ? offeredGoals(g, w).find(x => x.id === id) ?? null : null);
 /** Can this goal be picked now (offered, not finished, not the one you follow)? */
@@ -306,28 +309,34 @@ function stepDone(g: Save, w: WorldDef, s: GoalsState, goal: GoalDef): boolean {
     return nowAbs(g) - s.hold.from >= holdMinutes(g, st.hold);
 }
 const moodInPlay = (g: Save, w: WorldDef) => activeStatuses(w, g).some(x => x.id === 'mood');
+// What a step, or finishing a goal, gives (its points are the ledger's): its mood (`mood` when it says nothing), a
+// keepsake, money. Returns the keepsake given.
+function give(g: Save, w: WorldDef, goal: GoalDef, r: StepReward | undefined, mood: number) {
+    const m = r ? r.mood ?? 0 : mood;
+    if (m && moodInPlay(g, w)) addStatus(g, w, 'mood', m);
+    const k = r?.keepsake ? (w.keepsakes ?? []).find(x => x.id === r.keepsake) : undefined;
+    if (k) addKeepsake(g, k.id);
+    if (r?.money && r.money > 0) { g.player.money += r.money; book(g, goal.name, r.money); }
+    return k;
+}
 // The current step counts as done: its reward, a fact, the goal finished after the last one, and whatever listens
 // (`onGoalStep`: the points ledger). A skipped step goes the same way.
 function finishStep(g: Save, w: WorldDef, s: GoalsState, goal: GoalDef): string[] {
     const i = s.steps[goal.id] ?? 0, st = goal.steps[i], last = i >= goal.steps.length - 1;
     s.steps[goal.id] = i + 1;
     s.hold = null;
-    const r = st.reward, out: string[] = [];
-    const mood = r ? r.mood ?? 0 : STEP_MOOD;
-    if (mood && moodInPlay(g, w)) addStatus(g, w, 'mood', mood);
-    const k = r?.keepsake && (w.keepsakes ?? []).find(x => x.id === r.keepsake);
-    if (k) addKeepsake(g, k.id);
-    if (r?.money && r.money > 0) { g.player.money += r.money; book(g, goal.name, r.money); }
+    const out: string[] = [];
+    const k = give(g, w, goal, st.reward, STEP_MOOD);
     note(g, '{u} reached a step of a life goal ({0}): {1}.', [goal.name, st.name], [], g.player.loc, 'goal');
     out.push(`Life goal step done: ${st.name} (${goal.name}).${k ? ` You got: ${k.name}.` : ''}`);
     if (last) {
         if (!s.done.includes(goal.id)) s.done.push(goal.id);
         delete s.counts[goal.id];
         s.active = null; s.snap = {}; s.bases = [];
-        if (moodInPlay(g, w)) addStatus(g, w, 'mood', GOAL_MOOD);
+        const gk = give(g, w, goal, goal.reward, GOAL_MOOD);
         note(g, '{u} reached a life goal: {0}!', [goal.name], [], g.player.loc, 'goal');
         if (goal.perk?.was) (s.perks ??= {})[goal.id] = goal.perk.name;   // (a new finish has the new perk: nothing to tell)
-        out.push(`Life goal reached: ${goal.name}!${goal.perk ? ` Perk: ${goal.perk.name}.` : ''}`);
+        out.push(`Life goal reached: ${goal.name}!${goal.perk ? ` Perk: ${goal.perk.name}.` : ''}${gk ? ` You got: ${gk.name}.` : ''}`);
     }
     for (const f of onGoalStep) out.push(...f(g, w, goal.id, i, last));
     return out;
@@ -381,7 +390,9 @@ function pickNotice(g: Save, w: WorldDef): string[] {
     const s = goalsState(g), at = `pick:${s.done.length}`;
     if (s.told === at || !needsPick(g, w)) return [];
     s.told = at;
-    const text = s.done.length ? 'Pick your next life goal in the Goals app.' : 'Pick a life goal in the Goals app: it guides your days, and finishing it gives you a perk.';
+    const starter = suggestedGoals(g, w, 1)[0];
+    const text = starter?.starter ? `Pick a life goal in the Goals app: ${starter.name} is a short one to start with.`
+        : s.done.length ? 'Pick your next life goal in the Goals app.' : 'Pick a life goal in the Goals app: it guides your days, and finishing it gives you a perk.';
     s.notice = { text, day: g.day };
     return [text];
 }
@@ -427,24 +438,26 @@ export function stepProgress(g: Save, w: WorldDef, id: string, step?: number): {
     const h = st.hold ? { days: s.hold && s.hold.goal === goal.id && s.hold.step === i ? Math.floor((nowAbs(g) - s.hold.from) / 1440) : 0, need: st.hold === 'season' ? seasonDays(g) : st.hold } : undefined;
     return { step: i, name: st.name, ways, ...(h ? { hold: h } : {}) };
 }
-/** Goals to suggest (D-7), from where you are: those made for your start first, then those you've made progress on, how
+/** Goals to suggest (D-7), from where you are: a starter first while you've finished no other goal, then those made for your start, then those you've made progress on, how
  *  far you already are into a goal's first step, and what you're doing (learning goals while you study, career goals
  *  once you hold a job, not before), who you are (a goal training a skill you're good at or an interest covers), the
  *  categories you've finished least; never a finished one or the one you follow.
  *  Early on (your first season) a goal that starts by moving out isn't suggested while you share a home: you just got
  *  there. No two of the same category, while there are others. */
-export const SUGGEST = { start: 100, paused: 50, near: 40, trueNow: 0.3, fits: 25, noJob: 30, moveOut: 60, doneCat: 10 };
+export const SUGGEST = { starter: 200, start: 100, paused: 50, near: 40, trueNow: 0.3, fits: 25, noJob: 30, moveOut: 60, doneCat: 10 };
 export function suggestedGoals(g: Save, w: WorldDef, n = 3): GoalDef[] {
     const s = goalsState(g), start = (g.player as any).start ?? g.player.origin;
     const list = offeredGoals(g, w).filter(x => !s.done.includes(x.id) && s.active !== x.id);
     const doneIn = (cat: string) => s.done.filter(id => goalOf(w, id)?.category === cat).length;
     const job = !!g.player.job, studying = !!degreeOf(g, w) || ((g.player as any).learning?.taking?.length ?? 0) > 0;
+    const fresh = realDone(g, w) === 0;
     const shared = residentsOf(g).some(r => (r as any).homeWith === '__you'), early = g.day < seasonDays(g);
     // your skills (a strength starts one) and the ones your interests cover
     const traits = Object.values((g.player.traits ?? {}) as Record<string, string[]>).flat();
     const mine = new Set([...skillsOf(w, g).filter(h => levelOf(g, h.id) > 0).map(h => h.id), ...traits.flatMap(t => w.traitInfo?.[t]?.covers?.skills ?? [])]);
     const score = (x: GoalDef) => {
         let v = (x.starts ?? []).includes(start) ? SUGGEST.start : 0;
+        if (x.starter && fresh) v += SUGGEST.starter;
         if (goalProgress(g, w, x.id).paused) v += SUGGEST.paused;
         v += SUGGEST.near * firstStepNear(g, w, x);
         const first = waysText(x.steps[0]);
