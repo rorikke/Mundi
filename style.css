@@ -4854,8 +4854,12 @@ body.mundi-open #completion_prompt_manager_popup {
 #mundi-root .mu-cl-tile.is-link :is(button, a):not(.mu-cl-hit) { position: relative; z-index: 3; }   /* a piece's Restore stays its own button */
 #mundi-root .mu-cl-only { justify-self: end; display: inline-flex; gap: 6px; align-items: center; font-size: 12px; opacity: .85; cursor: pointer; }
 #mundi-root .mu-cl-only input { margin: 0; }
-/* the hall's tools under its head: Person (only the slots about someone you've met) and Missing only */
+/* the hall's tools under its head (Missing only), and a group's own over its slots (Person, Under way only) */
 #mundi-root .mu-cl-tools { position: relative; z-index: 5; justify-self: end; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: flex-end; }
+#mundi-root .mu-cl-tools.is-group { justify-self: stretch; justify-content: flex-end; padding: 8px 10px 6px; }
+#mundi-root .mu-cl-split .mu-cl-tools.is-group { padding: 0 0 4px; }
+/* folded, a group clips its corners: not while the Person menu hangs out of it */
+#mundi-root .mu-cl-group:has(.mu-cl-wholist) { overflow: visible; }
 #mundi-root .mu-cl-who { position: relative; display: inline-flex; gap: 6px; align-items: center; font-size: 12px; }
 #mundi-root .mu-cl-who > span { opacity: .85; }
 #mundi-root .mu-cl-whoface { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; object-position: top; display: grid; place-items: center; font-style: normal; font-size: 13px; background: var(--bg); }

@@ -5,9 +5,9 @@
 // district's places, and the street stories still to find there; a keepsake you've had opens its picture large when
 // tapped), or how to fill it. A storyline not begun says how it can begin (only once you've met its person); one under
 // way, which part it's at, how to learn its secret until you know it, what moves it on, and once you know the secret
-// what would help it end well (never a stage's text, the secret or an ending). "Missing only" hides what's filled;
-// "Under way only" (in a hall with a storyline under way) shows only those;
-// Person (a menu with their portraits) shows only the slots about someone you've met. Unfolded, the groups are a list on the left and the
+// what would help it end well (never a stage's text, the secret or an ending). "Missing only" hides what's filled.
+// A group with slots about people (Storylines) has its own Person (a menu with their portraits: only the slots about
+// someone you've met) and, while one is under way, "Under way only". Unfolded, the groups are a list on the left and the
 // open group's slots (or a slot's page) on the right, like Messages. Drawn from sim/collection.ts alone (`recordView`,
 // `percentOf`, `slotParts`); it holds no numbers of its own.
 // With the collection system off, or a world without halls, the app isn't on the phone and this draws only a line.
@@ -33,7 +33,7 @@ import { museumTab, dealerTab, salesTab, hereTab, hereHasAny, howItCame, whereWo
 /** In memory only: the hall shown, the groups opened (folded) or the group shown (unfolded), the slot whose page is
  *  open, Missing only, the person chosen, and the day the app was last opened before now (a slot filled since is marked as just in). */
 export const CL = { hall: '', open: new Set(), since: -1, game: '', seeded: '', group: '', slot: '', missing: false,
-    // who: the person the halls are narrowed to (an avatar; '': everyone); whoOpen: their menu is open
+    // who: the person a group's slots are narrowed to (an avatar; '': everyone); whoOpen: their menu is open
     who: '', whoOpen: false,
     // under: Under way only
     under: false,
@@ -187,58 +187,54 @@ function hallHead(g, w, h) {
         head = `<div class="mu-cl-sum"><b class="mu-cl-pct">${n(pct)}%</b><span><span>${esc(`${n(have)} of ${n(tiles.length)} pieces`)}</span>${h.desc ? `<small data-notr>${esc(h.desc)}</small>` : ''}${season}${showLine(w, h)}</span></div>`;
     }
     const only = `<label class="mu-cl-only"><input type="checkbox" data-input="cl-missing" ${CL.missing ? 'checked' : ''}><span>${esc('Missing only')}</span></label>`;
-    const under = hasUnder(h) ? `<label class="mu-cl-only"><input type="checkbox" data-input="cl-under" ${CL.under ? 'checked' : ''}><span>${esc('Under way only')}</span></label>` : '';
-    return `${head}<div class="mu-cl-tools">${whoPick(g, h)}${under}${only}</div>`;
+    return `${head}<div class="mu-cl-tools">${only}</div>`;
 }
-// The people you've met that this hall has slots about, by name.
-function knownIn(g, h) {
-    const about = new Set(h.groups.flatMap(gr => gr.tiles.flatMap(t => t.people ?? [])));
+// A group's own tools, where they apply (Storylines, and a display hall's people's things): Person, among the people
+// you've met that the group has slots about, and Under way only, while one of its storylines is under way. Chosen
+// once, they hold for every group that has them; a group without that person, or without one under way, shows all.
+function knownIn(g, gr) {
+    const about = new Set(gr.tiles.flatMap(t => t.people ?? []));
     return residentsOf(g).filter(r => r.met && about.has(r.avatar)).sort((a, b) => a.name.localeCompare(b.name));
 }
-// The person chosen, while this hall has slots about them ('' otherwise: a hall without them shows everyone).
-const whoIn = (g, h) => (CL.who && knownIn(g, h).some(r => r.avatar === CL.who) ? CL.who : '');
+const whoIn = (g, gr) => (CL.who && knownIn(g, gr).some(r => r.avatar === CL.who) ? CL.who : '');
+const hasUnder = (gr) => gr.tiles.some(t => t.begun);
 // Person: a button with the one chosen (their portrait) that opens everyone you've met here, each with theirs.
 const face = (r) => (r ? `<img class="mu-cl-whoface" src="${esc(thumb(r.avatar))}" alt="" loading="lazy">` : '<i class="mu-cl-whoface is-all" aria-hidden="true">👥</i>');
 const whoName = (r) => (r ? `<span data-notr>${esc(r.name)}</span>` : `<span>${esc('Everyone')}</span>`);
-function whoPick(g, h) {
-    const list = knownIn(g, h), on = whoIn(g, h), cur = list.find(r => r.avatar === on);
+function whoPick(g, gr) {
+    const list = knownIn(g, gr), on = whoIn(g, gr), cur = list.find(r => r.avatar === on);
     if (!list.length)
         return '';
     const item = (r) => { const v = r?.avatar ?? '', sel = v === on; return `<button role="option" aria-selected="${sel}" class="${sel ? 'is-on' : ''}" data-act="cl-who" data-v="${esc(v)}">${face(r)}${whoName(r)}</button>`; };
     const menu = CL.whoOpen ? `<div class="mu-cl-wholist" role="listbox" aria-label="${esc('Person')}">${item()}${list.map(r => item(r)).join('')}</div>` : '';
     return `<div class="mu-cl-who"><span>${esc('Person')}</span><button class="mu-cl-whobtn ${on ? 'is-set' : ''}" data-act="cl-whomenu" aria-haspopup="listbox" aria-expanded="${CL.whoOpen}">${face(cur)}${whoName(cur)}<i class="mu-cl-caret" aria-hidden="true">▾</i></button>${menu}</div>`;
 }
-// Has this hall a storyline under way (Under way only is offered only then, and counts only then)?
-const hasUnder = (h) => h.groups.some(gr => gr.tiles.some(t => t.begun));
-/** The hall as shown: only the slots about the person chosen, and with Under way only the storylines under way; only
- *  the groups that have one (none at all: the person has no storyline under way). */
-function narrowed(g, h) {
-    const who = whoIn(g, h), under = CL.under && hasUnder(h);
-    if (!who && !under)
-        return h;
-    const keep = (t) => (!who || !!t.people?.includes(who)) && (!under || !!t.begun);
-    const groups = h.groups.map(gr => { const tiles = gr.tiles.filter(keep); return { ...gr, tiles, filled: tiles.filter(t => t.got).length }; });
-    return { ...h, groups: groups.filter(gr => gr.tiles.length) };
+function groupTools(g, gr) {
+    const who = whoPick(g, gr);
+    const under = hasUnder(gr) ? `<label class="mu-cl-only"><input type="checkbox" data-input="cl-under" ${CL.under ? 'checked' : ''}><span>${esc('Under way only')}</span></label>` : '';
+    return who || under ? `<div class="mu-cl-tools is-group">${who}${under}</div>` : '';
 }
-const nothingShown = () => `<p class="mu-cl-alldone">${esc('None of their storylines is under way.')}</p>`;
 const tilesHtml = (g, w, gr, grid) => {
-    const list = CL.missing ? gr.tiles.filter(t => !t.got) : gr.tiles, pieces = gr.tiles.some(t => t.piece);
+    const who = whoIn(g, gr), under = CL.under && hasUnder(gr);
+    const kept = gr.tiles.filter(t => (!who || !!t.people?.includes(who)) && (!under || !!t.begun));
+    const list = CL.missing ? kept.filter(t => !t.got) : kept, pieces = gr.tiles.some(t => t.piece);
+    if (!kept.length)
+        return `${groupTools(g, gr)}<p class="mu-cl-alldone">${esc(under ? 'None of their storylines is under way.' : 'Nothing here about them.')}</p>`;
     if (!list.length)
-        return `<p class="mu-cl-alldone">${esc('Every one is filled.')}</p>`;
-    return `<ul class="mu-cl-tiles ${pieces ? 'is-pieces' : ''} ${grid ? 'is-grid' : ''}">${list.map(t => (t.piece ? pieceHtml(g, w, t) : tileHtml(g, w, t))).join('')}</ul>`;
+        return `${groupTools(g, gr)}<p class="mu-cl-alldone">${esc('Every one is filled.')}</p>`;
+    return `${groupTools(g, gr)}<ul class="mu-cl-tiles ${pieces ? 'is-pieces' : ''} ${grid ? 'is-grid' : ''}">${list.map(t => (t.piece ? pieceHtml(g, w, t) : tileHtml(g, w, t))).join('')}</ul>`;
 };
 const gnum = (gr) => `<span class="mu-cl-gnum">${n(gr.filled)}/${n(gr.tiles.length)}</span>`;
 const isDone = (gr) => gr.filled >= gr.tiles.length;
 // Folded: each group opens where it is.
 function hallHtml(g, w, h) {
-    const shown = narrowed(g, h);
-    const groups = shown.groups.map(gr => {
+    const groups = h.groups.map(gr => {
         const key = `${h.id}/${gr.id}`, open = CL.open.has(key);
         return `<section class="mu-cl-group ${open ? 'is-open' : ''} ${isDone(gr) ? 'is-done' : ''}">
             <button class="mu-cl-ghead" data-act="cl-fold" data-v="${esc(key)}" aria-expanded="${open}"><i aria-hidden="true">${esc(gr.icon ?? '')}</i><b data-notr>${esc(gr.name)}</b>${gnum(gr)}</button>
             ${open ? tilesHtml(g, w, gr, false) : ''}</section>`;
     }).join('');
-    return `${hallHead(g, w, h)}${shown.groups.length ? groups : nothingShown()}`;
+    return `${hallHead(g, w, h)}${groups}`;
 }
 // Unfolded: the groups as a list (the one shown marked, a bar each), its slots on the right.
 const groupKey = (h) => (h.groups.some(gr => `${h.id}/${gr.id}` === CL.group) ? CL.group : `${h.id}/${h.groups[0]?.id ?? ''}`);
@@ -369,9 +365,9 @@ export function collectionApp(g, w, head, wide = false) {
         CL.slot = '';
     if (wide && h) {
         // the right pane's key changes with what it shows, so each opens at its top
-        const shown = narrowed(g, h), key = groupKey(shown), gr = shown.groups.find(x => `${h.id}/${x.id}` === key);
-        return `${head}<div class="mu-ph-split mu-cl-split"><div class="mu-ph-pane is-list" data-keep="cl-pane-list"><div class="mu-ph-body mu-cl">${tabs}${hallHead(g, w, h)}${groupList(shown)}</div></div>
-            <div class="mu-ph-pane is-open" data-keep="cl-pane-${esc(open ? `slot/${open.t.id}` : key)}"><div class="mu-ph-body mu-cl">${open ? slotPage(g, w, open.t, open.gr) : gr ? groupPane(g, w, gr) : nothingShown()}</div></div></div>`;
+        const key = groupKey(h), gr = h.groups.find(x => `${h.id}/${x.id}` === key);
+        return `${head}<div class="mu-ph-split mu-cl-split"><div class="mu-ph-pane is-list" data-keep="cl-pane-list"><div class="mu-ph-body mu-cl">${tabs}${hallHead(g, w, h)}${groupList(h)}</div></div>
+            <div class="mu-ph-pane is-open" data-keep="cl-pane-${esc(open ? `slot/${open.t.id}` : key)}"><div class="mu-ph-body mu-cl">${open ? slotPage(g, w, open.t, open.gr) : groupPane(g, w, gr)}</div></div></div>`;
     }
     if (open)
         return `${head}<div class="mu-ph-body mu-cl">${slotPage(g, w, open.t, open.gr)}</div>`;

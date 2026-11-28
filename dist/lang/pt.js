@@ -12656,5 +12656,6 @@ const DICT = {
     "It moves on in {0} or {1}.": "Avança na estação: {0} ou {1}.",
     "Under way only": "Só em andamento",
     "None of their storylines is under way.": "Nenhuma trama dessa pessoa está em andamento.",
+    "Nothing here about them.": "Nada aqui sobre essa pessoa.",
 };
 export default DICT;

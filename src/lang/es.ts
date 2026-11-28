@@ -12670,5 +12670,6 @@ const DICT: Record<string, string> = {
  "It moves on in {0} or {1}.": "Avanza en {0} o en {1}.",
  "Under way only": "Solo en curso",
  "None of their storylines is under way.": "Ninguna trama de esta persona está en curso.",
+ "Nothing here about them.": "Nada aquí sobre esta persona.",
 };
 export default DICT;
