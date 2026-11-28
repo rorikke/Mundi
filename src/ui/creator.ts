@@ -3088,6 +3088,8 @@ function stepForm(w: WorldDef, p: string, k: number, st: GoalStep, n: number) {
 function goalForm(w: WorldDef, i: number) {
     const p = `goals.add.${i}`; const goal = w.goals!.add![i]; const steps = goal.steps ?? [];
     const known = GOAL_CATEGORIES.some(c => c.id === goal.category); const issues = goalIssues(goal);
+    const ks: Opt[] = (w.keepsakes ?? []).map(x => [x.id, `${x.icon ?? ''} ${x.name}`.trim()] as Opt);
+    const kept = goal.reward?.keepsake; if (kept && !ks.some(([v]) => v === kept)) ks.push([kept, kept]);
     return `${issues.bad.length ? `<div class="mu-cw-bad"><b>Can't work yet</b>${issues.bad.map(x => `<small>${esc(x)}</small>`).join('')}</div>` : ''}
         ${issues.warn.length ? `<div class="mu-warn"><b>May not be offered</b>${issues.warn.map(x => `<small>${esc(x)}</small>`).join('')}</div>` : ''}
         <div class="mu-row2">${txt('Name', `${p}.name`)}${txt('Icon (an emoji)', `${p}.icon`, '⭐')}</div>
@@ -3097,10 +3099,14 @@ function goalForm(w: WorldDef, i: number) {
         ${(w.starts ?? []).length ? `<div class="mu-field"><span>Starts it suits (suggested first to players who start so)</span>${pairChips((w.starts ?? []).map(s => [s.id, s.name] as Opt), `${p}.starts`)}</div>` : ''}
         ${needsBox(w, goal.needs, `${p}.needs`, 'A game with one of these off doesn\'t offer it')}
         ${chk('Adult (only with adult content on)', `${p}.adult`)}
+        ${chk('A starter', `${p}.starter`, 'A short goal for the first days: offered until a goal that isn\'t one is finished, suggested first, and not counted among goals finished.')}
         ${cond('Offered while (empty: always)', `${p}.offer`, 'skill: not japanese 4', 'A goal already started stays.')}
         <h4>Steps</h4><p class="mu-muted">Done in order, each when all its objectives hold (or one of its other ways does). Three or four are best; one to six work. Counted objectives (did, attended) count only while the goal is the one followed; the rest count at once.</p>
         ${steps.map((st, k) => stepForm(w, p, k, st, steps.length)).join('')}
         ${steps.length < 6 ? `<button class="mu-ghost" data-act="cw-add" data-what="gstep" data-path="${esc(`${p}.steps`)}">${icon('plus')}<span>Add a step</span></button>` : ''}
+        <h4>When it's finished, it gives (on top of the last step's)</h4>
+        <div class="mu-row2">${ks.length ? sel('A keepsake', `${p}.reward.keepsake`, [['', '(none)'], ...ks], 'opt') : ''}${num('Mood (empty: a good mood)', `${p}.reward.mood`, -100)}
+            ${num(`Money (${esc(w.currency.symbol)})`, `${p}.reward.money`, 0)}${num(`Life points (empty: ${GOAL_POINTS.goal})`, `${p}.reward.points`, 0)}</div>
         <h4>Its perk (for finishing it)</h4>
         ${goal.perk ? `<div class="mu-row2">${txt('Name', `${p}.perk.name`, 'Shrewd')}${txt('What it does, in a few words', `${p}.perk.desc`, 'Prices 5% lower everywhere.')}</div>
             ${txt('Was called (empty: never changed)', `${p}.perk.was`, 'Connoisseur')}<p class="mu-muted">When you change what a perk does, give its old name here: a game that finished the goal before is told once what its perk is now.</p>
@@ -3177,7 +3183,8 @@ function tidyGoals(w: WorldDef) {
     if (g) {
         blank(g, ['off', 'add']); if (g.names && !Object.keys(g.names).length) delete g.names;
         for (const x of g.add ?? []) {
-            blank(x, ['icon', 'desc', 'starts', 'needs', 'adult', 'offer']);
+            blank(x, ['icon', 'desc', 'starts', 'needs', 'adult', 'offer', 'starter']);
+            if (x.reward) { blank(x.reward, Object.keys(x.reward)); if (!Object.keys(x.reward).length) delete x.reward; }
             for (const st of x.steps ?? []) {
                 if (typeof st.when !== 'string') st.when = '';
                 if (Array.isArray(st.or)) st.or = st.or.filter((v: unknown) => typeof v === 'string' && v.trim());
