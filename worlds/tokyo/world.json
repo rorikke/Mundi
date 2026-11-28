@@ -32756,6 +32756,7 @@
    "mood": 8,
    "minutes": 90,
    "action": "Stroll the car-free street",
+   "via": "ak_electric_stroll",
    "outdoor": true,
    "desc": "the main street is closed to cars and people walk down the middle; it closes an hour earlier in autumn and winter",
    "crowd": 12,
@@ -32786,6 +32787,7 @@
    "mood": 10,
    "minutes": 120,
    "action": "Watch the game with the crowd",
+   "via": "bay_mall_baseball",
    "desc": "a public viewing of the Tokyo Herons: a big screen, cheap beer and a lot of shouting",
    "crowd": 12,
    "audience": [
@@ -32806,6 +32808,7 @@
    "mood": 12,
    "minutes": 120,
    "action": "Watch the comedy live",
+   "via": "ws_theater_comedy",
    "desc": "a night of stand-up and sketches in the tiny theater",
    "crowd": 7,
    "audience": [
@@ -32832,6 +32835,7 @@
    "mood": 8,
    "minutes": 60,
    "action": "Watch the tuna auction",
+   "via": "bay_market_auction",
    "desc": "buyers shout over frozen tuna lined up on the floor; the market is closed most Wednesdays",
    "crowd": 5,
    "audience": []
@@ -32852,6 +32856,7 @@
    "mood": 6,
    "minutes": 90,
    "action": "Browse the antique market",
+   "via": "mg_station_antique",
    "outdoor": true,
    "desc": "dealers set up stalls of old ceramics, prints and watches in the plaza",
    "crowd": 8,
@@ -32891,6 +32896,7 @@
    "mood": 8,
    "minutes": 120,
    "action": "Watch the tournament",
+   "via": "yk_mahjong_watch",
    "desc": "regulars and challengers play late into the night in the smoky back room",
    "crowd": 8,
    "audience": [
@@ -32930,6 +32936,7 @@
    "mood": 6,
    "minutes": 60,
    "action": "Go to the demo night",
+   "via": "sb_startup_demo",
    "desc": "founders show what they are building to anyone who walks in",
    "crowd": 6,
    "audience": [
@@ -32957,6 +32964,7 @@
    "mood": 8,
    "minutes": 90,
    "action": "Stroll the car-free avenue",
+   "via": "mg_chuodori_stroll",
    "outdoor": true,
    "desc": "the grand avenue is closed to cars and chairs are set out in the street",
    "crowd": 15,
@@ -32981,6 +32989,7 @@
    "mood": 10,
    "minutes": 120,
    "action": "Join the studio audience",
+   "via": "bay_tv_audience",
    "desc": "a variety show taping with a cheering audience",
    "crowd": 8,
    "audience": [
@@ -33016,6 +33025,7 @@
    "mood": 8,
    "minutes": 60,
    "action": "Watch the practice",
+   "via": "ws_koenji_practice",
    "outdoor": true,
    "desc": "troupes rehearse in the arcade with drums and flutes before the festival",
    "crowd": 5,
@@ -73434,7 +73444,7 @@
     "desc": "How Tokyo works: its crowds, its shrines, its trains and what's on this week.",
     "steps": [
      {
-      "name": "The Scramble, and a photo booth",
+      "name": "Cross with the crowd at the Scramble Crossing, and take photo-booth stickers (Center Gai or Pixel Castle)",
       "when": "did: sb_crossing_cross; did: sb_centergai_purikura or ak_arcade_purikura",
       "reward": {
        "mood": 6,
