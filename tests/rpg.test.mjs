@@ -103,6 +103,9 @@ const modern = world(ext, 'modern'); W.registerWorld(modern);
     const j = T.journeyOf(g, w, from, to, 14 * 60);
     ok(j && j.camps === 1, 'a long trip between regions means a night at camp');
     ok(!T.journeyOf(g, w, from, from, 60), 'a short walk is not a journey');
+    // (fed and rested at the start: an empty need's crisis waits during a long stretch while its drain on life goes on,
+    // so a trip begun starving can end at zero whatever the camp gave: sim/needs.ts ZERO_HOLD)
+    for (const s of ['energy', 'hunger', 'thirst', 'mood', 'hygiene']) g.player.stats[s] = 100;
     g.rpg.hp = 3; R.syncLife(g, w);
     const msgs = T.travelRoad(g, w, 14 * 60, true);
     ok(msgs.some(m => /🏕️/.test(m)) && g.rpg.counts.camps === 1 && g.rpg.hp > 3, 'making camp: rest, a Survival check, a count');

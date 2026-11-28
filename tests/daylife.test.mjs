@@ -68,10 +68,13 @@ const modern = world(ext, 'modern'); W.registerWorld(modern);
     seen.occupation = undefined;   // (a job with a schedule would take them to work, whatever their routine says)
     g.player.stats.hunger = 0; for (const s of ['energy', 'thirst', 'mood', 'hygiene']) g.player.stats[s] = 100;
     const before = facts.facts(g).length;
-    let msgs = time.advance(g, modern, 60);
+    // (time passes in short steps, as in play: one advance of an hour or more is a shift, a night or a wait, and time
+    // at zero during it doesn't count: sim/needs.ts ZERO_HOLD)
+    const pass = (mins) => { const out = []; for (let m = 0; m < mins; m += 30) out.push(...time.advance(g, modern, Math.min(30, mins - m))); return out; };
+    let msgs = pass(60);
     ok(!msgs.some(m => /faint/.test(m)), 'no crisis right away');
     g.player.stats.hunger = 0;
-    msgs = time.advance(g, modern, 150);
+    msgs = pass(150);
     ok(msgs.some(m => /faint from hunger/.test(m)), 'after hours at zero: a crisis');
     ok(g.player.stats.hunger > 0, 'the need comes back up');
     const f = facts.facts(g).slice(before).find(x => x.kind === 'crisis');
@@ -82,7 +85,7 @@ const modern = world(ext, 'modern'); W.registerWorld(modern);
     // hygiene: people who see it think less of you
     const a0 = living.approvalOf(g, seen.avatar);
     g.player.stats.hygiene = 0; g.player.stats.hunger = 100; g.player.stats.thirst = 100; g.player.loc = 'cafe';
-    msgs = time.advance(g, modern, 7 * 60);
+    msgs = pass(7 * 60);
     ok(msgs.some(m => /smell/.test(m)) && living.approvalOf(g, seen.avatar) < a0, 'a public crisis costs approval with who saw it');
 }
 console.log(`\n${passes} passed, ${fails} failed`);
