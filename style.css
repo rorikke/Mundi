@@ -1894,6 +1894,8 @@ body.mundi-open #toast-container { display: none !important; }
     padding: 4px 10px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #fff; background: rgba(12, 16, 26, .9); border: 1px solid rgba(255, 255, 255, .2); transition: opacity .15s, transform .15s;
 }
 #mundi-root .mh-bar:hover::after, #mundi-root .mh-ring:hover::after { opacity: 1; transform: translate(-50%, 0); }
+/* the card is its own layer, under the home bar (22): lift it while a need's words show, so they aren't covered */
+#mundi-root .mh-persona:hover { z-index: 23; }
 
 /* talking only with one person */
 #mundi-root .mh-person.is-solo img { box-shadow: 0 0 0 3px #ffd36e, 0 0 16px rgba(255, 211, 110, .6); }
