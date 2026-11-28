@@ -858,6 +858,8 @@ const DICT: Record<string, string> = {
  "(nowhere in particular)": "(nenhum lugar em especial)",
  "Mood when you celebrate": "Humor ao comemorar",
  "(no stage)": "(sem palco)",
+ "Or going is a thing to do of its place": "Ou ir é uma coisa para fazer do lugar",
+ "(its own button)": "(o próprio botão)",
  "Perform there (a hobby)": "Se apresentar lá (um hobby)",
  "Weekday": "Dia da semana",
  "Every (weeks)": "A cada (semanas)",

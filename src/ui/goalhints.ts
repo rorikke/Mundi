@@ -124,7 +124,7 @@ function attendHints(g: Save, w: WorldDef, v: string): string[] {
     const day = WEEKDAYS[e.weekday] ?? '', every = Math.max(1, e.every ?? 1);
     const next = comingEvents(g, w, 7 * every + 1).find(y => y.ev.id === e.id);
     return [`${every > 1 ? `Every ${every} weeks on ${day}` : `Every ${day}`} from ${e.from}:00, at ${placeAt(w, e.place)}.`, ...(next ? [nextIn(next.day - g.day)] : []),
-        `Go there while it's on and press “${e.action || `Enjoy the ${e.name}`}”.`];
+        `Go there while it's on and press “${w.actions.find(a => a.id === e.via)?.label || e.action || `Enjoy the ${e.name}`}”.`];
 }
 // What trains a skill: things to do (those in places you've been to first, then at home or anywhere, then the rest),
 // and the jobs that train it.

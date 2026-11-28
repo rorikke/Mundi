@@ -75,11 +75,12 @@ export function eventSpot(g: Save, w: WorldDef, avatar: string, at: number): str
     return null;
 }
 
-// What there is to do at an event that is on here.
-export function eventActions(g: Save, w: WorldDef): ActionDef[] {
+// What there is to do at an event that is on here. `offered`: the world's things to do here now, so an event going by
+// one of them (`via`) doesn't show a second button for the same thing.
+export function eventActions(g: Save, w: WorldDef, offered: ActionDef[] = []): ActionDef[] {
     const x = on(w) ? eventHere(g, w) : null; if (!x) return [];
     const e = x.ev; const out: ActionDef[] = [];
-    if (!cityOf(g).went.includes(x.key)) out.push({ id: `x-ev-${e.id}`, name: e.name, label: e.action || `Enjoy the ${e.name}`, icon: e.icon ?? '🎉', cost: e.price ?? 0, minutes: e.minutes ?? 120, anywhere: true,
+    if (!cityOf(g).went.includes(x.key) && !(e.via && offered.some(a => a.id === e.via))) out.push({ id: `x-ev-${e.id}`, name: e.name, label: e.action || `Enjoy the ${e.name}`, icon: e.icon ?? '🎉', cost: e.price ?? 0, minutes: e.minutes ?? 120, anywhere: true,
         effects: { mood: e.mood ?? 12, energy: -10 } } as ActionDef);
     const st = e.stage;
     if (st && levelOf(g, st.hobby) >= st.level && !cityOf(g).went.includes(`${x.key}#stage`)) out.push({ id: `x-evs-${e.id}`, name: st.label, label: st.label, icon: '🎤', cost: 0, minutes: 60, anywhere: true, hobby: st.hobby,
@@ -88,12 +89,14 @@ export function eventActions(g: Save, w: WorldDef): ActionDef[] {
 }
 // After one of those: you were there (once per event), and it is remembered. It's asked once the time has passed, so the
 // event is the one on here now or when it began: a two-hour show watched to its end is over by then.
+// The world's thing to do an event goes by (`via`) counts too, once per event like the event's own button.
 export function afterEvent(g: Save, w: WorldDef, a: { id: string; minutes?: number }): string[] {
-    const id = a.id.replace(/^x-evs?-/, '');
-    if (id === a.id) return [];
-    const x = [eventHere(g, w), eventHere(g, w, g.player.loc, nowAbs(g) - (a.minutes ?? 0))].find(e => e?.ev.id === id); if (!x) return [];
+    if (!on(w)) return [];
+    const id = a.id.replace(/^x-evs?-/, ''), own = id !== a.id;
+    if (!own && !w.cityEvents!.some(e => e.via === a.id)) return [];
+    const x = [eventHere(g, w), eventHere(g, w, g.player.loc, nowAbs(g) - (a.minutes ?? 0))].find(e => !!e && (own ? e.ev.id === id : e.ev.via === a.id)); if (!x) return [];
     const c = cityOf(g), out: string[] = [];
-    if (a.id === `x-ev-${x.ev.id}`) {
+    if ((a.id === `x-ev-${x.ev.id}` || a.id === x.ev.via) && !c.went.includes(x.key)) {
         c.went.push(x.key);
         tallyAttend(g, 'cityevent', x.ev.id);
         const paid = earn(g, w, 'event', x.ev.id); if (paid) out.push(paid);   // the first time this year: life points

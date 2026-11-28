@@ -861,6 +861,8 @@ const DICT = {
     "(nowhere in particular)": "(ningún lugar en particular)",
     "Mood when you celebrate": "Ánimo al celebrar",
     "(no stage)": "(sin escenario)",
+    "Or going is a thing to do of its place": "O ir es una cosa que hacer del lugar",
+    "(its own button)": "(su propio botón)",
     "Perform there (a hobby)": "Actuar allí (una afición)",
     "Weekday": "Día de la semana",
     "Every (weeks)": "Cada (semanas)",

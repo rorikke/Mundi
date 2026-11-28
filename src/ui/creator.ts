@@ -1092,6 +1092,7 @@ function tabCustoms(w: WorldDef) {
                 <div class="mu-row2">${num('Starts at (hour)', `${p}.from`, 0)}${num('Lasts (hours)', `${p}.hours`, 1)}</div>
                 <div class="mu-row2">${num('Ticket (0: free)', `${p}.price`, 0)}${num('Mood when you go', `${p}.mood`, 0)}</div>
                 <div class="mu-row2">${num('You stay (minutes)', `${p}.minutes`, 10)}${txt('Button', `${p}.action`, 'Watch the show')}</div>
+                ${sel('Or going is a thing to do of its place', `${p}.via`, withCur([['', '(its own button)'], ...w.actions.filter(a => a.place && a.place === (w.cityEvents ?? [])[i]?.place).map(a => [a.id, a.label || a.name || a.id] as [string, string])], (w.cityEvents ?? [])[i]?.via), 'opt')}
                 <div class="mu-row2">${num('Crowd (of 100 people with free time)', `${p}.crowd`, 0)}${chk('Outdoors (called off when it rains)', `${p}.outdoor`)}</div>
                 <h4>Perform there (a hobby)</h4>
                 <div class="mu-row2">${sel('Hobby', `${p}.stage.hobby`, hob)}${num('Level needed', `${p}.stage.level`, 0)}</div>

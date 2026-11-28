@@ -1389,6 +1389,9 @@ export interface CityEventDef {
     from: number; hours?: number;
     /** The ticket (0: free), the mood it gives, how long you stay (minutes) and what the button says. */
     price?: number; mood?: number; minutes?: number; action?: string;
+    /** The world's thing to do that is going to it (watching the tuna auction at the market): while it can be done,
+     *  its button stands in for the event's own, and doing it counts as going. */
+    via?: string;
     /** Called off when it rains. `crowd`: how many in 100 people with free time go. */
     outdoor?: boolean; crowd?: number;
     /** Perform there with a hobby (an open mic, a stall at the fair): the level it needs, the button, the pay. */
