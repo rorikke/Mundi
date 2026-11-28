@@ -7,7 +7,7 @@ import { hobbyFits, hobbyNeed, levelOf, trainSkill, skillName } from './hobbies.
 import { traitSlots } from './traits.js';
 import { addRep } from './standing.js';
 import { lex } from '../core/lexicon.js';
-import { bump, bondOf, social } from './social.js';
+import { bump, bondOf, social, mayInvite, sendInvite } from './social.js';
 import { approvalOf } from './living.js';
 import { npcRank } from './longlife.js';
 import { retryIn, interview, interviewChance, countUp } from './skills.js';
@@ -1256,12 +1256,12 @@ function askForDrinks(g, w, o, start, mates) {
     const plan = drinksPlan(g, w, o, workers);
     if (!plan)
         return [];
-    const free = workers.filter(r => !workingAt(g, w, r, plan.from));
-    const host = (plan.host?.met && free.includes(plan.host) ? plan.host : null) ?? free.filter(r => r.met).sort((a, b) => npcRank(g, b.avatar) - npcRank(g, a.avatar))[0];
+    const free = workers.filter(r => !workingAt(g, w, r, plan.from)), asks = free.filter(r => r.met && mayInvite(g, r.avatar));
+    const host = (plan.host && asks.includes(plan.host) ? plan.host : null) ?? asks.sort((a, b) => npcRank(g, b.avatar) - npcRank(g, a.avatar))[0];
     if (!host)
         return [];
     j.drinks = { day: g.day, place: plan.place, from: plan.from, to: plan.from + DRINKS.minutes, host: host.avatar, who: free.map(r => r.avatar) };
-    s.invite = { avatar: host.avatar, place: plan.place, from: plan.from, kind: 'hangout' };
+    sendInvite(g, { avatar: host.avatar, place: plan.place, from: plan.from, kind: 'hangout' });
     const where = placeOf(g, w, plan.place)?.name ?? 'a bar nearby', at = hm(plan.from % 1440);
     const others = free.filter(r => r !== host).map(r => r.name);
     (s.threads[host.avatar] ??= []).push({ me: false, text: `Drinks after work? ${where}, ${at}.${others.length ? ` ${others.join(', ')} ${others.length > 1 ? 'are' : 'is'} coming.` : ''}`, at: nowAbs(g) });

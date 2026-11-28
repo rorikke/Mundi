@@ -11,7 +11,7 @@ import { lex } from '../core/lexicon.js';
 import { onDay, onHour, tierLink, engineActions } from './hooks.js';
 import { money } from './needs.js';
 import type { Breakable } from '../core/presets.js';
-import { social, bondOf, isPartner, type PlanKind } from './social.js';
+import { social, bondOf, isPartner, mayInvite, sendInvite, type PlanKind } from './social.js';
 import { note } from './facts.js';
 import { placeOf, playerHomeId } from './places.js';
 import { whereNow, residents } from './people.js';
@@ -174,7 +174,7 @@ function maybeInvite(g: Save, w: WorldDef): string[] {
     const h = Math.floor(g.minutes / 60);
     const roll = rnd(g, 'invite');
     if (!systemOn(w, 'plans') || pendingInvite(g) || h < 9 || h > 20 || roll > 0.05 * tierLink.inviteMax(g)) return [];
-    const pool = residents(g).filter(r => r.met && !(r as any).gone && (bondOf(g, r.avatar) >= 25 || isPartner(g, r.avatar)) && !shutOut(g, r.avatar, isPartner(g, r.avatar)) && !grudgeOf(g, r.avatar) && r.leisure.length && tierLink.invites(g, r.avatar));
+    const pool = residents(g).filter(r => r.met && !(r as any).gone && (bondOf(g, r.avatar) >= 25 || isPartner(g, r.avatar)) && !shutOut(g, r.avatar, isPartner(g, r.avatar)) && !grudgeOf(g, r.avatar) && r.leisure.length && tierLink.invites(g, r.avatar) && mayInvite(g, r.avatar));
     if (!pool.length) return [];
     // (museum) someone whose tier makes them reach out more (Tamaki from her Sweetheart tier) weighs more, and the hour's
     // chance grows with them; with nobody like that, 5% and a fair pick as ever
@@ -186,7 +186,7 @@ function maybeInvite(g: Save, w: WorldDef): string[] {
     const from = nowAbs(g) + 120 - (nowAbs(g) % 30);
     const place = r.leisure[Math.floor(rnd(g, 'where') * r.leisure.length)];
     const inv: Invite = { avatar: r.avatar, place, from, kind: isPartner(g, r.avatar) && systemOn(w, 'romance') ? 'date' : 'hangout' };
-    (social(g) as any).invite = inv;
+    sendInvite(g, inv);
     const s = social(g);
     const text = lex(w, 'inviteText', placeOf(g, w, place)?.name ?? 'the usual place', `${String(Math.floor((from % 1440) / 60)).padStart(2, '0')}:${String(from % 60).padStart(2, '0')}`);
     (s.threads[r.avatar] ??= []).push({ me: false, text, at: nowAbs(g) });

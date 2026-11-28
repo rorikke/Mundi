@@ -12,7 +12,7 @@ import { ACT, INPUT } from './reg.js';
 import { money, usualPay } from '../sim/needs.js';
 import { placeOf, playerHomeId } from '../sim/places.js';
 import { residents, whereNow } from '../sim/people.js';
-import { social, bondOf, bump } from '../sim/social.js';
+import { social, bondOf, bump, inviteDeclined } from '../sim/social.js';
 import { addRomance } from '../sim/romance.js';
 import { setCooldown, YOU } from '../sim/rel.js';
 import { add, check, earliest, HANGOUT_BOND } from '../sim/plans.js';
@@ -217,7 +217,7 @@ Object.assign(ACT, {
         const g = game(); const inv = g && pendingInvite(g);
         if (!g || !inv) return;
         (social(g).threads[inv.avatar] ??= []).push({ me: true, text: 'Sorry, I can\'t make it this time.', at: nowAbs(g) });
-        bump(g, inv.avatar, -1);
+        bump(g, inv.avatar, -1); inviteDeclined(g, inv.avatar);
         if (inv.initiative) { addRomance(g, inv.avatar, -3); setCooldown(g, inv.avatar, YOU, nowAbs(g) + 3 * 1440); }   // they asked you out: a no stings a little
         clearInvite(g); saveGame(); notify();
     },

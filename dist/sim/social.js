@@ -40,6 +40,25 @@ export function social(g) {
 // It can be negative (−100..100): below 0 they dislike you, and gates that need a bond treat that as below them.
 export const bondOf = (g, avatar) => Math.round(fr(g, avatar, YOU));
 export const isPartner = (g, avatar) => partnerOfYou(g, avatar);
+/* ---------- invitations they text you ---------- */
+// Every kind of invitation someone texts you (a meet-up, a date, drinks after work, a festival, an introduction, a
+// check-in, a bought one) goes through here, so nobody asks twice in a day: once they've asked, the next invitation
+// from them waits for tomorrow, after a Decline for the day after, and none comes while a plan with them is still ahead.
+const DECLINED_REST = 2;
+const askedOf = (g) => (social(g).asked ??= {});
+/** May they text you an invitation now? */
+export function mayInvite(g, avatar) {
+    const s = social(g), now = nowAbs(g);
+    return (askedOf(g)[avatar] ?? 0) <= g.day && !s.appts.some(a => a.avatar === avatar && a.state === 'set' && a.to > now);
+}
+const restUntil = (g, avatar, day) => { const a = askedOf(g); a[avatar] = Math.max(a[avatar] ?? 0, day); };
+/** Their invitation waits on the card (one at a time); the next one from them, tomorrow at the earliest. */
+export function sendInvite(g, inv) {
+    social(g).invite = inv;
+    restUntil(g, inv.avatar, g.day + 1);
+}
+/** You turned their invitation down: they leave it a little longer before asking again. */
+export const inviteDeclined = (g, avatar) => restUntil(g, avatar, g.day + DECLINED_REST);
 export function bondLabel(g, avatar) {
     if (isPartner(g, avatar))
         return 'Partner';

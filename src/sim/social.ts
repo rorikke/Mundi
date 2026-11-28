@@ -42,6 +42,8 @@ export interface Social {
     came?: Record<string, number>; cameAny?: number;
     /** "Keep to myself": the people here rarely come over to you (sim/approach.ts) */
     keep?: boolean;
+    /** the first day each person may text you another invitation (see `mayInvite`) */
+    asked?: Record<string, number>;
 }
 export function social(g: Save): Social {
     const s = ((g as any).social ??= {}) as Social;
@@ -54,6 +56,27 @@ export function social(g: Save): Social {
 // It can be negative (−100..100): below 0 they dislike you, and gates that need a bond treat that as below them.
 export const bondOf = (g: Save, avatar: string) => Math.round(fr(g, avatar, YOU));
 export const isPartner = (g: Save, avatar: string) => partnerOfYou(g, avatar);
+
+/* ---------- invitations they text you ---------- */
+
+// Every kind of invitation someone texts you (a meet-up, a date, drinks after work, a festival, an introduction, a
+// check-in, a bought one) goes through here, so nobody asks twice in a day: once they've asked, the next invitation
+// from them waits for tomorrow, after a Decline for the day after, and none comes while a plan with them is still ahead.
+const DECLINED_REST = 2;
+const askedOf = (g: Save) => (social(g).asked ??= {});
+/** May they text you an invitation now? */
+export function mayInvite(g: Save, avatar: string): boolean {
+    const s = social(g), now = nowAbs(g);
+    return (askedOf(g)[avatar] ?? 0) <= g.day && !s.appts.some(a => a.avatar === avatar && a.state === 'set' && a.to > now);
+}
+const restUntil = (g: Save, avatar: string, day: number) => { const a = askedOf(g); a[avatar] = Math.max(a[avatar] ?? 0, day); };
+/** Their invitation waits on the card (one at a time); the next one from them, tomorrow at the earliest. */
+export function sendInvite(g: Save, inv: { avatar: string; place: string; from: number; kind: PlanKind; initiative?: 'date' | 'casual' }) {
+    (social(g) as any).invite = inv;
+    restUntil(g, inv.avatar, g.day + 1);
+}
+/** You turned their invitation down: they leave it a little longer before asking again. */
+export const inviteDeclined = (g: Save, avatar: string) => restUntil(g, avatar, g.day + DECLINED_REST);
 export function bondLabel(g: Save, avatar: string): string {
     if (isPartner(g, avatar)) return 'Partner';
     const b = bondOf(g, avatar);

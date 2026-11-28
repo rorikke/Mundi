@@ -19,7 +19,7 @@ import { onHour, onDay, onLook, tierLink } from './hooks.js';
 import { residents, routineAt, workingAt } from './people.js';
 import { placeOf, playerHomeId } from './places.js';
 import { hm } from './time.js';
-import { social, bondOf, textFrom, isPartner } from './social.js';
+import { social, bondOf, textFrom, isPartner, mayInvite, sendInvite } from './social.js';
 import { personaName } from '../st/bridge.js';
 import { FRIEND_TIERS, ROMANCE_TIERS, friendTier, romOf, romValue, coolingDown, askScore, canAsk, tierNo, shutOut, HATES, DISLIKES, ASKS, type AskKind } from './romance.js';
 import { romanceBlocked } from './family.js';
@@ -175,7 +175,7 @@ export function textAsks(g: Save, w: WorldDef): string[] {
     const h = Math.floor(g.minutes / 60), s = social(g) as any, roll = rnd(g, `textask|${h}`);
     if (!systemOn(w, 'plans') || !systemOn(w, 'romance') || s.invite || h < 10 || h > 19 || roll > 0.05 * WANT_INVITE * tierLink.inviteMax(g)) return [];
     const here = new Set(sceneHere(g, w).map(r => r.avatar));
-    const pool = residents(g).filter(r => r.met && isMine(g, r.avatar) && !here.has(r.avatar) && romanticOk(g, w, r.avatar) && !coolingDown(g, r.avatar) && !grudgeOf(g, r.avatar) && canSpend(g, r.avatar) && tierLink.invites(g, idOf(g, r.avatar)));
+    const pool = residents(g).filter(r => r.met && isMine(g, r.avatar) && !here.has(r.avatar) && romanticOk(g, w, r.avatar) && !coolingDown(g, r.avatar) && !grudgeOf(g, r.avatar) && canSpend(g, r.avatar) && tierLink.invites(g, idOf(g, r.avatar)) && mayInvite(g, r.avatar));
     const pick = (r: Resident): TextAsk | null => {
         const st = romOf(g, r.avatar).status;
         // (a "come over tonight?" is to their place: not while their own rule keeps it closed to you)
@@ -196,7 +196,7 @@ export function textAsks(g: Save, w: WorldDef): string[] {
     const now = nowAbs(g);
     const base = t.kind === 'casual' ? Math.max(now + 60, g.day * 1440 + 21 * 60) : now + 120, from = base - (base % 30);
     const place = t.kind === 'casual' ? homeOf(g, r.avatar) : r.leisure[Math.floor(rnd(g, 'textaskwhere') * r.leisure.length)];
-    s.invite = { avatar: r.avatar, place, from, kind: 'date', initiative: t.kind };
+    sendInvite(g, { avatar: r.avatar, place, from, kind: 'date', initiative: t.kind });
     spend(g, r.avatar);
     const when = `${hm(from % 1440)}${Math.floor(from / 1440) === g.day ? ' today' : ' tomorrow'}`;
     const where = t.kind === 'casual' ? `${r.name}'s place` : placeOf(g, w, place)?.name ?? 'somewhere nice';
@@ -359,8 +359,8 @@ const whenText = (g: Save, at: number) => { const d = Math.floor(at / 1440); ret
 function textInvite(g: Save, w: WorldDef, r: Resident, place: string, from: number, note: string, fallback: string): boolean {
     const s = social(g) as any;
     // (someone who has left the maps never asks you out: a storyline's last text can take them away in the middle of a day)
-    if (!systemOn(w, 'plans') || s.invite || !placeOf(g, w, place) || goneFromMap(r)) return false;
-    s.invite = { avatar: r.avatar, place, from, kind: 'hangout' };
+    if (!systemOn(w, 'plans') || s.invite || !placeOf(g, w, place) || goneFromMap(r) || !mayInvite(g, r.avatar)) return false;
+    sendInvite(g, { avatar: r.avatar, place, from, kind: 'hangout' });
     void textFrom(g, w, r.avatar, `${r.name} texts ${personaName()}: ${note} One or two short sentences, in their own voice.`, fallback)
         .then(() => { s.unread[r.avatar] = (s.unread[r.avatar] ?? 0) + 1; })
         .catch(() => { /* offline: the invitation card still shows */ });

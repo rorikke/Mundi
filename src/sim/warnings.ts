@@ -7,7 +7,7 @@
 import { nowAbs, type Save, residentsOf } from '../core/store.js';
 import { systemOn, type WorldDef } from '../core/world.js';
 import { onHour } from './hooks.js';
-import { social, bondOf, textFrom } from './social.js';
+import { social, bondOf, textFrom, mayInvite, sendInvite } from './social.js';
 import { personaName } from '../st/bridge.js';
 import { lastContact, pairOf, idOf, PARTNER, YOU, type Status } from './rel.js';
 import { romValue, DISLIKES } from './romance.js';
@@ -61,10 +61,10 @@ function checkIns(g: Save, w: WorldDef): string[] {
         const a = r.avatar;
         if (!r.met || (r as any).gone || idOf(g, a) === YOU || PARTNER.includes(pairOf(g, a, YOU)?.status as Status)) continue;   // (not someone who left the maps)
         if (seen[a] === undefined) { seen[a] = g.day; continue; }   // first seen: start counting from today
-        if (g.day - seen[a] < WARN.checkIn || bondOf(g, a) < WARN.friend || grudgeOf(g, a) || !r.leisure.length || !canSpend(g, a)) continue;
+        if (g.day - seen[a] < WARN.checkIn || bondOf(g, a) < WARN.friend || grudgeOf(g, a) || !r.leisure.length || !canSpend(g, a) || !mayInvite(g, a)) continue;
         spend(g, a); seen[a] = g.day;
         const now = nowAbs(g), from = now + 120 - (now % 30), place = r.leisure[0];
-        s.invite = { avatar: a, place, from, kind: 'hangout' };
+        sendInvite(g, { avatar: a, place, from, kind: 'hangout' });
         text(g, w, a, `${r.name} hasn't seen ${personaName()} for a while and checks in: a short, friendly message asking how they are, and whether they'd like to meet up today.`, "Hey, it's been a while! Want to meet up today?");
         break;
     }
