@@ -105,6 +105,46 @@ export function opensWords(g, w, id) {
     const vague = (p) => Number(p.includes('something more'));
     return { ways: ways.sort((a, b) => vague(a) - vague(b) || a.length - b.length).slice(0, 2) };
 }
+export function progressWords(g, w, id) {
+    const x = findThread(g, w, id), st = (g.threads ?? {})[id];
+    if (!x || !systemOn(w, 'living') || !st || st.ended || st.stage < 0)
+        return null;
+    const t = x.t, name = threadOwner(w, id), words = (c) => [...new Set(missingWords(g, w, c, undefined, { more: true }))].filter(s => s !== 'something more');
+    const out = { name, part: Math.min(st.stage + 1, t.stages.length), parts: t.stages.length };
+    if (st.known === undefined) {
+        const c = t.reveal ?? `feels: ${name} good`;
+        out.learn = whenHolds(g, w, c) ? [] : words(c);
+    }
+    if (st.due !== undefined) {
+        if (st.on)
+            out.on = threadOwner(w, st.on);
+        else
+            out.due = true;
+    }
+    else {
+        const i = st.stage + 1, s = t.stages[i];
+        if (s?.when && !calendarOnly(s.when) && !holds(g, w, s, t.id, i)) {
+            const n = words(s.when);
+            if (n.length)
+                out.next = n;
+        }
+        // (a stage of the calendar: its seasons, when it names them, "autumn or winter")
+        const sea = s?.when && calendarOnly(s.when) ? parseWhen(s.when).conds.find(c => c.key === 'season' && !c.not) : undefined;
+        if (sea?.values.length)
+            out.season = sea.values;
+    }
+    if (st.known !== undefined) {
+        const list = t.endings ?? [], good = list.filter(e => e.good && reachable(g, w, t, e));
+        const now = good.some(e => endHolds(g, w, t, e, list.indexOf(e)));
+        if (now)
+            out.help = [];
+        else if (good.length)
+            out.help = good.slice(0, 2).map(e => missingOf(g, w, t, e));
+        else
+            out.stuck = true;
+    }
+    return out;
+}
 /** Opens a storyline now (its first stage, with what it brings), whatever its season. */
 export function openThread(g, w, t, r) {
     const st = (threadStates(g)[t.id] ??= { stage: -1, since: g.day });

@@ -128,6 +128,38 @@ export function opensWords(g: Save, w: WorldDef, id: string): { meet?: string; w
     const vague = (p: string[]) => Number(p.includes('something more'));
     return { ways: ways.sort((a, b) => vague(a) - vague(b) || a.length - b.length).slice(0, 2) };
 }
+/** (the collection) Where a storyline under way stands, for a hint without spoilers: the part it's at of how many;
+ *  until you know the secret, what learning it still asks (`learn`, its `reveal`; empty: they tell you when you're
+ *  together); what moves it on (`next`: a stage of yours still waiting, its words; `season`: the seasons of the next
+ *  stage, when it's one of the calendar; neither: time does); once its stages
+ *  are over, that it's decided the next time you're with them (`due`) or the storyline it hangs on (`on`); once you
+ *  know the secret, what each good way you can still reach asks (`help`, two at most; empty: one already holds), as
+ *  the deciding card would say it (`stuck`: none is left). Never a stage's text or an ending. Null when it isn't
+ *  under way. */
+export interface Progress { name: string; part: number; parts: number; learn?: string[]; next?: string[]; season?: string[]; due?: boolean; on?: string; help?: string[]; stuck?: boolean }
+export function progressWords(g: Save, w: WorldDef, id: string): Progress | null {
+    const x = findThread(g, w, id), st = ((g as any).threads ?? {})[id] as ThreadState | undefined;
+    if (!x || !systemOn(w, 'living') || !st || st.ended || st.stage < 0) return null;
+    const t = x.t, name = threadOwner(w, id), words = (c: When) => [...new Set(missingWords(g, w, c, undefined, { more: true }))].filter(s => s !== 'something more');
+    const out: Progress = { name, part: Math.min(st.stage + 1, t.stages.length), parts: t.stages.length };
+    if (st.known === undefined) { const c = t.reveal ?? `feels: ${name} good`; out.learn = whenHolds(g, w, c) ? [] : words(c); }
+    if (st.due !== undefined) { if (st.on) out.on = threadOwner(w, st.on); else out.due = true; }
+    else {
+        const i = st.stage + 1, s = t.stages[i];
+        if (s?.when && !calendarOnly(s.when) && !holds(g, w, s, t.id, i)) { const n = words(s.when); if (n.length) out.next = n; }
+        // (a stage of the calendar: its seasons, when it names them, "autumn or winter")
+        const sea = s?.when && calendarOnly(s.when) ? parseWhen(s.when).conds.find(c => c.key === 'season' && !c.not) : undefined;
+        if (sea?.values.length) out.season = sea.values;
+    }
+    if (st.known !== undefined) {
+        const list = t.endings ?? [], good = list.filter(e => e.good && reachable(g, w, t, e));
+        const now = good.some(e => endHolds(g, w, t, e, list.indexOf(e)));
+        if (now) out.help = [];
+        else if (good.length) out.help = good.slice(0, 2).map(e => missingOf(g, w, t, e));
+        else out.stuck = true;
+    }
+    return out;
+}
 /** Opens a storyline now (its first stage, with what it brings), whatever its season. */
 export function openThread(g: Save, w: WorldDef, t: Thread, r: Resident) {
     const st = (threadStates(g)[t.id] ??= { stage: -1, since: g.day });

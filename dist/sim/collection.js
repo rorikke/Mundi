@@ -10,7 +10,7 @@ import { systemOn, getWorld } from '../core/world.js';
 import { MIN_KIND } from '../core/collection.js';
 import { onHour, onKeepsake, collectionLink, museumHooks } from './hooks.js';
 import { parseWhen, whenHolds, namedIn, personNamed, threadOwner, threadsInGame, missingWords, kindHere, placesToVisit, placesOnMap } from './when.js';
-import { threadsOf, goneFromMap, titleOf, opensWords } from './threads.js';
+import { threadsOf, goneFromMap, titleOf, opensWords, progressWords } from './threads.js';
 import { personaName } from '../st/bridge.js';
 import { offeredGoals } from './goals.js';
 /** The system on and something to collect in this world. */
@@ -375,13 +375,14 @@ function peopleOf(g, w, s) {
     const names = [...(s.who ? [s.who] : []), ...namedIn(s.when).people, ...[threadOfSlot(s), ...endingsOfSlot(s)].filter((t) => !!t).map(t => threadOwner(w, t))];
     return [...new Set(names.map(n => personNamed(g, n)?.avatar).filter((a) => !!a))];
 }
-// A storyline slot not filled: how it can begin, or that it has.
+// A storyline slot not filled: how it can begin, or where it stands.
 function beginsOf(g, w, s) {
-    const id = threadOfSlot(s), st = id ? threadStates(g)[id] : undefined;
+    const id = threadOfSlot(s);
     if (!id)
         return {};
-    if (st && st.stage >= 0 && !st.ended)
-        return { begun: true };
+    const p = progressWords(g, w, id);
+    if (p)
+        return { begun: p };
     const b = opensWords(g, w, id);
     return b ? { begins: b } : {};
 }
