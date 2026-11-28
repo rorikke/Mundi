@@ -28995,6 +28995,7 @@
      "yk_isezaki"
     ],
     "online": true,
+    "ship": 2,
     "pic": "items/bed.avif"
    },
    {
@@ -29151,6 +29152,7 @@
     "price": 19000,
     "cat": "home",
     "online": true,
+    "ship": 2,
     "pic": "items/hm_bookshelf.avif"
    },
    {
@@ -29195,6 +29197,7 @@
     "price": 45000,
     "cat": "home",
     "online": true,
+    "ship": 2,
     "at": [
      "bay_mall"
     ],
@@ -29215,6 +29218,7 @@
     "price": 58000,
     "cat": "home",
     "online": true,
+    "ship": 2,
     "at": [
      "bay_mall",
      "yk_isezaki"
@@ -29249,6 +29253,7 @@
     "price": 120000,
     "cat": "home",
     "online": true,
+    "ship": 2,
     "at": [
      "bay_mall"
     ],
@@ -29261,7 +29266,7 @@
     "icon": "💺",
     "price": 180000,
     "cat": "home",
-    "online": true,
+    "online": false,
     "at": [
      "ws_vintage",
      "mg_depachika"
@@ -29276,7 +29281,7 @@
     "price": 260000,
     "cat": "home",
     "sleepMood": 12,
-    "online": true,
+    "online": false,
     "at": [
      "mg_depachika"
     ],
@@ -29430,6 +29435,7 @@
     "price": 150000,
     "cat": "kitchen",
     "online": true,
+    "ship": 2,
     "at": [
      "ak_electric"
     ],
@@ -29443,7 +29449,7 @@
     "icon": "☕",
     "price": 240000,
     "cat": "kitchen",
-    "online": true,
+    "online": false,
     "at": [
      "ak_electric",
      "mg_depachika"
@@ -29721,7 +29727,7 @@
     "icon": "📸",
     "price": 280000,
     "cat": "tech",
-    "online": true,
+    "online": false,
     "at": [
      "ak_electric",
      "mg_chuodori"
@@ -29746,7 +29752,7 @@
     "icon": "💻",
     "price": 320000,
     "cat": "tech",
-    "online": true,
+    "online": false,
     "at": [
      "ak_electric"
     ],
@@ -29853,7 +29859,7 @@
     "icon": "🔍",
     "price": 168000,
     "cat": "tech",
-    "online": true,
+    "online": false,
     "at": [
      "ak_electric",
      "mg_chuodori"
@@ -29907,7 +29913,7 @@
     "icon": "🛸",
     "price": 148000,
     "cat": "tech",
-    "online": true,
+    "online": false,
     "at": [
      "ak_electric"
     ],
@@ -30064,6 +30070,7 @@
     "price": 95000,
     "cat": "hobby",
     "online": true,
+    "ship": 3,
     "effects": [
      {
       "kind": "learn",
@@ -30093,7 +30100,7 @@
     "icon": "🎸",
     "price": 140000,
     "cat": "hobby",
-    "online": true,
+    "online": false,
     "at": [
      "ak_electric",
      "ws_vintage"
@@ -30114,7 +30121,7 @@
     "icon": "🖊️",
     "price": 180000,
     "cat": "hobby",
-    "online": true,
+    "online": false,
     "at": [
      "ak_electric"
     ],
@@ -30134,7 +30141,7 @@
     "icon": "🎹",
     "price": 240000,
     "cat": "hobby",
-    "online": true,
+    "online": false,
     "at": [
      "ak_electric"
     ],
@@ -30335,7 +30342,7 @@
     "icon": "👢",
     "price": 54000,
     "cat": "fashion",
-    "online": true,
+    "online": false,
     "at": [
      "ot_ameyoko",
      "ws_vintage"
@@ -30349,7 +30356,7 @@
     "icon": "👔",
     "price": 58000,
     "cat": "fashion",
-    "online": true,
+    "online": false,
     "at": [
      "bay_mall",
      "yk_isezaki"
@@ -30369,7 +30376,7 @@
     "icon": "🕶️",
     "price": 85000,
     "cat": "fashion",
-    "online": true,
+    "online": false,
     "at": [
      "sb_omotesando",
      "mg_chuodori"
@@ -30545,7 +30552,7 @@
     "price": 180000,
     "cat": "vehicle",
     "travel": 0.72,
-    "online": true,
+    "online": false,
     "at": [
      "bay_mall",
      "yk_isezaki"
@@ -30712,7 +30719,7 @@
     "icon": "⌚",
     "price": 320000,
     "cat": "luxury",
-    "online": true,
+    "online": false,
     "at": [
      "mg_chuodori"
     ],
@@ -30767,7 +30774,7 @@
     "icon": "⌚",
     "price": 1600000,
     "cat": "luxury",
-    "online": true,
+    "online": false,
     "at": [
      "mg_chuodori"
     ],
@@ -31064,7 +31071,7 @@
     "icon": "💺",
     "price": 280000,
     "cat": "wellness",
-    "online": true,
+    "online": false,
     "at": [
      "ak_electric",
      "bay_mall"
