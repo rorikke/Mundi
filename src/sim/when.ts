@@ -903,7 +903,8 @@ export function endgameWords(g: Save, w: WorldDef, key: string, v: string): { te
         case 'owns': {
             if (/^\d+$/.test(v)) return { text: 'Things of your own', have: thingsHad(g, w).length, need: Number(v) };
             if (/^cat:all$/i.test(v)) { const k = kindsHad(g, w); return { text: 'Something of every kind the shops sell', have: k.have.length, need: k.all.length }; }
-            return { text: up(ownsWords(w, [v])) };
+            // (several things, "a or b": "A Compact camera or a Film camera of your own")
+            return { text: up(ownsWords(w, v.split(/\s+or\s+/))) };
         }
         case 'venture': {
             const m = v.trim().match(VENTURE); if (!m) return null;

@@ -89,6 +89,11 @@ function didWords(w, what) {
 // One value of a condition in words.
 function valueWords(w, key, v) {
     switch (key) {
+        // (only a "not owns:" gets here: the item's name, never its id)
+        case 'owns': {
+            const it = (w.catalogs?.shop ?? []).find((x) => x.id === v);
+            return it?.name ? `A ${it.name}` : v;
+        }
         case 'did': {
             const x = countedOf('did', v);
             if (!x)
@@ -222,7 +227,8 @@ function extraCount(g, w, key, v) {
 export function objectiveWords(g, w, o) {
     const values = o.text.slice(o.text.indexOf(':') + 1).trim().replace(/^not\s+/, '').split(/\s+or\s+/);
     // (track 7) the end game's keys: the engine's words, and how far you are for a count
-    const end = values.length === 1 && !o.not ? endgameWords(g, w, o.key, values[0]) : null;
+    // (an `owns:` of several things is worded as one: "A Compact camera or a Film camera of your own")
+    const end = !o.not && (values.length === 1 || o.key === 'owns') ? endgameWords(g, w, o.key, values.join(' or ')) : null;
     if (end)
         return end.need !== undefined && end.need > 1 && end.have !== undefined ? end : { text: end.text };
     const words = values.map(v => valueWords(w, o.key, v)).join(' or ');
