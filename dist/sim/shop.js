@@ -1,7 +1,9 @@
 // The lifestyle shop: what the world sells (catalogs.shop), online or at the places that sell it, what you have, and
 // what having it does. Vehicles shorten trips (a car drives you home after the last train), a good bed lifts your mood
 // each morning, some items unlock things to do (an action with `needsItem`), services last some days, a case of wine
-// holds six bottles, and a few things help a little (small effects, the best item per kind counting). The AI is told
+// holds six bottles, and a few things help a little (small effects, the best item per kind counting). What you order
+// on the phone comes a day later (big things later still), while a store hands it over at once, and some weeks a store
+// marks one of its categories down for a few days, so going there is worth it. The AI is told
 // what you own in a line of its own (`shopLine`). Everything that reads what you own goes through `ownedDefs` (the
 // `thingsOwned` hook in sim/hooks.ts), so a home's rooms and fixtures can join later in the same shape. There is no
 // selling back and nothing is charged weekly. sim/life.ts re-exports the older names for its callers.
@@ -12,7 +14,8 @@ import { priceOf } from './bills.js';
 import { priceHere } from './worldstate.js';
 import { book } from './ledger.js';
 import { note } from './facts.js';
-import { playerHomeId } from './places.js';
+import { playerHomeId, placeOf } from './places.js';
+import { weekday } from './time.js';
 import { lifeOf } from './life.js';
 import { thingsOwned, onDay, onHour, onAction, privateResults } from './hooks.js';
 import { effectSources, effectMul } from './effects.js';
@@ -48,6 +51,10 @@ export const SHOP_NOW_MAX = 40;
 /** The chance, on a day someone spends time at your home with you, that they come across one of your put-away adult
  *  things they didn't know of (once per thing and person). */
 export const SHOP_FIND = 0.1;
+/** The longest an order from the Shop app may take to arrive, in days. */
+export const SHOP_SHIP_MAX = 14;
+/** Store sales: the chance a store has one in a week (Monday to Sunday), how many days it runs, the share taken off. */
+export const SHOP_SALE = { chance: 0.4, days: 3, off: [0.1, 0.15, 0.2] };
 // How many things the AI is told of: out and about, at home, and adult things at home (one sentence).
 const TOLD = { out: 3, home: 4, services: 3, adult: 3 };
 // Kinds where less is better (a need draining slower, a lower price…): an item's best effect is its lowest.
@@ -67,6 +74,14 @@ const itemOk = (g, it) => !isAdultItem(it) || adultOn(g);
 export const isKept = (it) => !it.repeat && !it.keepsake && !it.now;
 const daysOf = (it) => Math.max(0, Math.round(Number(it.repeat?.days) || 0));
 const stockOf = (it) => Math.max(0, Math.round(Number(it.repeat?.stock) || 0));
+/** Days an order of it from the Shop app takes to arrive: as it says, else a day for a thing (kept, stock, a gift to
+ *  give) and none for a service or what's used at once (a booking starts when it's paid). */
+export function shipOf(it) {
+    const v = Number(it.ship);
+    if (it.ship !== undefined && it.ship !== null && Number.isFinite(v))
+        return Math.max(0, Math.min(SHOP_SHIP_MAX, Math.round(v)));
+    return daysOf(it) || Object.keys(it.now ?? {}).length ? 0 : 1;
+}
 /** The shop's part of the save, for writing: created when first written, each part read with a default. */
 export function shopOf(g) {
     const s = (g.shop ??= {});
@@ -101,6 +116,16 @@ export const hasItem = (g, id) => lifeOf(g).items.includes(id);
 export const daysLeft = (g, id) => Math.max(0, Math.ceil(((peek(g).until?.[id] ?? 0) - nowAbs(g)) / 1440));
 /** Uses left of a stock item (a case of wine: bottles). */
 export const stockLeft = (g, id) => Math.max(0, peek(g).stock?.[id] ?? 0);
+// (a save from before deliveries has none; anything that isn't a list reads as none)
+const comingList = (g) => { const c = peek(g).coming; return Array.isArray(c) ? c.filter(x => x && typeof x.id === 'string') : []; };
+/** Days until an order of it arrives (the soonest one), or 0 when none is on its way. */
+export function arrivesIn(g, id) {
+    const days = comingList(g).filter(x => x.id === id).map(x => Math.max(1, Math.round(Number(x.day) - g.day) || 1));
+    return days.length ? Math.min(...days) : 0;
+}
+/** The orders on their way, the soonest first. */
+export const onItsWay = (g, w) => [...new Set(comingList(g).map(x => x.id))]
+    .map(id => ({ it: itemsById(w).get(id), days: arrivesIn(g, id) })).filter(x => !!x.it && itemOk(g, x.it)).sort((a, b) => a.days - b.days);
 // Its `when` holds now (an item without one always does).
 const invited = (g, w, it) => !it.when || whenHolds(g, w, it.when, { key: `shop|${it.id}` });
 // Sold `where` ('online', or the place you're at while it's open), adult content aside.
@@ -122,19 +147,82 @@ export function moreByInvitation(g, w, where) {
             out.add(catOf(it));
     return SHOP_CATS.map(c => c.id).filter(id => out.has(id));
 }
-/** What an item costs now: the difficulty, then the prices where it's sold (online: where you live; at a place: that
- *  place), then what effects aimed at the shop take off (`shop`, `shop:<category>`: a perk, a service). */
-export function shopPrice(g, w, it, where = 'online') {
-    const place = where === 'online' ? playerHomeId : where;
-    return Math.round(priceOf(g, it.price) * priceHere(g, w, place) * effectMul(g, w, 'price', ['shop', `shop:${catOf(it)}`], { exact: true }));
+const H = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+} return (h >>> 0) / 4294967296; };
+// The categories a store can put on sale: those of the things it sells to everyone (not adult ones, not those behind a
+// `when`), in the app's order, each with how many things of it the store sells (a store's main line comes up most).
+// Kept with the list it was made from, like the catalog by id.
+const saleCatsCache = new WeakMap();
+function saleCats(w, place) {
+    const list = shopItems(w);
+    let c = saleCatsCache.get(list);
+    if (!c || c.n !== list.length)
+        saleCatsCache.set(list, c = { n: list.length, map: new Map() });
+    let cats = c.map.get(place);
+    if (!cats) {
+        const sold = list.filter(it => it.at?.includes(place) && !isAdultItem(it) && !it.when).map(catOf);
+        c.map.set(place, cats = SHOP_CATS.filter(x => !x.adult && sold.includes(x.id)).map(x => ({ cat: x.id, n: sold.filter(id => id === x.id).length })));
+    }
+    return cats;
 }
-/** Why it can't be bought `where` right now ('' when it can): not sold here, kept already, a service already paid
- *  far enough ahead, not enough money. */
+// One of them, by a share of 0–1 along their counts.
+function pickCat(cats, r) {
+    let left = r * cats.reduce((t, x) => t + x.n, 0);
+    for (const x of cats) {
+        left -= x.n;
+        if (left < 0)
+            return x.cat;
+    }
+    return cats[cats.length - 1].cat;
+}
+/** The sale at a store on a day, or null. Some weeks (`SHOP_SALE.chance`) a store marks one of its categories down for
+ *  a few days inside that week; worked out from the game's seed, so nothing is kept in the save. */
+export function saleAt(g, w, place, day = g.day) {
+    if (!systemOn(w, 'shop') || !place || place === 'online')
+        return null;
+    const week = Math.floor((Math.max(1, day) - 1) / 7), key = `${g.world}|${g.seed ?? ''}|sale|${place}|${week}`;
+    if (H(key) >= SHOP_SALE.chance)
+        return null;
+    const cats = saleCats(w, place);
+    if (!cats.length)
+        return null;
+    const from = week * 7 + 1 + Math.floor(H(`${key}|from`) * (8 - SHOP_SALE.days)), to = from + SHOP_SALE.days - 1;
+    if (day < from || day > to)
+        return null;
+    return { place, cat: pickCat(cats, H(`${key}|cat`)), off: SHOP_SALE.off[Math.floor(H(`${key}|off`) * SHOP_SALE.off.length)], from, to };
+}
+/** The sales on today at the stores that sell something of the shop, the biggest first. */
+export function salesNow(g, w) {
+    const places = new Set(shopItems(w).flatMap(it => it.at ?? []));
+    return [...places].map(p => saleAt(g, w, p)).filter((s) => !!s).sort((a, b) => b.off - a.off || a.place.localeCompare(b.place));
+}
+/** The best sale on an item today at a store that sells it, or null (for the Shop app's card). */
+export function itemSale(g, w, it) {
+    const cat = catOf(it);
+    return (it.at ?? []).map(p => saleAt(g, w, p)).filter((s) => !!s && s.cat === cat).sort((a, b) => b.off - a.off)[0] ?? null;
+}
+/** What a sale marks down: the store's things in its category, as its shelves show them (adult ones only with adult
+ *  content on, one behind a `when` once it holds or while you have it). */
+export const saleItems = (g, w, s) => shopItems(w).filter(it => it.at?.includes(s.place) && catOf(it) === s.cat && itemOk(g, it) && (invited(g, w, it) || holding(g, it.id)));
+/** What an item costs now: the difficulty, then the prices where it's sold (online: where you live; at a place: that
+ *  place, less its sale on the item's category), then what effects aimed at the shop take off (`shop`,
+ *  `shop:<category>`: a perk, a service). `sale` false: the price before the store's sale. */
+export function shopPrice(g, w, it, where = 'online', sale = true) {
+    const place = where === 'online' ? playerHomeId : where;
+    const s = sale && where !== 'online' ? saleAt(g, w, where) : null, off = s && s.cat === catOf(it) ? 1 - s.off : 1;
+    return Math.round(priceOf(g, it.price) * priceHere(g, w, place) * off * effectMul(g, w, 'price', ['shop', `shop:${catOf(it)}`], { exact: true }));
+}
+/** Why it can't be bought `where` right now ('' when it can): not sold here, kept already or on its way, a service
+ *  already paid far enough ahead, not enough money. */
 export function whyNotBuy(g, w, it, where = 'online') {
     if (!offers(g, w, where).some(x => x.id === it.id))
         return 'That isn\'t sold here.';
     if (isKept(it) && hasItem(g, it.id))
         return 'You already have it.';
+    if (isKept(it) && arrivesIn(g, it.id))
+        return 'It\'s on its way.';
     const d = daysOf(it);
     if (d && (peek(g).until?.[it.id] ?? 0) - nowAbs(g) > d * 1440 * (SHOP_AHEAD - 1))
         return `You have it for ${daysLeft(g, it.id)} more days.`;
@@ -143,21 +231,12 @@ export function whyNotBuy(g, w, it, where = 'online') {
     return '';
 }
 /* ---------- buying ---------- */
-/** Buys an item `where` ('online' or the place you're at). Returns '' when bought, else why not. A kept thing goes into
- *  `player.items`; a service starts or runs longer (from its end, never more than two of its lengths ahead); stock adds
- *  its uses; `now` changes the needs at once; a gift to give adds its keepsake (a new one pays its life points). */
-export function buy(g, w, id, where = 'online') {
-    const it = shopItems(w).find(x => x.id === id);
-    if (!it)
-        return 'That isn\'t sold here.';
-    const why = whyNotBuy(g, w, it, where);
-    if (why)
-        return why;
-    const price = shopPrice(g, w, it, where);
-    g.player.money -= price;
-    book(g, it.name, -price);
-    const s = shopOf(g), now = nowAbs(g), cat = catOf(it);
-    if (isKept(it))
+// Hands a bought thing over: a kept thing goes into `player.items`; a service starts or runs longer (from its end,
+// never more than two of its lengths ahead); stock adds its uses; `now` changes the needs at once; a gift to give adds
+// its keepsake. Returns the life points' message when a new keepsake pays them ('' otherwise).
+function handOver(g, w, it) {
+    const s = shopOf(g), now = nowAbs(g), id = it.id;
+    if (isKept(it) && !hasItem(g, id))
         lifeOf(g).items.push(id);
     const d = daysOf(it);
     if (d)
@@ -170,15 +249,59 @@ export function buy(g, w, id, where = 'online') {
             addStatus(g, w, need, Math.max(-SHOP_NOW_MAX, Math.min(SHOP_NOW_MAX, Number(v))));
     if (it.keepsake) {
         addKeepsake(g, it.keepsake);
-        const p = earn(g, w, 'keepsake', it.keepsake);
+        return earn(g, w, 'keepsake', it.keepsake);
+    }
+    return '';
+}
+/** Buys an item `where` ('online' or the place you're at). Returns '' when bought, else why not. Bought at a place, or
+ *  online when it ships at once (`shipOf` 0), it's handed over now; otherwise it's on its way and arrives that many
+ *  days later, in the morning. */
+export function buy(g, w, id, where = 'online') {
+    const it = shopItems(w).find(x => x.id === id);
+    if (!it)
+        return 'That isn\'t sold here.';
+    const why = whyNotBuy(g, w, it, where);
+    if (why)
+        return why;
+    const price = shopPrice(g, w, it, where);
+    g.player.money -= price;
+    book(g, it.name, -price);
+    const s = shopOf(g), cat = catOf(it), ship = where === 'online' ? shipOf(it) : 0;
+    if (ship)
+        (s.coming = comingList(g)).push({ id, day: g.day + ship });
+    else {
+        const p = handOver(g, w, it);
         if (p)
             toast(p, 'success');
     }
     s.bought[id] = (s.bought[id] ?? 0) + 1;
     s.spent[cat] = (s.spent[cat] ?? 0) + price;
-    note(g, '{u} bought: {0}.', [it.name], [], g.player.loc, 'shop');
+    note(g, ship ? '{u} ordered: {0}.' : '{u} bought: {0}.', [it.name], [], g.player.loc, 'shop');
     return '';
 }
+// Each morning: the orders due today arrive (one that's gone from the world is dropped; with the shop off they wait).
+onDay.push((g, w) => {
+    const c = comingList(g);
+    if (!c.length || !systemOn(w, 'shop'))
+        return [];
+    const out = [], left = [];
+    for (const x of c) {
+        if (Number(x.day) > g.day) {
+            left.push(x);
+            continue;
+        }
+        const it = itemsById(w).get(x.id);
+        if (!it)
+            continue;
+        const p = handOver(g, w, it);
+        if (itemOk(g, it))
+            out.push(`📦 Delivered: ${it.name}.`);
+        if (p)
+            out.push(p);
+    }
+    shopOf(g).coming = left;
+    return out;
+});
 /* ---------- what you have ---------- */
 // Holding an item of the shop: kept, a service not yet ended, or stock left.
 const holding = (g, id) => hasItem(g, id) || (peek(g).until?.[id] ?? 0) > nowAbs(g) || (peek(g).stock?.[id] ?? 0) > 0;
@@ -463,6 +586,14 @@ function foundLine(g, w) {
     const name = r.name.split(/\s+/)[0];
     return `Just now ${name} came across {{user}}'s ${it.name} put away in a drawer: play ${name}'s reaction.`;
 }
+// A sale at the store you're at (the AI may mention it; the engine sets the prices).
+function saleLine(g, w) {
+    const s = saleAt(g, w, g.player.loc);
+    if (!s)
+        return '';
+    const cat = SHOP_CATS.find(c => c.id === s.cat)?.name.toLowerCase() ?? s.cat;
+    return `${placeOf(g, w, s.place)?.name ?? 'This store'} has a sale on ${cat} ${s.to === g.day ? 'ending today' : `until ${weekday(s.to)}`}: ${Math.round(s.off * 100)}% off.`;
+}
 /** What the AI is told of what you own (sim/prompt.ts, after the ventures' line). Out and about, the dearest things
  *  people can see on you; at home, the dearest things there and the services running. Adult things only at home with
  *  partners or people drawn to you there (in sight, or put away with who knows of them); during a private action,
@@ -486,6 +617,8 @@ export function shopLine(g, w) {
     const parts = [];
     if (!atHome)
         parts.push(toldWords(owned.filter(it => toldOf(it) === 'always').sort(dearest).slice(0, TOLD.out), s => `{{user}} ${s}.`));
+    if (!atHome)
+        parts.push(saleLine(g, w));
     else {
         const things = owned.filter(it => toldOf(it) === 'home' && isKept(it)).sort(dearest).slice(0, TOLD.home);
         const services = owned.filter(it => toldOf(it) === 'home' && !isKept(it) && daysLeft(g, it.id) > 0 && !it.now).sort(dearest).slice(0, TOLD.services);

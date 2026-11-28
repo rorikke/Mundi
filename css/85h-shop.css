@@ -11,6 +11,13 @@
 #mundi-root .mu-shop-does { display: grid; gap: 1px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 12px; opacity: .85; }
 #mundi-root .mu-shop-does li::before { content: "· "; opacity: .6; }
 #mundi-root .mu-shop-left { color: var(--accent) !important; font-weight: 700; }
+/* when an order arrives or would, a store's sale (on a card, the Here tab's banner, a sale's line in Sales) */
+#mundi-root .mu-shop-notes { display: grid; gap: 2px; }
+#mundi-root .mu-shop-ship { font-size: 12px; opacity: .8; }
+#mundi-root .mu-shop-sale { margin: 0; color: #f0b75a !important; font-size: 12px; font-weight: 700; }
+#mundi-root .mu-shop-sale.is-banner { margin: 0 2px; padding: 6px 10px; border-radius: 10px; background: rgba(240, 183, 90, .12); font-size: 13px; }
+#mundi-root .mu-shop-list > .mu-shop-sale:not(.is-banner) { margin: -4px 2px 0; }
+#mundi-root .mu-shop-price s { font-weight: 400; opacity: .6; }
 #mundi-root .mu-shop-item.is-owned { opacity: .85; }
 #mundi-root .mu-shop-sub { margin: 8px 2px 0; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
 #mundi-root .mu-shop-where { margin: 0 2px; }
@@ -20,3 +27,4 @@
 #mundi-root .mu-book .mu-shop-tabs { background: transparent; border-color: rgba(90, 60, 30, .35); }
 #mundi-root .mu-book .mu-shop-tabs button.is-on { background: rgba(120, 70, 30, .85); color: #f6e7c8; }
 #mundi-root .mu-book .mu-shop-does, #mundi-root .mu-book .mu-shop-sub { color: #6e5434; }
+#mundi-root .mu-book .mu-shop-sale { color: #9a5a12 !important; }

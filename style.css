@@ -2525,6 +2525,13 @@ body.mundi-open #toast-container { display: none !important; }
 #mundi-root .mu-shop-does { display: grid; gap: 1px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 12px; opacity: .85; }
 #mundi-root .mu-shop-does li::before { content: "· "; opacity: .6; }
 #mundi-root .mu-shop-left { color: var(--accent) !important; font-weight: 700; }
+/* when an order arrives or would, a store's sale (on a card, the Here tab's banner, a sale's line in Sales) */
+#mundi-root .mu-shop-notes { display: grid; gap: 2px; }
+#mundi-root .mu-shop-ship { font-size: 12px; opacity: .8; }
+#mundi-root .mu-shop-sale { margin: 0; color: #f0b75a !important; font-size: 12px; font-weight: 700; }
+#mundi-root .mu-shop-sale.is-banner { margin: 0 2px; padding: 6px 10px; border-radius: 10px; background: rgba(240, 183, 90, .12); font-size: 13px; }
+#mundi-root .mu-shop-list > .mu-shop-sale:not(.is-banner) { margin: -4px 2px 0; }
+#mundi-root .mu-shop-price s { font-weight: 400; opacity: .6; }
 #mundi-root .mu-shop-item.is-owned { opacity: .85; }
 #mundi-root .mu-shop-sub { margin: 8px 2px 0; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
 #mundi-root .mu-shop-where { margin: 0 2px; }
@@ -2534,6 +2541,7 @@ body.mundi-open #toast-container { display: none !important; }
 #mundi-root .mu-book .mu-shop-tabs { background: transparent; border-color: rgba(90, 60, 30, .35); }
 #mundi-root .mu-book .mu-shop-tabs button.is-on { background: rgba(120, 70, 30, .85); color: #f6e7c8; }
 #mundi-root .mu-book .mu-shop-does, #mundi-root .mu-book .mu-shop-sub { color: #6e5434; }
+#mundi-root .mu-book .mu-shop-sale { color: #9a5a12 !important; }
 /* Storylines (ui/threadui.ts): the deciding card and the last-chance card in the HUD, the answers under a text in the
    phone conversation, and "Their story" on a person's page. The card itself is a .mh-invite (84-hud.css). */
 #mundi-root .mu-th-card > div:nth-child(2), #mundi-root .mu-th-nudge > div:nth-child(2) { min-width: 0; }
@@ -5410,8 +5418,8 @@ body.mundi-open #completion_prompt_manager_popup {
 #mundi-root .mu-shop-list.is-grid > .mu-shop-item:not(.mu-book *) > span { display: contents; }
 #mundi-root .mu-shop-list.is-grid > .mu-shop-item:not(.mu-book *) > i { grid-column: 1; grid-row: 1 / span 3; align-self: start; width: 60px; height: 60px; font-size: 34px; line-height: 60px; }
 #mundi-root .mu-shop-list.is-grid > .mu-shop-item:not(.mu-book *) > span > b { grid-column: 2 / -1; grid-row: 1; font-size: 14px; line-height: 1.25; }
-#mundi-root .mu-shop-list.is-grid > .mu-shop-item:not(.mu-book *) > span > small:not(.mu-shop-price, .mu-shop-left) { grid-column: 2 / -1; grid-row: 2; margin-top: 3px; font-size: 12px; line-height: 1.35; opacity: .8; }
-#mundi-root .mu-shop-list.is-grid > .mu-shop-item:not(.mu-book *) > span > .mu-shop-left { grid-column: 2 / -1; grid-row: 3; margin-top: 4px; font-size: 12px; }
+#mundi-root .mu-shop-list.is-grid > .mu-shop-item:not(.mu-book *) > span > small:not(.mu-shop-price) { grid-column: 2 / -1; grid-row: 2; margin-top: 3px; font-size: 12px; line-height: 1.35; opacity: .8; }
+#mundi-root .mu-shop-list.is-grid > .mu-shop-item:not(.mu-book *) > span > .mu-shop-notes { grid-column: 2 / -1; grid-row: 3; margin-top: 4px; font-size: 12px; }
 #mundi-root .mu-shop-list.is-grid > .mu-shop-item:not(.mu-book *) .mu-shop-does { grid-column: 1 / -1; grid-row: 4; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 #mundi-root .mu-shop-list.is-grid > .mu-shop-item:not(.mu-book *) .mu-shop-price { grid-column: 1 / 3; grid-row: 5; align-self: end; margin-top: 10px; font-size: 15px; line-height: 32px; font-variant-numeric: tabular-nums; }
 #mundi-root .mu-shop-list.is-grid > .mu-shop-item:not(.mu-book *) > :is(button, em) { grid-column: 3; grid-row: 5; align-self: end; justify-self: end; margin-top: 10px; }

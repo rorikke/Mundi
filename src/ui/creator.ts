@@ -33,7 +33,7 @@ import { personPanel, SCOPES, ROLE_NAME, DRIVE_NAME } from './personui.js';
 import { R_NAME, F_NAME, PRESETS as INTIMACY_PRESETS } from '../sim/intimacy.js';
 import { cleanPerson, cleanIntimate, gendersOf } from '../sim/gender.js';
 import { whenError, namedIn, parseWhen, PARTNER_VALUES } from '../sim/when.js';
-import { SHOP_CATS, SHOP_LIMITS, SHOP_NOW_MAX, catOf, shopCat, isAdultItem } from '../sim/shop.js';
+import { SHOP_CATS, SHOP_LIMITS, SHOP_NOW_MAX, SHOP_SHIP_MAX, catOf, shopCat, isAdultItem, onlineOf, shipOf } from '../sim/shop.js';
 import type { ShopItem } from '../core/presets.js';
 import { RESALE, SIZES, buyable, buyOnly, housingOn, fixturesOf, lettable, LETTING } from '../sim/housing.js';
 import { skillsOf } from '../sim/hobbies.js';
@@ -2368,6 +2368,8 @@ export function itemForm(p: string, it: ShopItem, as: { fixture?: boolean; fits?
         ${it.cat && !SHOP_CATS.some(c => c.id === it.cat) ? '<p class="mu-warn">Not one of the categories: it shows under Home &amp; furniture.</p>' : ''}
         <h4>Where it's sold</h4>
         ${sel('In the phone\'s Shop app', `${p}.online`, [['', 'As usual: online when it isn\'t sold at places'], ['true', 'Online'], ['false', 'Not online']], 'tri')}
+        ${onlineOf(it) ? `<div class="mu-row2">${bounded(`Delivered in (days, 0–${SHOP_SHIP_MAX}; empty: ${shipOf({ ...it, ship: undefined }) ? 'the next day' : 'at once, a service'})`, `${p}.ship`, 0, SHOP_SHIP_MAX)}</div>
+        <small class="mu-muted">Ordered on the phone it arrives that many days later, in the morning; bought at a store it's yours at once.</small>` : ''}
         <details class="mu-cw-kept" ${it.at?.length ? 'open' : ''}><summary>Sold at · ${esc(it.at?.length ?? 0)}</summary><small class="mu-muted">While the place is open, when you're there (its Shop here row).</small>${placeChecklist(w, `${p}.at`)}</details>
         ${cond('Shown when (a condition; empty: always)', `${p}.when`, 'seen: sh_salon', 'Hidden until it holds ("More by invitation." says something is); kept once bought.')}
         <h4>Buying it again</h4>

@@ -24,6 +24,8 @@ export interface ShopItem { id: string; name: string; desc: string; icon: string
      *  one reads as `home` */ cat?: string;
     /** sold at these places, while they're open */ at?: string[];
     /** sold in the phone's Shop app: by default when it has no `at` */ online?: boolean;
+    /** days an order from the Shop app takes to arrive (0–14): by default a day for things, none for services and what
+     *  is used at once (`shipOf` in sim/shop.ts); bought at a place, it's yours at once */ ship?: number;
     /** offered only while this holds (the condition grammar, sim/when.ts); kept once bought */ when?: When;
     /** bought again: its effects last `days` (1–28), or it gives `stock` uses of what it unlocks */ repeat?: { days?: number; stock?: number };
     /** needs changed at once when it's bought (each within ±40) */ now?: Record<string, number>;
