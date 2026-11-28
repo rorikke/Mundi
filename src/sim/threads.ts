@@ -21,7 +21,7 @@
 // A storyline that didn't end well can begin again from the start with the rewards shop's A second chance (`redoThread`).
 // It all belongs to the living world (`living`); nothing moves with it off. Old saves are settled once (`settleThreads`).
 import type { Save, Resident } from '../core/store.js';
-import { systemOn, type WorldDef, type Thread, type ThreadStage, type ThreadEnding, type ThreadHelp } from '../core/world.js';
+import { systemOn, type WorldDef, type Thread, type ThreadStage, type ThreadEnding, type ThreadHelp, type When } from '../core/world.js';
 import { personaName } from '../st/bridge.js';
 import { onDay, onHour, onLook, tierLink, stageGives } from './hooks.js';
 import { exampleOf, adultOn } from './dayplan.js';
@@ -103,6 +103,30 @@ function opensNow(g: Save, w: WorldDef, t: Thread, r: Resident, st: ThreadState)
     if (!t.opensOnly && (st.known !== undefined || levelHolds(g, w, r.avatar, 'friend'))) return true;
     const list = t.opens == null ? [] : Array.isArray(t.opens) ? t.opens : [t.opens];
     return list.some((c, i) => !!c && whenHolds(g, w, c, { key: `thread|${t.id}|opens|${i}` }));
+}
+/** (the collection) How a storyline that hasn't begun can still open, in words, for a hint: `meet` while its person
+ *  hasn't met you (nothing opens before that, so nothing more is said), else what each way in still asks for
+ *  (its own ways, then friendship), the closest first, two at most; an empty way: it opens the next time it's looked
+ *  at. Only missingWords' words: no secret, no ending. Null once it has begun or ended, or its person left the map. */
+export function opensWords(g: Save, w: WorldDef, id: string): { meet?: string; ways: string[][] } | null {
+    const x = findThread(g, w, id), st = ((g as any).threads ?? {})[id] as ThreadState | undefined;
+    if (!x || !systemOn(w, 'living') || goneFromMap(x.r) || st?.ended || (st && st.stage >= 0)) return null;
+    const name = threadOwner(w, id);
+    if (!x.r.met) return { meet: name, ways: [] };
+    const own = x.t.opens == null ? [] : Array.isArray(x.t.opens) ? x.t.opens : [x.t.opens];
+    // (a way of its own that asks only for a friendship with them, Mio's acquaintance, already says the easier one)
+    const onlyFeels = (c: When) => { const k = parseWhen(c).conds; return k.length > 0 && k.every(x => x.key === 'feels' && !x.not && x.values.every(v => v.split(/\s+/)[0] === name)); };
+    const friend = x.t.opensOnly || own.some(c => !!c && onlyFeels(c)) ? [] : [`feels: ${name} friend`];
+    const seen = new Set<string>(), ways: string[][] = [];
+    for (const c of [...own, ...friend]) {
+        if (!c) continue;
+        // (two of their other storylines read alike, "how Shiori's storyline ends": said once)
+        const parts = whenHolds(g, w, c) ? [] : [...new Set(missingWords(g, w, c, undefined, { more: true }))], key = parts.join('|');
+        if (!seen.has(key)) { seen.add(key); ways.push(parts); }
+    }
+    // (a way the engine can only call "something more" says the least: it goes last)
+    const vague = (p: string[]) => Number(p.includes('something more'));
+    return { ways: ways.sort((a, b) => vague(a) - vague(b) || a.length - b.length).slice(0, 2) };
 }
 /** Opens a storyline now (its first stage, with what it brings), whatever its season. */
 export function openThread(g: Save, w: WorldDef, t: Thread, r: Resident) {

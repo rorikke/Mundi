@@ -75,6 +75,36 @@ function opensNow(g, w, t, r, st) {
     const list = t.opens == null ? [] : Array.isArray(t.opens) ? t.opens : [t.opens];
     return list.some((c, i) => !!c && whenHolds(g, w, c, { key: `thread|${t.id}|opens|${i}` }));
 }
+/** (the collection) How a storyline that hasn't begun can still open, in words, for a hint: `meet` while its person
+ *  hasn't met you (nothing opens before that, so nothing more is said), else what each way in still asks for
+ *  (its own ways, then friendship), the closest first, two at most; an empty way: it opens the next time it's looked
+ *  at. Only missingWords' words: no secret, no ending. Null once it has begun or ended, or its person left the map. */
+export function opensWords(g, w, id) {
+    const x = findThread(g, w, id), st = (g.threads ?? {})[id];
+    if (!x || !systemOn(w, 'living') || goneFromMap(x.r) || st?.ended || (st && st.stage >= 0))
+        return null;
+    const name = threadOwner(w, id);
+    if (!x.r.met)
+        return { meet: name, ways: [] };
+    const own = x.t.opens == null ? [] : Array.isArray(x.t.opens) ? x.t.opens : [x.t.opens];
+    // (a way of its own that asks only for a friendship with them, Mio's acquaintance, already says the easier one)
+    const onlyFeels = (c) => { const k = parseWhen(c).conds; return k.length > 0 && k.every(x => x.key === 'feels' && !x.not && x.values.every(v => v.split(/\s+/)[0] === name)); };
+    const friend = x.t.opensOnly || own.some(c => !!c && onlyFeels(c)) ? [] : [`feels: ${name} friend`];
+    const seen = new Set(), ways = [];
+    for (const c of [...own, ...friend]) {
+        if (!c)
+            continue;
+        // (two of their other storylines read alike, "how Shiori's storyline ends": said once)
+        const parts = whenHolds(g, w, c) ? [] : [...new Set(missingWords(g, w, c, undefined, { more: true }))], key = parts.join('|');
+        if (!seen.has(key)) {
+            seen.add(key);
+            ways.push(parts);
+        }
+    }
+    // (a way the engine can only call "something more" says the least: it goes last)
+    const vague = (p) => Number(p.includes('something more'));
+    return { ways: ways.sort((a, b) => vague(a) - vague(b) || a.length - b.length).slice(0, 2) };
+}
 /** Opens a storyline now (its first stage, with what it brings), whatever its season. */
 export function openThread(g, w, t, r) {
     const st = (threadStates(g)[t.id] ??= { stage: -1, since: g.day });

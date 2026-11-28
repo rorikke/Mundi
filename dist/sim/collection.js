@@ -9,8 +9,8 @@ import { adultOn } from '../core/store.js';
 import { systemOn, getWorld } from '../core/world.js';
 import { MIN_KIND } from '../core/collection.js';
 import { onHour, onKeepsake, collectionLink, museumHooks } from './hooks.js';
-import { parseWhen, whenHolds, namedIn, personNamed, threadsInGame, missingWords, kindHere, placesToVisit, placesOnMap } from './when.js';
-import { threadsOf, goneFromMap, titleOf } from './threads.js';
+import { parseWhen, whenHolds, namedIn, personNamed, threadOwner, threadsInGame, missingWords, kindHere, placesToVisit, placesOnMap } from './when.js';
+import { threadsOf, goneFromMap, titleOf, opensWords } from './threads.js';
 import { personaName } from '../st/bridge.js';
 import { offeredGoals } from './goals.js';
 /** The system on and something to collect in this world. */
@@ -370,6 +370,21 @@ function countOf(g, w, s) {
     }
     return undefined;
 }
+// Who a slot is about, by avatar (the Collection app's filter by person).
+function peopleOf(g, w, s) {
+    const names = [...(s.who ? [s.who] : []), ...namedIn(s.when).people, ...[threadOfSlot(s), ...endingsOfSlot(s)].filter((t) => !!t).map(t => threadOwner(w, t))];
+    return [...new Set(names.map(n => personNamed(g, n)?.avatar).filter((a) => !!a))];
+}
+// A storyline slot not filled: how it can begin, or that it has.
+function beginsOf(g, w, s) {
+    const id = threadOfSlot(s), st = id ? threadStates(g)[id] : undefined;
+    if (!id)
+        return {};
+    if (st && st.stage >= 0 && !st.ended)
+        return { begun: true };
+    const b = opensWords(g, w, id);
+    return b ? { begins: b } : {};
+}
 /** The halls this game has and that are open, with their tiles, for the Collection app. Settles nothing. (museum) In a
  *  world with a museum a display hall is shown once the museum has begun, and its `open` says it's on show, not
  *  whether it's shown. */
@@ -388,7 +403,8 @@ export function recordView(g, w) {
                     id: s.id, name: s.name, icon: s.icon, who: s.who, pic: s.pic, got,
                     plaque: got ? plaqueOf(g, w, s, got) : undefined, gold: !!got?.good, away: got?.by === 'nudges', title: titleNow(g, w, s),
                     fresh: !counted.has(s.id), hint: got ? '' : s.hint ?? (s.when ? missingWords(g, w, s.when, undefined, { more: true }).join('; ') : ''),
-                    count: got ? undefined : countOf(g, w, s),
+                    count: got ? undefined : countOf(g, w, s), people: peopleOf(g, w, s),
+                    ...(got ? {} : beginsOf(g, w, s)),
                     ...(!h.record && (s.sources?.length || begun !== null) ? { piece: museumHooks.tile(g, w, s.id) } : {}),
                 };
             });

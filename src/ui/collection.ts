@@ -3,7 +3,9 @@
 // frame for a good ending; an empty one greyed with its hint and how far along it is. Tapping a slot opens its page:
 // the slot large, and what it's made of (a keepsake kind's keepsakes, had or missing, with where each comes from; a
 // district's places, and the street stories still to find there; a keepsake you've had opens its picture large when
-// tapped), or how to fill it. "Missing only" hides what's filled. Unfolded, the groups are a list on the left and the
+// tapped), or how to fill it. A storyline not begun says how it can begin (only once you've met its person; never its
+// secret or an ending), one begun says it's under way. "Missing only" hides what's filled; "Person" shows only the slots
+// about someone you've met. Unfolded, the groups are a list on the left and the
 // open group's slots (or a slot's page) on the right, like Messages. Drawn from sim/collection.ts alone (`recordView`,
 // `percentOf`, `slotParts`); it holds no numbers of its own.
 // With the collection system off, or a world without halls, the app isn't on the phone and this draws only a line.
@@ -14,7 +16,7 @@
 // (nature) A missing piece whose way comes round this season is marked In season, and its hall says how many; a piece
 // of parts shows its parts as small pictures (darkened while missing), then Ready to mount or the day it's mounted.
 // Here also lists what could turn up where you are now.
-import { esc, notify, type Save } from '../core/store.js';
+import { esc, notify, residentsOf, type Save, type Resident } from '../core/store.js';
 import type { WorldDef } from '../core/world.js';
 import { ACT, INPUT } from './reg.js';
 import { thumb } from '../st/bridge.js';
@@ -29,8 +31,10 @@ import { inSeason } from '../sim/dig.js';
 import { museumTab, dealerTab, salesTab, hereTab, hereHasAny, howItCame, whereWords, priceBand } from './museumui.js';
 
 /** In memory only: the hall shown, the groups opened (folded) or the group shown (unfolded), the slot whose page is
- *  open, Missing only, and the day the app was last opened before now (a slot filled since is marked as just in). */
+ *  open, Missing only, the person chosen, and the day the app was last opened before now (a slot filled since is marked as just in). */
 export const CL = { hall: '', open: new Set<string>(), since: -1, game: '', seeded: '', group: '', slot: '', missing: false,
+    // who: the person the halls are narrowed to (an avatar; '': everyone)
+    who: '',
     // seeded: the hall whose first group was opened on arrival; back: where the list was scrolled, to come back to it
     back: null as { sel: string; top: number } | null };
 
@@ -57,12 +61,20 @@ function tileHtml(g: Save, w: WorldDef, t: Tile, link = true): string {
     const count = t.count ? `<span class="mu-cl-count">${n(Math.min(t.count.have, t.count.need))}/${n(t.count.need)}</span>` : '';
     const bar = t.count && t.count.need ? `<span class="mu-cl-bar"><b style="width:${Math.round(Math.min(1, t.count.have / t.count.need) * 100)}%"></b></span>` : '';
     const gone = t.count?.gone ? `<small class="mu-cl-gone">${esc(plural(t.count.gone, "1 can't happen any more", "{0} can't happen any more"))}</small>` : '';
-    const marks = `${t.fresh ? '<em class="mu-cl-mark">New</em>' : ''}${fresh ? '<em class="mu-cl-mark is-just">Just in</em>' : ''}`;
+    const marks = `${t.begun ? '<em class="mu-cl-mark is-under">Under way</em>' : ''}${t.fresh ? '<em class="mu-cl-mark">New</em>' : ''}${fresh ? '<em class="mu-cl-mark is-just">Just in</em>' : ''}`;
     const body = got
         ? `${t.plaque ? `<span class="mu-cl-plaque" data-notr>${esc(t.plaque)}</span>` : ''}${t.away ? '<small class="mu-cl-away">You weren\'t there when it ended.</small>' : ''}<small class="mu-cl-day">${esc(dayWords(t))}</small>`
-        : `<small class="mu-cl-hint" data-notr>${esc(t.hint)}</small>${bar}${gone}`;
+        : `<small class="mu-cl-hint" data-notr>${esc(t.hint)}</small>${beginsHtml(t)}${bar}${gone}`;
     return `<li class="${cls}${link ? ' is-link' : ''}">${hit(t, link)}${picOf(g, w, t)}<span class="mu-cl-text">
         <span class="mu-cl-name"><b data-notr>${esc(t.name)}</b>${t.title ? ` <small class="mu-cl-title" data-notr>${esc(t.title)}</small>` : ''}${count}${marks}</span>${body}</span></li>`;
+}
+// A storyline not begun: meet its person first, else the closest ways in (what each still asks for).
+function beginsHtml(t: Tile): string {
+    const b = t.begins;
+    if (!b) return '';
+    if (b.meet) return `<small class="mu-cl-begins">${esc(`It begins once you've met ${b.meet}.`)}</small>`;
+    if (b.ways.some(p => !p.length)) return `<small class="mu-cl-begins">${esc('It begins soon.')}</small>`;
+    return b.ways.map((p, i) => `<small class="mu-cl-begins">${esc(i ? `Or: ${p.join(' and ')}` : `To begin: ${p.join(' and ')}`)}</small>`).join('');
 }
 // (museum) A display piece's tile: its picture, name, plaque, how it came and where it's on show, Replica, Damaged with
 // the restoring (or the day it's back); missing: darkened, its hint, its price band and the upgrade it waits for; a
@@ -138,7 +150,27 @@ function hallHead(g: Save, w: WorldDef, h: HallView): string {
         head = `<div class="mu-cl-sum"><b class="mu-cl-pct">${n(pct)}%</b><span><span>${esc(`${n(have)} of ${n(tiles.length)} pieces`)}</span>${h.desc ? `<small data-notr>${esc(h.desc)}</small>` : ''}${season}${showLine(w, h)}</span></div>`;
     }
     const only = `<label class="mu-cl-only"><input type="checkbox" data-input="cl-missing" ${CL.missing ? 'checked' : ''}><span>${esc('Missing only')}</span></label>`;
-    return `${head}${only}`;
+    return `${head}<div class="mu-cl-tools">${whoPick(g, h)}${only}</div>`;
+}
+// The people you've met that this hall has slots about, by name.
+function knownIn(g: Save, h: HallView): Resident[] {
+    const about = new Set(h.groups.flatMap(gr => gr.tiles.flatMap(t => t.people ?? [])));
+    return residentsOf(g).filter(r => r.met && about.has(r.avatar)).sort((a, b) => a.name.localeCompare(b.name));
+}
+// The person chosen, while this hall has slots about them ('' otherwise: a hall without them shows everyone).
+const whoIn = (g: Save, h: HallView) => (CL.who && knownIn(g, h).some(r => r.avatar === CL.who) ? CL.who : '');
+function whoPick(g: Save, h: HallView): string {
+    const list = knownIn(g, h), on = whoIn(g, h);
+    if (!list.length) return '';
+    const opts = list.map(r => `<option value="${esc(r.avatar)}" ${r.avatar === on ? 'selected' : ''} data-notr>${esc(r.name)}</option>`).join('');
+    return `<label class="mu-cl-who"><span>${esc('Person')}</span><select data-input="cl-who"><option value="">${esc('Everyone')}</option>${opts}</select></label>`;
+}
+/** The hall as shown: only the slots about the person chosen, and only the groups that have one. */
+function narrowed(g: Save, h: HallView): HallView {
+    const who = whoIn(g, h);
+    if (!who) return h;
+    const groups = h.groups.map(gr => { const tiles = gr.tiles.filter(t => t.people?.includes(who)); return { ...gr, tiles, filled: tiles.filter(t => t.got).length }; });
+    return { ...h, groups: groups.filter(gr => gr.tiles.length) };
 }
 type GroupView = HallView['groups'][number];
 const tilesHtml = (g: Save, w: WorldDef, gr: GroupView, grid: boolean) => {
@@ -150,7 +182,7 @@ const gnum = (gr: GroupView) => `<span class="mu-cl-gnum">${n(gr.filled)}/${n(gr
 const isDone = (gr: GroupView) => gr.filled >= gr.tiles.length;
 // Folded: each group opens where it is.
 function hallHtml(g: Save, w: WorldDef, h: HallView): string {
-    const groups = h.groups.map(gr => {
+    const groups = narrowed(g, h).groups.map(gr => {
         const key = `${h.id}/${gr.id}`, open = CL.open.has(key);
         return `<section class="mu-cl-group ${open ? 'is-open' : ''} ${isDone(gr) ? 'is-done' : ''}">
             <button class="mu-cl-ghead" data-act="cl-fold" data-v="${esc(key)}" aria-expanded="${open}"><i aria-hidden="true">${esc(gr.icon ?? '')}</i><b data-notr>${esc(gr.name)}</b>${gnum(gr)}</button>
@@ -247,7 +279,7 @@ export function collectionApp(g: Save, w: WorldDef, head: string, wide = false):
     if (!collectionOn(w)) return `${head}<div class="mu-ph-body mu-cl"><p class="mu-muted">Nothing to collect in this world.</p></div>`;
     if (CL.game !== g.world + '|' + (g as any).seed) {
         // a game seen for the first time here: back to the first hall, the first group open, the last visit remembered
-        CL.game = g.world + '|' + (g as any).seed; CL.hall = ''; CL.open = new Set(); CL.seeded = ''; CL.group = ''; CL.slot = ''; CL.since = collectionOf(g)?.seen ?? -1;
+        CL.game = g.world + '|' + (g as any).seed; CL.hall = ''; CL.open = new Set(); CL.seeded = ''; CL.group = ''; CL.slot = ''; CL.who = ''; CL.since = collectionOf(g)?.seen ?? -1;
     }
     const halls = recordView(g, w), extra = extraTabs(g, w);
     if (!halls.length && !extra.length) return `${head}<div class="mu-ph-body mu-cl"><p class="mu-muted">Nothing to collect yet.</p></div>`;
@@ -264,8 +296,8 @@ export function collectionApp(g: Save, w: WorldDef, head: string, wide = false):
     if (!open) CL.slot = '';
     if (wide && h) {
         // the right pane's key changes with what it shows, so each opens at its top
-        const key = groupKey(h), gr = h.groups.find(x => `${h.id}/${x.id}` === key)!;
-        return `${head}<div class="mu-ph-split mu-cl-split"><div class="mu-ph-pane is-list" data-keep="cl-pane-list"><div class="mu-ph-body mu-cl">${tabs}${hallHead(g, w, h)}${groupList(h)}</div></div>
+        const shown = narrowed(g, h), key = groupKey(shown), gr = shown.groups.find(x => `${h.id}/${x.id}` === key)!;
+        return `${head}<div class="mu-ph-split mu-cl-split"><div class="mu-ph-pane is-list" data-keep="cl-pane-list"><div class="mu-ph-body mu-cl">${tabs}${hallHead(g, w, h)}${groupList(shown)}</div></div>
             <div class="mu-ph-pane is-open" data-keep="cl-pane-${esc(open ? `slot/${open.t.id}` : key)}"><div class="mu-ph-body mu-cl">${open ? slotPage(g, w, open.t, open.gr) : groupPane(g, w, gr)}</div></div></div>`;
     }
     if (open) return `${head}<div class="mu-ph-body mu-cl">${slotPage(g, w, open.t, open.gr)}</div>`;
@@ -294,4 +326,8 @@ Object.assign(ACT, {
     },
     'cl-back': () => { if (closeSlot()) notify(); },
 });
-Object.assign(INPUT, { 'cl-missing': (el) => { CL.missing = (el as HTMLInputElement).checked; notify(); } });
+Object.assign(INPUT, {
+    'cl-missing': (el) => { CL.missing = (el as HTMLInputElement).checked; notify(); },
+    // (a group shown that the person has no slot in gives way to their first)
+    'cl-who': (el) => { CL.who = (el as unknown as HTMLSelectElement).value; CL.slot = ''; CL.back = null; notify(); },
+});

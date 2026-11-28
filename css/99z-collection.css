@@ -12,6 +12,14 @@
 #mundi-root .mu-cl-tile.is-link :is(button, a):not(.mu-cl-hit) { position: relative; z-index: 3; }   /* a piece's Restore stays its own button */
 #mundi-root .mu-cl-only { justify-self: end; display: inline-flex; gap: 6px; align-items: center; font-size: 12px; opacity: .85; cursor: pointer; }
 #mundi-root .mu-cl-only input { margin: 0; }
+/* the hall's tools under its head: Person (only the slots about someone you've met) and Missing only */
+#mundi-root .mu-cl-tools { justify-self: end; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: flex-end; }
+#mundi-root .mu-cl-who { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; }
+#mundi-root .mu-cl-who > span { opacity: .85; }
+#mundi-root .mu-cl-who select { width: auto; max-width: 170px; margin: 0; padding: 2px 6px; font-size: 12px; }
+/* a storyline not begun: how it can begin; one begun: Under way */
+#mundi-root .mu-cl-begins { display: block; font-size: 12px; opacity: .85; color: var(--accent); }
+#mundi-root .mu-cl-mark.is-under { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; }
 #mundi-root .mu-cl-alldone { margin: 0; padding: 10px 12px; font-size: 13px; opacity: .7; }
 #mundi-root .mu-cl-group.is-done .mu-cl-gnum::after, #mundi-root .mu-cl-grow.is-done .mu-cl-gnum::after { content: " ✓"; color: var(--good); }
 

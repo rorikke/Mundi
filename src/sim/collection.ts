@@ -9,8 +9,8 @@ import { adultOn, type Save } from '../core/store.js';
 import { systemOn, getWorld, type WorldDef, type SlotDef, type HallDef, type StoryDef } from '../core/world.js';
 import { MIN_KIND } from '../core/collection.js';
 import { onHour, onKeepsake, collectionLink, museumHooks } from './hooks.js';
-import { parseWhen, whenHolds, namedIn, personNamed, threadsInGame, missingWords, kindHere, placesToVisit, placesOnMap } from './when.js';
-import { threadsOf, goneFromMap, titleOf, type ThreadState } from './threads.js';
+import { parseWhen, whenHolds, namedIn, personNamed, threadOwner, threadsInGame, missingWords, kindHere, placesToVisit, placesOnMap } from './when.js';
+import { threadsOf, goneFromMap, titleOf, opensWords, type ThreadState } from './threads.js';
 import { personaName } from '../st/bridge.js';
 import { offeredGoals } from './goals.js';
 
@@ -261,6 +261,10 @@ export interface Tile {
     /** A storyline's title, once you know its secret or it has ended (before that the slot shows only its name). */
     title?: string;
     count?: { have: number; need: number; gone?: number };
+    /** A storyline's slot: how it can begin while it hasn't (threads.ts `opensWords`), or that it's under way. */
+    begins?: { meet?: string; ways: string[][] }; begun?: boolean;
+    /** The people the slot is about (by avatar): its person, those its condition names, a storyline's owner. */
+    people?: string[];
     /** (museum) a display piece's own: on show, where, its price and rung, what it waits for (sim/museum.ts `PieceTile`) */
     piece?: Record<string, unknown>;
 }
@@ -297,6 +301,19 @@ function countOf(g: Save, w: WorldDef, s: SlotDef): Tile['count'] | undefined {
     }
     return undefined;
 }
+// Who a slot is about, by avatar (the Collection app's filter by person).
+function peopleOf(g: Save, w: WorldDef, s: SlotDef): string[] {
+    const names = [...(s.who ? [s.who] : []), ...namedIn(s.when).people, ...[threadOfSlot(s), ...endingsOfSlot(s)].filter((t): t is string => !!t).map(t => threadOwner(w, t))];
+    return [...new Set(names.map(n => personNamed(g, n)?.avatar).filter((a): a is string => !!a))];
+}
+// A storyline slot not filled: how it can begin, or that it has.
+function beginsOf(g: Save, w: WorldDef, s: SlotDef): Pick<Tile, 'begins' | 'begun'> {
+    const id = threadOfSlot(s), st = id ? threadStates(g)[id] : undefined;
+    if (!id) return {};
+    if (st && st.stage >= 0 && !st.ended) return { begun: true };
+    const b = opensWords(g, w, id);
+    return b ? { begins: b } : {};
+}
 /** The halls this game has and that are open, with their tiles, for the Collection app. Settles nothing. (museum) In a
  *  world with a museum a display hall is shown once the museum has begun, and its `open` says it's on show, not
  *  whether it's shown. */
@@ -314,7 +331,8 @@ export function recordView(g: Save, w: WorldDef): HallView[] {
                     id: s.id, name: s.name, icon: s.icon, who: s.who, pic: s.pic, got,
                     plaque: got ? plaqueOf(g, w, s, got) : undefined, gold: !!got?.good, away: got?.by === 'nudges', title: titleNow(g, w, s),
                     fresh: !counted.has(s.id), hint: got ? '' : s.hint ?? (s.when ? missingWords(g, w, s.when, undefined, { more: true }).join('; ') : ''),
-                    count: got ? undefined : countOf(g, w, s),
+                    count: got ? undefined : countOf(g, w, s), people: peopleOf(g, w, s),
+                    ...(got ? {} : beginsOf(g, w, s)),
                     ...(!h.record && (s.sources?.length || begun !== null) ? { piece: museumHooks.tile(g, w, s.id) } : {}),
                 };
             });

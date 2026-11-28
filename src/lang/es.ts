@@ -11274,7 +11274,7 @@ const DICT: Record<string, string> = {
  "None left to find.": "No queda ninguna por encontrar.",
  "How": "Cómo",
  "Finding what's missing": "Encontrar lo que falta",
- "Tap a slot to open its page. A keepsake kind lists its keepsakes, the missing first, each with where it comes from; a district lists its places and where its street stories still wait; a festival or an event says when it's next. Missing only hides what you've already filled.": "Toca un espacio para abrir su página. Un tipo de recuerdo lista sus recuerdos, los que faltan primero, cada uno con de dónde viene; un barrio lista sus lugares y dónde siguen esperando sus historias callejeras; un festival o un evento dice cuándo es el próximo. Solo lo que falta oculta lo que ya completaste.",
+ "Tap a slot to open its page. A keepsake kind lists its keepsakes, the missing first, each with where it comes from; a district lists its places and where its street stories still wait; a festival or an event says when it's next. A storyline that hasn't begun says how it can (once you've met its person), never what it's about. Missing only hides what you've already filled; Person shows only the slots about someone you've met.": "Toca un espacio para abrir su página. Un tipo de recuerdo lista sus recuerdos, los que faltan primero, cada uno con de dónde viene; un barrio lista sus lugares y dónde siguen esperando sus historias callejeras; un festival o un evento dice cuándo es el próximo. Una trama que aún no empezó dice cómo puede empezar (cuando conozcas a su persona), nunca de qué trata. Solo lo que falta oculta lo que ya completaste; Persona muestra solo los espacios sobre alguien que conoces.",
  "Hide finished": "Ocultar terminadas",
  "Every goal here is finished.": "Todas las metas de aquí están terminadas.",
  "Nothing to suggest now.": "Nada que sugerir ahora.",
@@ -12645,5 +12645,10 @@ const DICT: Record<string, string> = {
  "Ordered on the phone it arrives that many days later, in the morning; bought at a store it's yours at once.": "Pedido por el móvil, llega esos días después, por la mañana; comprado en una tienda, es tuyo al momento.",
  "Store sales": "Ofertas en las tiendas",
  "Some weeks a store marks one kind of thing down for three days, 10 to 20% off. On sale lists the sales on today and what they cover; a card says when a store has that thing on sale. The lower price is paid at the store, not online.": "Algunas semanas una tienda rebaja un tipo de cosa durante tres días, del 10 al 20%. Ofertas lista las ofertas de hoy y lo que cubren; una tarjeta dice cuándo una tienda tiene esa cosa en oferta. El precio rebajado se paga en la tienda, no en línea.",
+ "It begins once you've met {0}.": "Empieza cuando conozcas a {0}.",
+ "It begins soon.": "Empieza pronto.",
+ "To begin: {0}": "Para empezar: {0}",
+ "Or: {0}": "O: {0}",
+ "Person": "Persona",
 };
 export default DICT;
