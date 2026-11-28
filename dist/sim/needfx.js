@@ -3,7 +3,7 @@
 // the world's rules at zero, Desire's afterglow), so the tooltip says what the engine does.
 import { nowAbs } from '../core/store.js';
 import { activeStatuses, systemOn, isScenario } from '../core/world.js';
-import { FEEL_LOW, ZERO_GRACE, zeroReadyAt } from './needs.js';
+import { FEEL_LOW, ZERO_HOLD, longEnd } from './needs.js';
 import { LOW_ROLL, LOW_ROLL_COST } from './dice.js';
 import { INTERVIEW_LOW } from './skills.js';
 import { SHIFT_NEEDS, shiftNeeds, myJob } from './work.js';
@@ -53,9 +53,9 @@ function atZero(g, w, s, inPlay) {
     if (c) {
         const start = g.tick?.[`crisis0:${s.id}`], done = start !== undefined && g.tick[`crisisDone:${s.id}`] === start;
         if (!done && g.tick?.[`crisisDay:${s.id}`] !== g.day) {
-            // (its clock starts once the wait after it emptied is over: sim/needs.ts ZERO_GRACE)
-            const ready = zeroReadyAt(g, s.id), wait = ready === undefined ? (s.decay ? ZERO_GRACE.mins : 0) : Math.max(0, ready - nowAbs(g));
-            const left = start === undefined ? (c.after ?? 0) + wait : Math.max((c.after ?? 0) - (nowAbs(g) - start), wait), seen = c.shame ? ' if people are around' : '';
+            // (never within an hour of a shift or a night ending: sim/needs.ts ZERO_HOLD)
+            const end = longEnd(g), calm = s.decay && end !== undefined ? end + ZERO_HOLD.calm - nowAbs(g) : 0;
+            const left = Math.max((c.after ?? 0) - (start === undefined ? 0 : nowAbs(g) - start), calm), seen = c.shame ? ' if people are around' : '';
             out.push(left > 0 ? `A crisis in ${dur(left)}${seen}` : `A crisis any moment now${seen}`);
         }
     }

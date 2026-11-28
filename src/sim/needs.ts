@@ -65,23 +65,19 @@ function decayBy(g: Save, w: WorldDef, s: StatusDef, n: number) {
     if (whole) addStatus(g, w, s.id, whole, true);
 }
 
-/** An empty need's rule (its message, passing out, the crisis's clock) waits `mins` after it empties, if it drops with
- *  time; and something long (`long` minutes or more at once: a shift, a night's sleep) never ends in it: it comes
- *  `mins` after that ends, time to eat or drink first. (Life knocked to zero in a fight has no wait.) */
-export const ZERO_GRACE = { mins: 60, long: 60 };
-/** When an empty need's rule may start (absolute minutes); undefined when it isn't empty. */
-export const zeroReadyAt = (g: Save, id: string): number | undefined => g.tick?.[`ready:${id}`];
-function zeroReady(g: Save, s: StatusDef, long: boolean): boolean {
-    const now = nowAbs(g), key = `ready:${s.id}`;
-    // (a save from before the wait, already empty with its rule under way: it goes on)
-    g.tick[key] ??= g.tick[`zero:${s.id}`] !== undefined || g.tick[`crisis0:${s.id}`] !== undefined || !s.decay ? now : now + ZERO_GRACE.mins;
-    if (long) g.tick[key] = Math.max(g.tick[key], now + ZERO_GRACE.mins);
-    return now >= g.tick[key];
-}
+/** Something long (`long` minutes or more at once: a shift, a night's sleep, a wait) doesn't count as time at zero:
+ *  a need that empties during it starts its crisis's clock when it ends, and one already empty picks its clock up
+ *  where it was. What it does at zero waits for the end too; and what moves you or costs you (passing out, a crisis)
+ *  never comes within `calm` minutes of its end (a shift takes its toll at the end, which may empty a need then).
+ *  Only for needs that drop with time: life knocked to zero in a fight has no wait. */
+export const ZERO_HOLD = { long: 60, calm: 60 };
+/** When the last long stretch ended (absolute minutes; none in an old save). */
+export const longEnd = (g: Save): number | undefined => g.tick?.longEnd;
+const calming = (g: Save, s: StatusDef) => !!s.decay && g.tick.longEnd !== undefined && nowAbs(g) < g.tick.longEnd + ZERO_HOLD.calm;
 
-// Runs after every slice of time: decay, damage at zero, passing out, rent. `long`: the slice is part of something
-// long (ZERO_GRACE), so what an empty need does waits until after it.
-export function applyTimedRules(g: Save, w: WorldDef, long = false): string[] {
+// Runs after every slice of time: decay, damage at zero, passing out, rent. `long`: the minutes of this slice when it
+// is part of something long (ZERO_HOLD), else 0.
+export function applyTimedRules(g: Save, w: WorldDef, long = 0): string[] {
     const out: string[] = [];
     g.tick ??= {};   // (a Home game that never had needs on)
     for (const s of activeStatuses(w, g)) {
@@ -94,16 +90,22 @@ export function applyTimedRules(g: Save, w: WorldDef, long = false): string[] {
         // (Home: an empty need only shows, and the AI is told; nobody faints)
         // (above zero, the drain's clock stops too: the next time it empties, the drain starts from then, not from the
         // last time it was empty days ago, all those hours at once)
-        if (v > 0 || !s.zero || isScenario(w)) { for (const k of ['zero', 'crisis0', 'drain', 'ready']) delete g.tick[`${k}:${s.id}`]; continue; }
+        if (v > 0 || !s.zero || isScenario(w)) { delete g.tick[`zero:${s.id}`]; delete g.tick[`crisis0:${s.id}`]; delete g.tick[`drain:${s.id}`]; continue; }
         // (what it takes from another need runs from the moment it empties: only the events wait)
         if (s.zero.drain) {
             const z = s.adult ? zeroDrainMods.reduce((z, f) => f(g, w, s, z), s.zero.drain) : s.zero.drain;
             const n = periods(g, `drain:${s.id}`, z.everyMinutes);
             if (n > 0) addStatus(g, w, z.status, -z.amount * n);
         }
-        if (!zeroReady(g, s, long)) continue;
+        if (long && s.decay) {
+            // the crisis's clock stands still (a crisis already had this time keeps its mark, so it can't come again)
+            const k = `crisis0:${s.id}`;
+            if (g.tick[k] === undefined) g.tick[k] = nowAbs(g);
+            else if (g.tick[`crisisDone:${s.id}`] !== g.tick[k]) g.tick[k] += long;
+            continue;
+        }
         out.push(...crisisCheck(g, w, s));
-        if ((s.zero.place || s.zero.text) && g.tick[`zero:${s.id}`] === undefined) {
+        if ((s.zero.place || s.zero.text) && g.tick[`zero:${s.id}`] === undefined && !((s.zero.place || s.zero.cost) && calming(g, s))) {
             g.tick[`zero:${s.id}`] = nowAbs(g);
             if (s.id === 'energy') tallyEvent(g, 'collapse');   // passing out from exhaustion
             const cost = s.zero.cost ?? 0;
@@ -125,7 +127,7 @@ function crisisCheck(g: Save, w: WorldDef, s: StatusDef): string[] {
     if (!c) return [];
     const now = nowAbs(g);
     const start = (g.tick[`crisis0:${s.id}`] ??= now);
-    if (now - start < (c.after ?? 0) || g.tick[`crisisDone:${s.id}`] === start || g.tick[`crisisDay:${s.id}`] === g.day) return [];   // once a time, and once a day
+    if (calming(g, s) || now - start < (c.after ?? 0) || g.tick[`crisisDone:${s.id}`] === start || g.tick[`crisisDay:${s.id}`] === g.day) return [];   // once a time, and once a day
     const where = g.player.loc;
     const placeName = placeOf(g, w, where)?.name ?? 'home';
     const saw = sceneAt(g, w, where).filter(r => r.met);
