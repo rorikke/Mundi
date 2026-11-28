@@ -12595,5 +12595,7 @@ const DICT: Record<string, string> = {
  "A second life goal followed at once, for good": "Uma segunda meta de vida seguida ao mesmo tempo, para sempre",
  "The trait group it makes room in": "O grupo de traços em que abre espaço",
  "Interests (the default)": "Interesses (o padrão)",
+ "Click to close": "Clique para fechar",
+ "Close all ({0} more)": "Fechar todos (mais {0})",
 };
 export default DICT;

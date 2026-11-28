@@ -692,8 +692,6 @@ export function journeyHtml() {
     const w = g && getWorld(g.world);
     if (g && w && LATE.to)
         return lateHtml(g, w);
-    if (g && w && !JOURNEY.to && state.view !== 'map' && shownOut(g, w))
-        return closingHtml(g, w);
     if (!g || !w || !JOURNEY.to)
         return '';
     const p = placeOf(g, w, JOURNEY.to);
@@ -709,6 +707,11 @@ export function journeyHtml() {
 }
 // Closing time: the place you're at has closed and you have no reason to stay (sim/closing.ts). Out onto the nearest
 // open place on this map (the street, not another bar), home, or the map to pick somewhere open.
+export function closingTimeHtml() {
+    const g = game();
+    const w = g && getWorld(g.world);
+    return g && w && !LATE.to && !JOURNEY.to && state.view !== 'map' && shownOut(g, w) ? closingHtml(g, w) : '';
+}
 function closingHtml(g, w) {
     const p = placeOf(g, w, g.player.loc), out = wayOut(g, w), home = travelMinutes(g, w, g.player.loc, playerHomeId);
     const to = out && placeOf(g, w, out.id);

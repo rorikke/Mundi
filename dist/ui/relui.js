@@ -419,6 +419,8 @@ export async function checkReverse() {
 /* ---------- a milestone ---------- */
 const MS = { avatar: '', text: '', until: 0 };
 export function milestone(avatar, text) { Object.assign(MS, { avatar, text, until: Date.now() + 4200 }); setTimeout(notify, 4300); notify(); }
+/** A new level with someone is on screen (a moment the next dialog waits for). */
+export const milestoneOn = () => Date.now() <= MS.until;
 function milestoneHtml() {
     if (Date.now() > MS.until)
         return '';
@@ -448,7 +450,7 @@ export function diaryReady(day, changes, ok) {
         notify();
     void skipped;
 }
-function waitHtml() {
+export function diaryWaitHtml() {
     if (!WAIT.on || WAIT.skipped)
         return '';
     return `<div class="mu-recap-veil mu-diary-wait"><section class="mu-recap mh-glass"><span class="mu-spin"></span><h3>Writing your diary…</h3>
@@ -463,7 +465,7 @@ function animBar(label, t0, t1, v0, v1) {
     return `<div class="mu-rb ${cls}"><span class="mu-rb-head"><small>${label}</small><b style="color:${t1.color}">${esc(t1.name)}</b>${up ? '<em>New level!</em>' : down ? '<em class="is-bad">Went down</em>' : ''}</span>
         <span class="mu-rb-bar" style="--a:${a}%;--b:${b}%;--c0:${t0.color};--c1:${t1.color}"><i></i></span></div>`;
 }
-function recapHtml() {
+export function dayRecapHtml() {
     const g = game();
     if (!DAY.open || !g)
         return '';
@@ -544,7 +546,8 @@ export function workWeekHtml(g, w) {
         <small class="mu-muted">Vacation days: ${vac === Infinity ? 'as many as you like' : vac}${workRules(g, w).vacation ? ` (one more every ${workRules(g, w).vacation} days)` : ''}</small>
         <button data-act="wk-sick" ${sick ? `aria-disabled="true" title="${esc(sick)}"` : ''}>${icon('heart')}<span>Call in sick</span></button></section>`;
 }
-function workHtml() {
+/** Something that happened at work, waiting for your choice (one of the dialogs ui/attention.ts puts in order). */
+export function workEventHtml() {
     const g = game();
     const w = g && getWorld(g.world);
     if (!g || !w)
@@ -553,12 +556,20 @@ function workHtml() {
     if (!job)
         return '';
     const ev = pendingEvent(g, w);
-    if (ev)
-        return `<div class="mu-recap-veil"><section class="mu-recap mu-workpick mh-glass" role="dialog" aria-label="At work">
+    if (!ev)
+        return '';
+    return `<div class="mu-recap-veil"><section class="mu-recap mu-workpick mh-glass" role="dialog" aria-label="At work">
         <header><small>${esc(job.name)} · at work</small><h3>${esc(ev.ev.setup)}</h3></header>
         <div class="mu-work-modes">${ev.choices.map(x => `<button class="mu-work-mode" data-act="work-ev" data-i="${x.i}"><b>${esc(x.c.label)}</b>${x.c.roll ? `<small>🎲 ${esc(x.c.roll.skill ? skillName(w, x.c.roll.skill) : 'Luck')} against ${esc(String(x.c.roll.dc))}</small>` : ''}</button>`).join('')}</div>
         <button class="mu-ghost" data-act="work-ev-skip">Let it go</button></section></div>`;
-    if (!WORK.open)
+}
+function workHtml() {
+    const g = game();
+    const w = g && getWorld(g.world);
+    if (!g || !w || !WORK.open)
+        return '';
+    const job = jobDef(w, g.player.job?.id);
+    if (!job || pendingEvent(g, w))
         return '';
     const rank = rankOf(g, job), perf = perfOf(g), l = shiftLabel(g, w, job), next = nextRankLine(g, w, job);
     return `<div class="mu-recap-veil" data-act="work-cancel-bg"><section class="mu-recap mu-workpick mh-glass" role="dialog" aria-label="Work">
@@ -569,7 +580,7 @@ function workHtml() {
 }
 /* ---------- the birth ---------- */
 const BIRTH = { name: '', busy: false };
-function birthHtml() {
+export function birthHtml() {
     const g = game();
     if (!g || !birthDue(g) || DAY.open)
         return '';
@@ -622,7 +633,8 @@ Object.assign(ACT, {
         notify();
     },
 });
-export function relOverlays() { return `${visitFormHtml()}${trackPickHtml()}${workHtml()}${waitHtml()}${recapHtml()}${birthHtml()}${milestoneHtml()}`; }
+// (the diary's wait, the day's recap, the birth and the event at work are ordered by ui/attention.ts)
+export function relOverlays() { return `${visitFormHtml()}${trackPickHtml()}${workHtml()}${milestoneHtml()}`; }
 Object.assign(INPUT, { 'birth-name': (el) => { BIRTH.name = el.value; notify(); } });
 Object.assign(ACT, {
     'vis-open': (el) => { const g = game(); const who = el.dataset.who; Object.assign(VIS, { who, nights: 2, sleep: g && isPartner(g, who) ? 'yours' : 'sofa' }); notify(); },

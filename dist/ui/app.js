@@ -27,12 +27,10 @@ import { ACT, INPUT } from './reg.js';
 import { menuHtml } from './menu.js';
 import { settingsHtml } from './settings.js';
 import { newGameHtml } from './newgame.js';
-import { mapHtml, applyMapView, mapInput, journeyHtml, mapEscape } from './map.js';
+import { mapHtml, applyMapView, mapInput, mapEscape } from './map.js';
+import { dialogHtml, noDialog } from './attention.js';
 import { rpgOverlays } from './rpgui.js';
-import { combatHtml } from './combatui.js';
-import { audienceHtml } from './factionsui.js';
 import { diceHtml } from './dice.js';
-import { arrestHtml } from './adventureui.js';
 import { sceneHtml, afterScene, chatHtml } from './scene.js';
 import { worldCfgHtml } from './worldcfg.js';
 import { styleOf } from '../core/world.js';
@@ -146,7 +144,9 @@ export function render() {
     const keep = {};
     main.querySelectorAll('[data-keep]').forEach(el => { keep[el.dataset.keep] = { top: el.scrollTop, h: el.scrollHeight, atEnd: el.scrollHeight - el.scrollTop - el.clientHeight < 40 }; });
     // only what changed is redrawn (morph), so nothing else on screen "resets"
-    morph(main, `${body()}${inGame() ? hudHtml() + phoneHtml() + itemViewHtml() + helpHtml() + coursesHtml() + journeyHtml() + rpgOverlays() + combatHtml() + audienceHtml() + arrestHtml() + diceHtml() : ''}${updateHtml()}${whatsNewHtml()}${tutorialHtml()}${state.busy ? `<div class="mu-busy"><i></i><span>${state.busy}…</span></div>` : ''}`);
+    // the dialog that gets the screen is picked first: the HUD's ask cards wait while there is one (ui/attention.ts)
+    const dlg = inGame() ? dialogHtml() : (noDialog(), '');
+    morph(main, `${body()}${inGame() ? hudHtml() + phoneHtml() + itemViewHtml() + helpHtml() + coursesHtml() + rpgOverlays() + dlg + diceHtml() : ''}${updateHtml()}${whatsNewHtml()}${tutorialHtml()}${state.busy ? `<div class="mu-busy"><i></i><span>${state.busy}…</span></div>` : ''}`);
     lockView(main); // (the world creator opened only to look: its fields drawn disabled)
     {
         const g = game();
@@ -170,6 +170,7 @@ export function render() {
     tutorialTick();
     stackHud(main);
     fitActs(main);
+    toastsBelowCard(main);
     // the picture by the side (a click on a name) fits in the room left of the dialogue box
     {
         const side = main.querySelector('.mu-sidepic'), dlg = main.querySelector('.mu-dialog');
@@ -507,6 +508,21 @@ function fitActs(main) {
 }
 // The clock card, the place chip under it and the map's tabs under that: stacked by measuring, so a bigger HUD (its
 // scale, a festival line, a long place name) never makes them overlap.
+// Notices sit where a card that asks something does (an invitation, someone coming over): they go just below it.
+function toastsBelowCard(main) {
+    const host = document.getElementById('mundi-toasts');
+    if (!host)
+        return;
+    host.style.removeProperty('top');
+    const card = main.querySelector('.mh-invite, .mu-bump');
+    const base = host.offsetParent?.getBoundingClientRect();
+    if (!card || card.offsetParent === null || !base)
+        return;
+    const c = card.getBoundingClientRect(), h = host.getBoundingClientRect();
+    if (c.right < h.left || c.left > h.right || c.bottom <= h.top || c.top > h.top + 120)
+        return;
+    host.style.setProperty('top', `${Math.round(c.bottom - base.top + 8)}px`, 'important');
+}
 function stackHud(main) {
     if (main.closest('[data-mobile]') || document.querySelector('#mundi-root[data-mobile]'))
         return;

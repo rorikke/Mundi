@@ -251,11 +251,14 @@ export const watchToastLog = (fn: () => void) => { onLogged = fn; };
 
 // How long a notice stays once its turn comes: a moment to notice it, then about 15 characters a second.
 const readMs = (text: string) => Math.min(20000, Math.max(4000, 1500 + text.length * 65));
-// Notices on screen, oldest first. Only the oldest counts down, so the next one's time starts when it goes: a burst
-// is read one at a time instead of vanishing together. Past SHOWN, the oldest makes room (the Log keeps it).
-interface Live { el: HTMLElement; ms: number; t1: number; t2: number; on: boolean; hover: boolean }
+// Notices, oldest first. SHOWN of them are on screen and the rest wait their turn below a "Close all" line. Only the
+// oldest counts down, so the next one's time starts when it goes: a burst is read one at a time instead of vanishing
+// together. A click on a notice closes it. While a dialog has the screen (ui/attention.ts) they all hold, hidden and
+// not counting, and carry on when it's answered.
+interface Live { el: HTMLElement; ms: number; t1: number; t2: number; on: boolean; hover: boolean; kind: ToastKind }
 const live: Live[] = [];
-const SHOWN = 6;
+const SHOWN = 3;
+const HOLD = { on: false };
 function armToast(n: Live, wait: number) {
     clearTimeout(n.t1); clearTimeout(n.t2);
     n.t1 = window.setTimeout(() => n.el.classList.add('is-out'), wait);
@@ -267,13 +270,44 @@ function dropToast(n: Live) {
     if (i < 0) return;
     live.splice(i, 1);
     if (i === 0) nextToast();
+    layToasts();
 }
 function nextToast() {
     while (live[0] && !live[0].el.isConnected) live.shift();   // (Mundi's screen was rebuilt meanwhile)
     const h = live[0];
-    if (!h || h.on) return;
+    if (!h || h.on || HOLD.on) return;
     h.on = true;
     if (!h.hover) armToast(h, h.ms);
+}
+const sfx = (kind: ToastKind) => (globalThis as any).__muSfx?.(kind === 'error' ? 'error' : kind === 'success' ? 'success' : 'info');
+// which notices are on screen, and the line for the ones still waiting
+function layToasts() {
+    const host = document.getElementById('mundi-toasts');
+    if (!host) return;
+    host.classList.toggle('is-held', HOLD.on);
+    live.forEach((n, i) => n.el.classList.toggle('is-wait', i >= SHOWN));
+    const more = live.length - SHOWN;
+    let bar = host.querySelector<HTMLButtonElement>('.mu-toast-more');
+    if (more <= 0) { bar?.remove(); return; }
+    if (!bar) {
+        bar = document.createElement('button');
+        bar.type = 'button'; bar.className = 'mu-toast-more';
+        bar.addEventListener('click', () => { for (const n of [...live]) dropToast(n); });
+    }
+    host.appendChild(bar);   // (always last)
+    const text = `Close all (${more} more)`;
+    if (bar.dataset.text !== text) { bar.dataset.text = text; bar.textContent = text; }
+}
+/** While a dialog has the screen, notices wait (hidden, not counting down); the oldest starts again in full after. */
+export function holdToasts(on: boolean) {
+    if (HOLD.on === on) return;
+    HOLD.on = on;
+    const h = live[0];
+    for (const n of live) n.hover = false;   // (a hidden notice gets no mouseleave)
+    if (on && h) { clearTimeout(h.t1); clearTimeout(h.t2); h.el.classList.remove('is-out'); h.on = false; }
+    if (!on && h) sfx(h.kind);
+    layToasts();
+    nextToast();
 }
 
 export function toast(msg: string, kind: ToastKind = 'info', o: { source?: string; title?: string; ms?: number } = {}) {
@@ -285,23 +319,25 @@ export function toast(msg: string, kind: ToastKind = 'info', o: { source?: strin
     if (!host) { console.log('[Mundi]', msg); return; }
     const el = document.createElement('div');
     el.className = `mu-toast is-${kind} ${o.source ? 'is-ext' : ''}`;
+    el.title = 'Click to close';
     if (o.source) {
         // a message from SillyTavern itself (or one of its extensions): shown as it is, never translated by Mundi
         el.innerHTML = `<small class="mu-toast-src">(${esc(o.source)})</small>${o.title ? `<b data-notr>${esc(o.title)}</b>` : ''}<span data-notr>${esc(msg)}</span>`;
     } else el.textContent = msg;
-    // a close button that shows when the mouse is over it; while the mouse is over it, it does not go away
-    const x = document.createElement('button');
-    x.className = 'mu-toast-x'; x.type = 'button'; x.title = 'Close'; x.setAttribute('aria-label', 'Close'); x.textContent = '✕';
+    // the ✕ says a click closes it; while the mouse is over it, it does not go away
+    const x = document.createElement('span');
+    x.className = 'mu-toast-x'; x.setAttribute('aria-hidden', 'true'); x.textContent = '✕';
     el.appendChild(x);
-    host.appendChild(el);
-    (globalThis as any).__muSfx?.(kind === 'error' ? 'error' : kind === 'success' ? 'success' : 'info');
-    const n: Live = { el, ms: Math.max(o.ms ?? 0, readMs(`${o.title ?? ''} ${msg}`)), t1: 0, t2: 0, on: false, hover: false };
+    el.setAttribute('role', 'button'); el.tabIndex = 0;
+    host.insertBefore(el, host.querySelector('.mu-toast-more'));
+    if (!HOLD.on && live.length < SHOWN) sfx(kind);
+    const n: Live = { el, ms: Math.max(o.ms ?? 0, readMs(`${o.title ?? ''} ${msg}`)), t1: 0, t2: 0, on: false, hover: false, kind };
     live.push(n);
-    x.addEventListener('click', (e) => { e.stopPropagation(); dropToast(n); });
     el.addEventListener('mouseenter', () => { n.hover = true; clearTimeout(n.t1); clearTimeout(n.t2); el.classList.remove('is-out'); });
     el.addEventListener('mouseleave', () => { n.hover = false; if (n.on) armToast(n, 1500); });
     el.addEventListener('click', () => dropToast(n));
-    while (live.length > SHOWN) dropToast(live[0]);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dropToast(n); } });
+    layToasts();
     nextToast();
 }
 

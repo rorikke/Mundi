@@ -78,6 +78,8 @@ export function showTransition(title, sub, kind = 'night') {
     Object.assign(FX, { title, sub, kind, until: Date.now() + 2800 });
     setTimeout(notify, 2900);
 }
+/** The end of a shift or a night is on screen (a moment the next dialog waits for). */
+export const transitionOn = () => Date.now() <= FX.until;
 function transitionHtml() {
     if (Date.now() > FX.until)
         return '';

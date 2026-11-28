@@ -12605,5 +12605,7 @@ const DICT = {
     "A second life goal followed at once, for good": "Una segunda meta de vida seguida a la vez, para siempre",
     "The trait group it makes room in": "El grupo de rasgos en el que abre espacio",
     "Interests (the default)": "Intereses (por defecto)",
+    "Click to close": "Haz clic para cerrar",
+    "Close all ({0} more)": "Cerrar todos ({0} más)",
 };
 export default DICT;

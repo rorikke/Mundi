@@ -129,7 +129,14 @@ export function guestDialogsHtml() {
         return `<div class="mu-dlg-veil" data-keep="gbg-veil" data-act="gbg-close"></div><div class="mu-panel mu-scpick mu-glassdlg mu-outdlg" data-keep="gbg-dlg" role="dialog"><header><h3>Background</h3><button class="mu-ibtn mu-ghost" data-act="gbg-close" aria-label="Close">${icon('x')}</button></header>${grid}
             <div class="mu-row mu-dlg-btns"><button data-act="gbg-close">Cancel</button><button class="mu-primary" data-act="gbg-use">Use it</button></div></div>`;
     }
-    // a visitor at the door: who it is, and how you answer
+    return '';
+}
+/** A visitor at the door: who it is, and how you answer (one of the dialogs ui/attention.ts puts in order). */
+export function doorbellHtml() {
+    const g = game();
+    const w = g && getWorld(g.world);
+    if (!g || !w || !isScenario(w))
+        return '';
     const ring = doorbell(g)[0];
     if (ring && g.cast[ring] && !state.generating)
         return `<div class="mu-dlg-veil" data-keep="door-veil"></div><div class="mu-panel mu-dlg mu-glassdlg mu-doorbell" data-keep="door-dlg" role="dialog" aria-label="Doorbell">

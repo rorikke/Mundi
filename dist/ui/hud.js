@@ -1,4 +1,5 @@
 import { lookPanelHtml } from './chatlook.js';
+import { dialogUp } from './attention.js';
 import { lex, appRef } from '../core/lexicon.js';
 import { fmtClock, is12h } from '../core/fmt.js';
 import { safeUrl } from '../core/safe.js';
@@ -396,7 +397,8 @@ function phoneButton(w) {
 // time; the others wait their turn. A plan coming up goes first (it can't wait), then a storyline's deciding card, what
 // is happening here, a fan who recognized you or the talk about your work (adult industry), a text waiting for your
 // answer (a storyline's last chance), and a chance meeting last (it stays until you answer it or leave).
-const askCard = (g, w) => apptReminderHtml(g, w) || decideHtml(g, w) || lifeAskHtml(g, w) || takeAskHtml(g, w) || ventureAskHtml(g, w) || trainOfferHtml(g, w) || nudgeCardHtml(g, w) || bumpHtml() || newPeopleHtml();
+// (one at a time, and none while a dialog has the screen: ui/attention.ts)
+const askCard = (g, w) => dialogUp() ? '' : apptReminderHtml(g, w) || decideHtml(g, w) || lifeAskHtml(g, w) || takeAskHtml(g, w) || ventureAskHtml(g, w) || trainOfferHtml(g, w) || nudgeCardHtml(g, w) || bumpHtml() || newPeopleHtml();
 // (adult) Someone making the move: their card stands in for the event's panel until you answer.
 export function hudHtml() {
     const g = game();
@@ -404,7 +406,7 @@ export function hudHtml() {
     if (!g || !w)
         return '';
     // Home: no card of your own (no money, no needs); your persona is in the menu, as in a chat
-    return `${isScenario(w) ? '' : personaCard(g, w)}${houseBar(g, w)}${clockCard(g, w)}${corner(g, w)}${moveCardHtml(g, w) || eventPanelHtml(g, w)}${hereBar(g, w)}${peopleColumn(g, w)}${actsColumn(g, w)}${phoneButton(w)}${askCard(g, w)}${conflictHtml(g, w)}${facePlanHtml()}${customModalHtml()}${skipAskHtml(g, w)}${waitGoHtml()}${personaPickHtml()}${isScenario(w) ? `${outingHtml()}${residentsHtml()}${guestDialogsHtml()}` : ''}${doingHtml()}${lifeOverlays()}${toastLogHtml()}${uiBare() ? '<div class="mh-bare-veil" data-act="hud-bare" title="Show the interface"></div>' : ''}`;
+    return `${isScenario(w) ? '' : personaCard(g, w)}${houseBar(g, w)}${clockCard(g, w)}${corner(g, w)}${(dialogUp() ? '' : moveCardHtml(g, w)) || eventPanelHtml(g, w)}${hereBar(g, w)}${peopleColumn(g, w)}${actsColumn(g, w)}${phoneButton(w)}${askCard(g, w)}${conflictHtml(g, w)}${facePlanHtml()}${customModalHtml()}${skipAskHtml(g, w)}${waitGoHtml()}${personaPickHtml()}${isScenario(w) ? `${outingHtml()}${residentsHtml()}${guestDialogsHtml()}` : ''}${doingHtml()}${lifeOverlays()}${toastLogHtml()}${uiBare() ? '<div class="mh-bare-veil" data-act="hud-bare" title="Show the interface"></div>' : ''}`;
 }
 Object.assign(ACT, {
     'quest-step': (el) => {

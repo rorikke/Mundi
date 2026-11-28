@@ -1,0 +1,12 @@
+/* One thing at a time (ui/attention.ts, toast() in core/store.ts): notices close with a click, a few at a time with
+   the rest behind "Close all", hidden while a dialog has the screen; a clear layer holds clicks while a moment plays. */
+#mundi-root .mu-toast { pointer-events: auto; cursor: pointer; }
+#mundi-root .mu-toast:hover { filter: brightness(1.08); }
+#mundi-root .mu-toast:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#mundi-root .mu-toast-x { opacity: .45; pointer-events: none; }
+#mundi-root .mu-toast:hover .mu-toast-x, #mundi-root .mu-toast:focus-visible .mu-toast-x { opacity: 1; }
+#mundi-root .mu-toast.is-wait { display: none; }
+#mundi-toasts.is-held { display: none !important; }
+#mundi-root .mu-toast-more { pointer-events: auto; justify-self: center; min-height: 0; padding: 4px 12px !important; border-radius: 999px !important; font-size: 12px; font-weight: 700; background: var(--panel) !important; border: 1px solid var(--line) !important; color: var(--muted); box-shadow: var(--shadow); cursor: pointer; }
+#mundi-root .mu-toast-more:hover { color: var(--fg); }
+#mundi-root .mu-hold-veil { position: absolute; inset: 0; z-index: 64; }
