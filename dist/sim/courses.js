@@ -11,7 +11,7 @@ import { note } from './facts.js';
 import { book } from './ledger.js';
 import { priceOf } from './bills.js';
 import { playerHomeId, placeOf } from './places.js';
-import { setSkillLevel, skillName, trainSkill, LEVELS } from './hobbies.js';
+import { setSkillLevel, skillName, trainSkill, skillXp, levelFor, levelOf, LEVELS, MAX_LEVEL } from './hobbies.js';
 import { gainTrait } from './skills.js';
 import { effectMul } from './effects.js';
 import { whenHolds, parseWhen } from './when.js';
@@ -64,6 +64,18 @@ export function learning(g) {
 }
 export const courseOf = (w, id) => coursesOf(w).find(c => c.id === id);
 export const hasCourse = (g, id) => learning(g).done.includes(id);
+// The experience a course gives a skill in all (its level's worth, from zero), whatever level you start it at.
+const fullXp = (level) => LEVELS[Math.max(0, Math.min(MAX_LEVEL, Math.round(level)))];
+/** What a course would do to your levels if you go to every class from now: per skill, the level you have and the one
+ *  you'd end at (the experience it still has to give, on top of yours; at least its own level). A course below your
+ *  level still adds its experience. Perks that speed up learning aren't counted: they only add. */
+export function courseGains(g, c) {
+    const xp = skillXp(g), gave = learning(g).gave[c.id] ?? {};
+    return Object.entries(c.skills ?? {}).map(([id, level]) => {
+        const have = xp[id] ?? 0, left = Math.max(0, fullXp(level) - (gave[id] ?? 0));
+        return { id, from: levelFor(have), to: levelFor(Math.min(LEVELS[MAX_LEVEL], Math.max(have + left, fullXp(level)))) };
+    });
+}
 export const isTaking = (g, id) => learning(g).taking.includes(id);
 /** The courses you are taking that the world still has (retired ones too; not an adult one while adult content is off). */
 export const takingNow = (g, w) => learning(g).taking.map(id => courseOf(w, id)).filter((c) => !!c && !adultHeld(g, c));
@@ -495,7 +507,8 @@ function finish(g, w, c, out) {
     const got = (c.grants ?? []).filter(t => gainTrait(g, t, 'course'));
     for (const [sid, n] of Object.entries(c.skills ?? {}))
         setSkillLevel(g, sid, n);
-    const taught = Object.entries(c.skills ?? {}).map(([sid, n]) => `${skillName(w, sid)} ${n}`);
+    // (the levels you have now: a course below yours added its experience and never lowers one)
+    const taught = Object.keys(c.skills ?? {}).map(sid => `${skillName(w, sid)} ${levelOf(g, sid)}`);
     note(g, '{u} finished the course "{0}".', [c.name], [], g.player.loc, 'study');
     let extra = '';
     if (taken) {
@@ -538,7 +551,7 @@ export function studySession(g, w, id) {
         charge(g, w, l, c.id, netFee(g, w, c, nominal, false), `Make-up class: ${c.name}`);
     }
     for (const [sid, level] of Object.entries(c.skills ?? {})) {
-        const full = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, Math.round(level)))];
+        const full = fullXp(level);
         const gave = (l.gave[c.id] ??= {}), room = full - (gave[sid] ?? 0);
         const amount = Math.min((full / p.n) * worth, room);
         if (amount <= 0)

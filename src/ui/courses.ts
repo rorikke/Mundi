@@ -10,7 +10,7 @@ import { money } from '../sim/needs.js';
 import { priceOf } from '../sim/bills.js';
 import { weekday } from '../sim/time.js';
 import { skillName } from '../sim/hobbies.js';
-import { freeOf, capOf, offeredOf, courseOf, learning, enroll, dropCourse, payDue, canStudyHere, ownCourses, ownCount, stateOf, planFor, needsText, perSeason, extraWhileTwo, clashCount, aidText, scheduleWords, whereWords, windowText, classWindow, courseWarnings, classWord, type CourseState } from '../sim/courses.js';
+import { freeOf, capOf, offeredOf, courseOf, learning, enroll, dropCourse, payDue, canStudyHere, ownCourses, ownCount, stateOf, planFor, needsText, perSeason, extraWhileTwo, clashCount, aidText, scheduleWords, whereWords, windowText, classWindow, courseWarnings, classWord, courseGains, type CourseState } from '../sim/courses.js';
 import { nudgesFor, aheadCourse } from '../sim/coursenudge.js';
 import { countOf } from '../sim/skills.js';
 import { jobDef, rankOf, careerOf } from '../sim/work.js';
@@ -40,7 +40,11 @@ export function courseRow(g: Save, w: WorldDef): string {
 
 // A day as words: today, tomorrow, or the weekday.
 const dayWords = (g: Save, d: number) => (d === g.day ? 'today' : d === g.day + 1 ? 'tomorrow' : `${weekday(d)} (in ${d - g.day} days)`);
-const skillChips = (w: WorldDef, c: Course) => Object.entries(c.skills ?? {}).map(([id, n]) => `<span class="mu-chip is-on">+ ${esc(skillName(w, id))} ${esc(String(n))}</span>`).join('');
+// A course's skills as your levels would change ("Japanese 5 → 6"): a skill it wouldn't raise is shown dim. A finished
+// course shows what it taught ("Japanese 4").
+const skillChips = (g: Save, w: WorldDef, c: Course, done = false) => done
+    ? Object.entries(c.skills ?? {}).map(([id, n]) => `<span class="mu-chip">${esc(skillName(w, id))} ${esc(String(n))}</span>`).join('')
+    : courseGains(g, c).map(x => `<span class="mu-chip ${x.to > x.from ? 'is-on' : ''}">${esc(skillName(w, x.id))} ${esc(String(x.from))} → ${esc(String(x.to))}</span>`).join('');
 const pctOf = (s: CourseState) => Math.max(0, Math.min(100, Math.round((s.credit / s.n) * 100)));
 const warnOf = (g: Save, w: WorldDef, c: Course, s: CourseState) => (s.warn ? courseWarnings(g, w).find(t => t.startsWith(`${c.name}:`)) ?? '' : '');
 
@@ -52,6 +56,7 @@ function takingCard(g: Save, w: WorldDef, c: Course, s: CourseState): string {
     return `<article class="mu-course is-on">
         <header><i>${esc(c.icon)}</i><span><b>${esc(c.name)}</b><small>${esc(c.area)} · class ${esc(String(s.attended))} of ${esc(String(s.of))}${s.toGo ? ` · about ${esc(String(s.toGo))} to go` : ''}</small></span></header>
         <span class="mu-bond"><i style="width:${pctOf(s)}%"></i></span>
+        ${c.skills && Object.keys(c.skills).length ? `<div class="mu-chips">${skillChips(g, w, c)}</div>` : ''}
         <small>${s.sched ? `${s.next !== null ? `Next class: ${esc(dayWords(g, s.next))}${win ? `, ${esc(windowText(win))}` : ''}.` : 'No class coming up.'} ${esc(scheduleWords(c))}` : `Five classes a week, any days, one a day (${esc(whereWords(g, w, c))}).`}</small>
         <small>Missed ${esc(String(s.missed))}${s.behind ? ` (and ${esc(String(s.behind))} more that won't fit in the ${esc(String(s.daysLeft))} days left)` : ''}: ${esc(String(s.freeLeft))} free left · make-up classes ${esc(String(s.makeups))} of ${esc(String(s.cap))}</small>
         ${warn ? `<small class="mu-bad">${esc(warn)}</small>` : ''}
@@ -92,7 +97,7 @@ export function coursesHtml(): string {
                 <small class="mu-muted">With two courses at once, each class counts less: about ${esc(classWord(extraWhileTwo(g, w, p.n)))} more.</small>
                 ${aid ? `<small class="mu-good">${esc(aid)}</small>` : ''}
                 ${jobs.length ? `<small class="mu-muted">${lex(w, 'neededFor')}: ${esc(jobs.join(', '))}</small>` : ''}
-                <div class="mu-chips">${skillChips(w, c)}${(c.grants ?? []).map(t => `<span class="mu-chip is-on">+ ${esc(t)}</span>`).join('')}</div>
+                <div class="mu-chips">${skillChips(g, w, c, done)}${(c.grants ?? []).map(t => `<span class="mu-chip is-on">+ ${esc(t)}</span>`).join('')}</div>
                 ${done ? '<em>✓ Finished</em>' : on ? '<em>Taking it</em>'
                     : `<button class="mu-primary" data-act="course-enroll" data-id="${esc(c.id)}" ${block ? 'aria-disabled="true"' : ''} title="${esc(block)}">Enroll · ${esc(money(w, price))}</button>`}
             </article>`;
