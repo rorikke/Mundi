@@ -7,11 +7,10 @@
 // A night's sleep (and a nap) ends in time to set off for your shift, a class or an event you said you'd go to.
 import { nowAbs } from '../core/store.js';
 import { addStatus } from './needs.js';
-import { isScenario, activeStatuses, systemOn } from '../core/world.js';
+import { isScenario, activeStatuses } from '../core/world.js';
 import { onHour, onLook } from './hooks.js';
-import { sickLeave, myJob, nextShift, jobPlace, offScreen } from './work.js';
-import { takingNow, nextClass, classWindow } from './courses.js';
-import { comingEvents, isGoing } from './cityevents.js';
+import { sickLeave } from './work.js';
+import { duties } from './duties.js';
 import { travelMinutes } from './places.js';
 import { priceOf } from './bills.js';
 import { whenHolds } from './when.js';
@@ -123,22 +122,9 @@ export function wakePlan(g, w, inn) {
 // since it ends early anyway).
 export const WAKE_MIN = 30;
 export function wakeFor(g, w, mins, soonest = WAKE_MIN) {
-    const now = nowAbs(g), from = g.player.loc, all = [];
-    const leave = (at, place, what) => { if (at > now)
-        all.push({ at: at - (place ? travelMinutes(g, w, from, place) : 0), what }); };
-    const o = systemOn(w, 'jobs') ? myJob(g, w) : null, s = o ? nextShift(g, w, o) : null;
-    if (o && s)
-        leave(s.start, offScreen(w, o) ? undefined : jobPlace(g, o), 'work');
-    for (const c of takingNow(g, w)) {
-        const d = nextClass(g, w, c), win = d !== null ? classWindow(g, w, c, d) : null;
-        if (win)
-            leave(d * 1440 + win.from, c.at, 'class');
-    }
-    if (systemOn(w, 'events'))
-        for (const x of comingEvents(g, w, 2))
-            if (!x.off && isGoing(g, x.key))
-                leave(x.from, x.ev.place, 'event');
-    return all.filter(x => x.at - now >= soonest && x.at < now + mins).sort((a, b) => a.at - b.at)[0] ?? null;
+    const now = nowAbs(g), from = g.player.loc;
+    return duties(g, w, 2).map(d => ({ at: d.at - travelMinutes(g, w, from, d.place), what: d.kind }))
+        .filter(x => x.at - now >= soonest && x.at < now + mins).sort((a, b) => a.at - b.at)[0] ?? null;
 }
 /** After the night: what it gave back (share of a night at home, by the bed), and you remember where you woke up. */
 export function wakeUpAt(g, w, place, s) {

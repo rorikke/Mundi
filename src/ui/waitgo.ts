@@ -1,4 +1,4 @@
-// Waiting for something you're going to (sim/waitgo.ts): from the Calendar, "Wait and go" asks first (when you'd leave
+// Waiting for something you're going to (sim/waitgo.ts: a plan, an event, a shift, a class): from the Calendar, "Wait and go" asks first (when you'd leave
 // and arrive, and what waiting would make you miss), then lets the time pass until it's time to leave and makes the
 // trip, so you arrive as it starts; from the clock's "Let time pass?", waiting until it's time to leave, without the
 // trip. Too late to wait: it's "Go now", with when you'll get there. Something called off or cancelled meanwhile: no
@@ -43,7 +43,11 @@ export function waitGoHtml(): string {
 export function clockWaitHtml(g: Save, w: WorldDef): string {
     const t = nextTarget(g, w); if (!t) return '';
     const leave = leaveAt(g, w, t), there = tripTo(g, w, t.place) === 0;
-    return `<div class="mu-wg-clock"><p class="mu-muted">${esc(there ? `${t.title} starts at ${hm(t.at % 1440)}, here.` : `Time to leave for ${t.title} at ${hm(leave % 1440)}.`)}</p>${missHtml(wouldMiss(g, w, leave, t))}</div>`;
+    const at = hm(t.at % 1440), go = hm(leave % 1440);
+    const line = t.kind === 'work' ? (there ? `Your shift starts at ${at}, here.` : `Time to leave for work at ${go}.`)
+        : t.kind === 'class' ? (there ? `Your class starts at ${at}, here.` : `Time to leave for class at ${go}.`)
+        : there ? `${t.title} starts at ${at}, here.` : `Time to leave for ${t.title} at ${go}.`;
+    return `<div class="mu-wg-clock"><p class="mu-muted">${esc(line)}</p>${missHtml(wouldMiss(g, w, leave, t))}</div>`;
 }
 export const clockWaitBtn = (g: Save, w: WorldDef) => { const t = nextTarget(g, w); return t ? `<button data-act="wg-clock" data-kind="${esc(t.kind)}" data-id="${esc(t.id)}">${icon('clock')}<span>${esc(`Until ${hm(leaveAt(g, w, t) % 1440)}`)}</span></button>` : ''; };
 

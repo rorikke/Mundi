@@ -1,28 +1,27 @@
-// Waiting for something you're going to: a city event you said you'd go to, a plan with someone. When to leave for it
-// (its start, less the trip from where you are), and what waiting until then would make you miss: a shift of yours,
-// another plan or event, the place you're at closing, the people with you going their own way. The screens ask
+// Waiting for something you're going to: a plan with someone, a city event you said you'd go to, your shift, a class
+// (sim/duties.ts). When to leave for it (its start, less the trip from where you are), and what waiting until then would
+// make you miss: a shift of yours, a class, another plan or event, the place you're at closing, the people with you going
+// their own way. The screens ask
 // (ui/waitgo.ts), then let the time pass and, from the Calendar, make the trip, so you arrive as it starts.
 import { nowAbs } from '../core/store.js';
 import { systemOn, isScenario } from '../core/world.js';
 import { travelMinutes, placeOf, playerHomeId } from './places.js';
 import { upcoming } from './plans.js';
-import { comingEvents, isGoing } from './cityevents.js';
-import { myJob, shiftOn, isFreelance } from './work.js';
+import { duties } from './duties.js';
 import { openAt } from './daynight.js';
 import { social } from './social.js';
 import { hm, weekday } from './time.js';
 const KIND = { date: 'Date', party: 'Party', shoot: 'Photo shoot', hangout: 'Hang out' };
-/** What you're going to in the next week, soonest first: plans you go to (not someone coming over to you) and the city
- *  events you said you'd go to (not called off). Nothing in a Home: everything there is in the house. */
+/** What you're going to in the next week, soonest first: plans you go to (not someone coming over to you), the city
+ *  events you said you'd go to (not called off), your shifts and classes. Nothing in a Home: everything there is in
+ *  the house. */
 export function targets(g, w) {
     if (isScenario(w))
         return [];
     const now = nowAbs(g);
     const plans = upcoming(g).filter(a => a.from > now && !a.come && g.cast[a.avatar])
         .map(a => ({ kind: 'plan', id: a.id, title: a.title || `${KIND[a.kind] ?? 'Hang out'} with ${g.cast[a.avatar].name}`, place: a.place, at: a.from, who: a.avatar }));
-    const events = systemOn(w, 'events') ? comingEvents(g, w, 7).filter(x => isGoing(g, x.key) && !x.off && x.from > now)
-        .map(x => ({ kind: 'event', id: x.key, title: x.ev.name, place: x.ev.place, at: x.from })) : [];
-    return [...plans, ...events].sort((a, b) => a.at - b.at);
+    return [...plans, ...duties(g, w)].sort((a, b) => a.at - b.at);
 }
 export const findTarget = (g, w, kind, id) => targets(g, w).find(t => t.kind === kind && t.id === id) ?? null;
 /** The trip there from where you are (none when you're there). */
@@ -37,15 +36,7 @@ export function wouldMiss(g, w, until, except) {
     const now = nowAbs(g), out = [];
     if (until <= now)
         return out;
-    // your shifts starting before then
-    const job = systemOn(w, 'jobs') && !isFreelance(g, w) ? myJob(g, w) : null, j = g.player.job;
-    if (job)
-        for (let d = Math.floor(now / 1440); d <= Math.floor(until / 1440); d++) {
-            const s = shiftOn(g, w, job, d);
-            if (s && s.start > now && s.start < until && !j?.off?.[s.day] && !(j?.worked ?? []).includes(s.day))
-                out.push(`Your shift at ${job.name} (${when(g, s.start)})`);
-        }
-    // other plans and events before then
+    // other plans, events, shifts and classes before then
     for (const t of targets(g, w))
         if (t.at < until && !(except && t.kind === except.kind && t.id === except.id))
             out.push(`${t.title} (${when(g, t.at)})`);
