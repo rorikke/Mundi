@@ -24,6 +24,7 @@ import { industryOn, inIndustry } from '../sim/industry.js';
 import { titlesView, offersView, TITLES } from '../sim/titles.js';
 import { icon } from './icons.js';
 import { waitGoBtn } from './waitgo.js';
+import { findTarget } from '../sim/waitgo.js';
 import { ACT } from './reg.js';
 
 export const AG = { day: 0 };   // the day shown, from today (0) to six days ahead
@@ -43,12 +44,14 @@ export function dayItems(g: Save, w: WorldDef, d: number): Item[] {
     const s = job ? shiftOn(g, w, job, d) : null;   // (a night shift shows on the day it starts)
     if (job && s) {
         const j = g.player.job as any, off = j?.off?.[s.day], done = (j?.worked ?? []).includes(s.day);
-        out.push({ from: s.start, to: s.end, kind: 'work', icon: 'briefcase', title: fmt('Work: {0}', job.name), sub: off === 'vacation' ? tr('Day off') : off === 'sick' ? tr('Called in sick') : done ? tr('Worked ✓') : span(s.start, s.end), tap: 'data-act="ph-go" data-app="jobs"', done: done || !!off });
+        out.push({ from: s.start, to: s.end, kind: 'work', icon: 'briefcase', title: fmt('Work: {0}', job.name), sub: off === 'vacation' ? tr('Day off') : off === 'sick' ? tr('Called in sick') : done ? tr('Worked ✓') : span(s.start, s.end), tap: 'data-act="ph-go" data-app="jobs"', done: done || !!off,
+            btn: findTarget(g, w, 'work', String(s.day)) ? waitGoBtn({ kind: 'work', id: String(s.day) }) : '' });
     }
     // your classes (courses of your own and a degree's modules)
     if (systemOn(w, 'courses') || systemOn(w, 'institutions')) for (const c of takingNow(g, w)) {
         const win = classWindow(g, w, c, d); if (!win) continue;
-        out.push({ from: start + win.from, to: start + win.to, kind: 'class', icon: 'book', title: c.name, titleData: true, sub: `${span(start + win.from, start + win.to)}${c.at ? ` · ${where(g, w, c.at)}` : ''}`, tap: c.degree ? 'data-act="ph-go" data-app="campus"' : 'data-act="course-open"' });
+        out.push({ from: start + win.from, to: start + win.to, kind: 'class', icon: 'book', title: c.name, titleData: true, sub: `${span(start + win.from, start + win.to)}${c.at ? ` · ${where(g, w, c.at)}` : ''}`, tap: c.degree ? 'data-act="ph-go" data-app="campus"' : 'data-act="course-open"',
+            btn: findTarget(g, w, 'class', `${c.id}@${d}`) ? waitGoBtn({ kind: 'class', id: `${c.id}@${d}` }) : '' });
     }
     // plans with people, photo shoots
     for (const a of upcoming(g).filter(x => x.from >= start && x.from < end) as Appointment[]) {
