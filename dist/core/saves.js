@@ -358,7 +358,8 @@ const firstSpot = (w, zoneId) => { const z = w.homes.zones.find(x => x.id === zo
 export function settleWorldJobs(g, w) {
     if (!systemOn(w, 'jobs'))
         return [];
-    const seen = (g.worldJobs ??= []), took = [];
+    // (kept only once it has someone: a save with nobody to remember opens exactly as it was)
+    const had = g.worldJobs, seen = had ?? [], took = [];
     for (const r of Object.values(g.cast)) {
         const ex = exampleOf(w, r.avatar), o = ex?.occupation ? w.occupations.find(x => x.id === ex.occupation) : undefined;
         if (!ex || ex.anchored === false || !o)
@@ -372,6 +373,8 @@ export function settleWorldJobs(g, w) {
             took.push(`${r.name} (${o.name})`);
         }
     }
+    if (!had && seen.length)
+        g.worldJobs = seen;
     return took;
 }
 // Repairs what in the save points to things the world no longer has. Safe to run on every load.

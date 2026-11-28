@@ -311,7 +311,8 @@ const firstSpot = (w: WorldDef, zoneId: string) => { const z = w.homes.zones.fin
 // keeps it. `g.worldJobs` remembers each person and job seen. Returns who took one ("Saki (Door hostess)").
 export function settleWorldJobs(g: Save, w: WorldDef): string[] {
     if (!systemOn(w, 'jobs')) return [];
-    const seen: string[] = ((g as any).worldJobs ??= []), took: string[] = [];
+    // (kept only once it has someone: a save with nobody to remember opens exactly as it was)
+    const had: string[] | undefined = (g as any).worldJobs, seen = had ?? [], took: string[] = [];
     for (const r of Object.values(g.cast)) {
         const ex = exampleOf(w, r.avatar), o = ex?.occupation ? w.occupations.find(x => x.id === ex.occupation) : undefined;
         if (!ex || ex.anchored === false || !o) continue;
@@ -320,6 +321,7 @@ export function settleWorldJobs(g: Save, w: WorldDef): string[] {
         seen.push(key);
         if (!r.occupation) { r.occupation = o.id; took.push(`${r.name} (${o.name})`); }
     }
+    if (!had && seen.length) (g as any).worldJobs = seen;
     return took;
 }
 
