@@ -36,8 +36,8 @@ import { notVisited } from '../sim/when.js';
 import { missedTrain, drivesNow, taxiFare, untilFirstTrain, byTrain, fellowTravelers, meetOdds, tookLateTrip } from '../sim/transit.js';
 import { planOn, floorsOn, planTarget, unplaced, floorOf } from '../sim/plan.js';
 import { presentAt, whereNow } from '../sim/people.js';
-import { writeDiary, diaryOn, markDayStart } from '../sim/diary.js';
-import { verdictNow, daySnapshot, dayChanges } from '../sim/verdict.js';
+import { writeDiary, diaryOn, markDayStart, lateDay, daySpan, closeDay } from '../sim/diary.js';
+import { verdictNow, daySnapshot, dayChanges, restartDay } from '../sim/verdict.js';
 import { openWork, diaryWaiting, diaryReady, showDayRecap, shiftLabel, nextRankLine, perfWord, askTrack } from './relui.js';
 import { askAboutPlans, napEnd } from './appts.js';
 import { doing, isDoing } from './doing.js';
@@ -637,7 +637,8 @@ async function goTo(loc: string) {
 const innHere = (g: Save, w: WorldDef, away: boolean) => (g.player.loc !== playerHomeId && !away ? sleepHere(g, w) : null);
 // How long you sleep is sim/stays.ts's `sleepPlan` (the morning, or until you're rested), and a night shorter than a
 // full one rests you in proportion. `wakeAt`: wake up at that moment (absolute minutes) at the latest ("Sleep until
-// the party"); the day goes on unless a new one began (no diary then).
+// the party"); the day goes on unless a new one began (no diary then). A night begun after midnight ends the day
+// before (sim/diary.ts `lateDay`), unless a night already ended it.
 // `nap`: the day's nap at home (sim/stays.ts), which rests you by its own rule.
 export const sleepUntil = (wakeAt: number) => sleep(wakeAt);
 async function sleep(wakeAt?: number, nap = false) {
@@ -653,9 +654,12 @@ async function sleep(wakeAt?: number, nap = false) {
     const mins = wakeAt !== undefined ? Math.max(0, Math.min(night, wakeAt - nowAbs(g))) : night;
     const part = Math.min(1, mins / FULL_NIGHT);   // how much of a full night's rest
     const at = g.player.loc;
-    const dayEnded = g.day;
+    const late = nap ? null : lateDay(g, w);   // in bed after midnight: this night ends the day before
+    const dayEnded = late ?? g.day;
     const judged = await endVisit(g, w);
-    const start = daySnapshot(g, dayEnded);   // before the night: a change after midnight starts a new day
+    const bed = nowAbs(g);
+    // before the night: a change after midnight starts a new day (after midnight already, the day so far is what's left)
+    const start = daySnapshot(g, dayEnded) ?? (late !== null ? daySnapshot(g, g.day) : null);
     beforeSleep(g).forEach(m => toast(m, 'info'));
     g.asleep = true;
     const msgs = advance(g, w, mins);
@@ -673,15 +677,18 @@ async function sleep(wakeAt?: number, nap = false) {
     lifeSound('sleep');
     if (isScenario(w)) state.view = 'scene';   // Home: you wake up where you were
     if (g.day === dayEnded) { showTransition(nap ? 'After a nap' : 'Rested', `${weekday(g.day)} · ${hm(g.minutes)}`, 'night'); notify(); return; }   // a nap: the same day goes on
+    const span = daySpan(g, dayEnded, bed);
+    closeDay(g, dayEnded, bed);
     showTransition(`Day ${g.day}`, weekday(g.day), 'night');
     notify();
     // the day becomes a diary entry (one AI call), while the night passes on screen; then how the day went with
     // everyone (every source of the day, with the reasons the scene verdicts gave)
     const recap = (ok: boolean) => judged.done.then(v => dayChanges(g, start, v)).catch(() => dayChanges(g, start, null))
+        .then(changes => { if (late !== null) restartDay(g); return changes; })
         .then(changes => (ok ? diaryReady(dayEnded, changes, true) : changes.length ? (diaryReady(dayEnded, [], false), showDayRecap(dayEnded, changes)) : diaryReady(dayEnded, [], false)));
     if (diaryOn() && systemOn(w, 'diary')) {
         setTimeout(() => diaryWaiting(dayEnded), 2600);   // after the night: "writing your diary…" until it is done
-        writeDiary(g, w, dayEnded)
+        writeDiary(g, w, dayEnded, span)
             .then(res => { markDayStart(g); saveGame(); refreshPrompt(); if (res.ok) toast(`Diary updated — day ${dayEnded}. Read it in the Journal.`, 'success'); void recap(res.ok); })
             .catch((e: any) => { void recap(false); toast(`The diary could not be written (${String(e?.message ?? e)}). The facts of the day are still in the Journal.`, 'warn'); });
     } else { markDayStart(g); setTimeout(() => void recap(false), 2600); }

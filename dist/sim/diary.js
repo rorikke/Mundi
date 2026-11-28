@@ -2,7 +2,7 @@
 // atomic facts (certain, written by the engine) and the day's conversation. The conversation itself is already
 // hidden from the AI scene by scene (visits.ts); from then on the story remembers the day through these entries.
 // It changes no relationship: each scene is judged when it ends (verdict.ts).
-import { settings, saveGame, notify } from '../core/store.js';
+import { settings, saveGame, notify, nowAbs } from '../core/store.js';
 import { chat, quiet, personaName, ctx, translateTo } from '../st/bridge.js';
 import { facts, factText, placeName } from './facts.js';
 import { fmtClock as hm } from '../core/fmt.js';
@@ -12,9 +12,20 @@ const clean = (t) => String(t ?? '').replace(/<(think|thinking|reasoning)>[\s\S]
 // Where the day's conversation starts in the chat (moved forward each night).
 export const dayStart = (g) => { const d = g.dayStart ?? 0; return d <= chat().length ? d : 0; };
 export const markDayStart = (g) => { g.dayStart = chat().length; };
-export async function writeDiary(g, w, day) {
+const closedOf = (g) => g.dayClosed;
+/** The day before, when a night begun now ends it; else null. */
+export function lateDay(g, w) {
+    const d = g.day - 1, c = closedOf(g);
+    if (g.minutes >= w.sleep.until || d < w.time.startDay)
+        return null;
+    return (c && c.day >= d) || diaryEntries(g)[d] ? null : d;
+}
+/** A night ended `day`; `at`: when you went to bed (absolute minutes). */
+export const closeDay = (g, day, at) => { g.dayClosed = { day, at }; };
+export const daySpan = (g, day, until = nowAbs(g)) => ({ after: Math.max(closedOf(g)?.at ?? day * 1440 - 1, (day - 1) * 1440 - 1), until });
+export async function writeDiary(g, w, day, span = daySpan(g, day)) {
     const me = personaName();
-    const dayFacts = facts(g).filter(f => Math.floor(f.at / 1440) === day);
+    const dayFacts = facts(g).filter(f => f.at > span.after && f.at <= span.until);
     const msgs = chat().slice(dayStart(g)).filter((m) => clean(m.mes) && !m.extra?.mundi_diary);
     const talk = msgs.map((m) => `${m.is_user ? me : m.extra?.mundi_narrator ? 'Narrator' : m.name}: ${clean(m.mes).slice(0, 320)}`);
     let convo = talk.slice(-60).join('\n');

@@ -2,7 +2,7 @@
 // atomic facts (certain, written by the engine) and the day's conversation. The conversation itself is already
 // hidden from the AI scene by scene (visits.ts); from then on the story remembers the day through these entries.
 // It changes no relationship: each scene is judged when it ends (verdict.ts).
-import { settings, saveGame, notify, type Save } from '../core/store.js';
+import { settings, saveGame, notify, nowAbs, type Save } from '../core/store.js';
 import type { WorldDef } from '../core/world.js';
 import { chat, quiet, personaName, ctx, translateTo } from '../st/bridge.js';
 import { facts, factText, placeName } from './facts.js';
@@ -16,10 +16,30 @@ const clean = (t: unknown) => String(t ?? '').replace(/<(think|thinking|reasonin
 export const dayStart = (g: Save) => { const d = (g as any).dayStart ?? 0; return d <= chat().length ? d : 0; };
 export const markDayStart = (g: Save) => { (g as any).dayStart = chat().length; };
 
+/* ---------- which day a night ends ---------- */
+// A night begun before midnight ends that day. Staying up past midnight is still the same evening: a night begun in
+// the small hours (before the usual waking hour) ends the day before, unless a night already ended it. Each night
+// remembers the day it ended and the bedtime, and a day's entry covers from the bedtime before to its own, so the
+// hours after midnight go with the evening they belong to.
+interface Closed { day: number; at: number }
+const closedOf = (g: Save) => (g as any).dayClosed as Closed | undefined;
+/** The day before, when a night begun now ends it; else null. */
+export function lateDay(g: Save, w: WorldDef): number | null {
+    const d = g.day - 1, c = closedOf(g);
+    if (g.minutes >= w.sleep.until || d < w.time.startDay) return null;
+    return (c && c.day >= d) || diaryEntries(g)[d] ? null : d;
+}
+/** A night ended `day`; `at`: when you went to bed (absolute minutes). */
+export const closeDay = (g: Save, day: number, at: number) => { (g as any).dayClosed = { day, at } as Closed; };
+/** The span of a day's entry: after the bedtime that ended the day before (at most a day earlier), up to `until` (the
+ *  bedtime that ends it; now, for an entry asked for during the day). Take it before closeDay. */
+export interface Span { after: number; until: number }
+export const daySpan = (g: Save, day: number, until = nowAbs(g)): Span => ({ after: Math.max(closedOf(g)?.at ?? day * 1440 - 1, (day - 1) * 1440 - 1), until });
+
 export interface DiaryResult { ok: boolean }
-export async function writeDiary(g: Save, w: WorldDef, day: number): Promise<DiaryResult> {
+export async function writeDiary(g: Save, w: WorldDef, day: number, span = daySpan(g, day)): Promise<DiaryResult> {
     const me = personaName();
-    const dayFacts = facts(g).filter(f => Math.floor(f.at / 1440) === day);
+    const dayFacts = facts(g).filter(f => f.at > span.after && f.at <= span.until);
     const msgs = chat().slice(dayStart(g)).filter((m: any) => clean(m.mes) && !m.extra?.mundi_diary);
     const talk = msgs.map((m: any) => `${m.is_user ? me : m.extra?.mundi_narrator ? 'Narrator' : m.name}: ${clean(m.mes).slice(0, 320)}`);
     let convo = talk.slice(-60).join('\n');

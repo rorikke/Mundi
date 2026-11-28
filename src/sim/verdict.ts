@@ -157,6 +157,9 @@ function moveBy(g: Save, x: string, y: string, f: number, r: number) {
 
 // A copy of the day's start values (take it before the night passes: a change after midnight starts a new day).
 export const daySnapshot = (g: Save, day: number): DaySnap | null => { const d = relOf(g).day; return d?.day === day ? structuredClone(d) : null; };
+// A night begun after midnight ended the day before: what changed since midnight was in that day's recap, so the day
+// you wake into starts again from here (at its next change).
+export const restartDay = (g: Save) => { delete relOf(g).day; };
 // How the day went with everyone: from the day's start values to now, whatever moved them; the reasons come from
 // the day's verdicts (and the last one's, when it came after the night).
 export function dayChanges(g: Save, start: DaySnap | null, last: Verdict | null): Change[] {
