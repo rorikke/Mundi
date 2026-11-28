@@ -6,6 +6,7 @@
 // tapped), or how to fill it. A storyline not begun says how it can begin (only once you've met its person); one under
 // way, which part it's at, how to learn its secret until you know it, what moves it on, and once you know the secret
 // what would help it end well (never a stage's text, the secret or an ending). "Missing only" hides what's filled;
+// "Under way only" (in a hall with a storyline under way) shows only those;
 // Person (a menu with their portraits) shows only the slots about someone you've met. Unfolded, the groups are a list on the left and the
 // open group's slots (or a slot's page) on the right, like Messages. Drawn from sim/collection.ts alone (`recordView`,
 // `percentOf`, `slotParts`); it holds no numbers of its own.
@@ -34,6 +35,8 @@ import { museumTab, dealerTab, salesTab, hereTab, hereHasAny, howItCame, whereWo
 export const CL = { hall: '', open: new Set(), since: -1, game: '', seeded: '', group: '', slot: '', missing: false,
     // who: the person the halls are narrowed to (an avatar; '': everyone); whoOpen: their menu is open
     who: '', whoOpen: false,
+    // under: Under way only
+    under: false,
     // seeded: the hall whose first group was opened on arrival; back: where the list was scrolled, to come back to it
     back: null };
 const n = (x) => String(Math.round(x));
@@ -184,7 +187,8 @@ function hallHead(g, w, h) {
         head = `<div class="mu-cl-sum"><b class="mu-cl-pct">${n(pct)}%</b><span><span>${esc(`${n(have)} of ${n(tiles.length)} pieces`)}</span>${h.desc ? `<small data-notr>${esc(h.desc)}</small>` : ''}${season}${showLine(w, h)}</span></div>`;
     }
     const only = `<label class="mu-cl-only"><input type="checkbox" data-input="cl-missing" ${CL.missing ? 'checked' : ''}><span>${esc('Missing only')}</span></label>`;
-    return `${head}<div class="mu-cl-tools">${whoPick(g, h)}${only}</div>`;
+    const under = hasUnder(h) ? `<label class="mu-cl-only"><input type="checkbox" data-input="cl-under" ${CL.under ? 'checked' : ''}><span>${esc('Under way only')}</span></label>` : '';
+    return `${head}<div class="mu-cl-tools">${whoPick(g, h)}${under}${only}</div>`;
 }
 // The people you've met that this hall has slots about, by name.
 function knownIn(g, h) {
@@ -204,14 +208,19 @@ function whoPick(g, h) {
     const menu = CL.whoOpen ? `<div class="mu-cl-wholist" role="listbox" aria-label="${esc('Person')}">${item()}${list.map(r => item(r)).join('')}</div>` : '';
     return `<div class="mu-cl-who"><span>${esc('Person')}</span><button class="mu-cl-whobtn ${on ? 'is-set' : ''}" data-act="cl-whomenu" aria-haspopup="listbox" aria-expanded="${CL.whoOpen}">${face(cur)}${whoName(cur)}<i class="mu-cl-caret" aria-hidden="true">▾</i></button>${menu}</div>`;
 }
-/** The hall as shown: only the slots about the person chosen, and only the groups that have one. */
+// Has this hall a storyline under way (Under way only is offered only then, and counts only then)?
+const hasUnder = (h) => h.groups.some(gr => gr.tiles.some(t => t.begun));
+/** The hall as shown: only the slots about the person chosen, and with Under way only the storylines under way; only
+ *  the groups that have one (none at all: the person has no storyline under way). */
 function narrowed(g, h) {
-    const who = whoIn(g, h);
-    if (!who)
+    const who = whoIn(g, h), under = CL.under && hasUnder(h);
+    if (!who && !under)
         return h;
-    const groups = h.groups.map(gr => { const tiles = gr.tiles.filter(t => t.people?.includes(who)); return { ...gr, tiles, filled: tiles.filter(t => t.got).length }; });
+    const keep = (t) => (!who || !!t.people?.includes(who)) && (!under || !!t.begun);
+    const groups = h.groups.map(gr => { const tiles = gr.tiles.filter(keep); return { ...gr, tiles, filled: tiles.filter(t => t.got).length }; });
     return { ...h, groups: groups.filter(gr => gr.tiles.length) };
 }
+const nothingShown = () => `<p class="mu-cl-alldone">${esc('None of their storylines is under way.')}</p>`;
 const tilesHtml = (g, w, gr, grid) => {
     const list = CL.missing ? gr.tiles.filter(t => !t.got) : gr.tiles, pieces = gr.tiles.some(t => t.piece);
     if (!list.length)
@@ -222,13 +231,14 @@ const gnum = (gr) => `<span class="mu-cl-gnum">${n(gr.filled)}/${n(gr.tiles.leng
 const isDone = (gr) => gr.filled >= gr.tiles.length;
 // Folded: each group opens where it is.
 function hallHtml(g, w, h) {
-    const groups = narrowed(g, h).groups.map(gr => {
+    const shown = narrowed(g, h);
+    const groups = shown.groups.map(gr => {
         const key = `${h.id}/${gr.id}`, open = CL.open.has(key);
         return `<section class="mu-cl-group ${open ? 'is-open' : ''} ${isDone(gr) ? 'is-done' : ''}">
             <button class="mu-cl-ghead" data-act="cl-fold" data-v="${esc(key)}" aria-expanded="${open}"><i aria-hidden="true">${esc(gr.icon ?? '')}</i><b data-notr>${esc(gr.name)}</b>${gnum(gr)}</button>
             ${open ? tilesHtml(g, w, gr, false) : ''}</section>`;
     }).join('');
-    return `${hallHead(g, w, h)}${groups}`;
+    return `${hallHead(g, w, h)}${shown.groups.length ? groups : nothingShown()}`;
 }
 // Unfolded: the groups as a list (the one shown marked, a bar each), its slots on the right.
 const groupKey = (h) => (h.groups.some(gr => `${h.id}/${gr.id}` === CL.group) ? CL.group : `${h.id}/${h.groups[0]?.id ?? ''}`);
@@ -361,7 +371,7 @@ export function collectionApp(g, w, head, wide = false) {
         // the right pane's key changes with what it shows, so each opens at its top
         const shown = narrowed(g, h), key = groupKey(shown), gr = shown.groups.find(x => `${h.id}/${x.id}` === key);
         return `${head}<div class="mu-ph-split mu-cl-split"><div class="mu-ph-pane is-list" data-keep="cl-pane-list"><div class="mu-ph-body mu-cl">${tabs}${hallHead(g, w, h)}${groupList(shown)}</div></div>
-            <div class="mu-ph-pane is-open" data-keep="cl-pane-${esc(open ? `slot/${open.t.id}` : key)}"><div class="mu-ph-body mu-cl">${open ? slotPage(g, w, open.t, open.gr) : groupPane(g, w, gr)}</div></div></div>`;
+            <div class="mu-ph-pane is-open" data-keep="cl-pane-${esc(open ? `slot/${open.t.id}` : key)}"><div class="mu-ph-body mu-cl">${open ? slotPage(g, w, open.t, open.gr) : gr ? groupPane(g, w, gr) : nothingShown()}</div></div></div>`;
     }
     if (open)
         return `${head}<div class="mu-ph-body mu-cl">${slotPage(g, w, open.t, open.gr)}</div>`;
@@ -410,4 +420,7 @@ document.addEventListener('keydown', (e) => { if (CL.whoOpen && e.key === 'Escap
     CL.whoOpen = false;
     notify();
 } }, true);
-Object.assign(INPUT, { 'cl-missing': (el) => { CL.missing = el.checked; notify(); } });
+Object.assign(INPUT, {
+    'cl-missing': (el) => { CL.missing = el.checked; notify(); },
+    'cl-under': (el) => { CL.under = el.checked; CL.slot = ''; CL.back = null; notify(); },
+});

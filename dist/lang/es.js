@@ -11272,7 +11272,7 @@ const DICT = {
     "None left to find.": "No queda ninguna por encontrar.",
     "How": "Cómo",
     "Finding what's missing": "Encontrar lo que falta",
-    "Tap a slot to open its page. A keepsake kind lists its keepsakes, the missing first, each with where it comes from; a district lists its places and where its street stories still wait; a festival or an event says when it's next. A storyline says how it can begin (once you've met its person) and, once under way, what moves it on, how to learn what's going on and what would help, never what it's about. Missing only hides what you've already filled; Person (with their pictures) shows only the slots about someone you've met.": "Toca un espacio para abrir su página. Un tipo de recuerdo lista sus recuerdos, los que faltan primero, cada uno con de dónde viene; un barrio lista sus lugares y dónde siguen esperando sus historias callejeras; un festival o un evento dice cuándo es el próximo. Una trama dice cómo puede empezar (cuando conozcas a su persona) y, en curso, qué la hace avanzar, cómo saber qué pasa y qué ayudaría, nunca de qué trata. Solo lo que falta oculta lo que ya completaste; Persona (con sus retratos) muestra solo los espacios sobre alguien que conoces.",
+    "Tap a slot to open its page. A keepsake kind lists its keepsakes, the missing first, each with where it comes from; a district lists its places and where its street stories still wait; a festival or an event says when it's next. A storyline says how it can begin (once you've met its person) and, once under way, what moves it on, how to learn what's going on and what would help, never what it's about. Missing only hides what you've already filled, Under way only shows the storylines under way; Person (with their pictures) shows only the slots about someone you've met.": "Toca un espacio para abrir su página. Un tipo de recuerdo lista sus recuerdos, los que faltan primero, cada uno con de dónde viene; un barrio lista sus lugares y dónde siguen esperando sus historias callejeras; un festival o un evento dice cuándo es el próximo. Una trama dice cómo puede empezar (cuando conozcas a su persona) y, en curso, qué la hace avanzar, cómo saber qué pasa y qué ayudaría, nunca de qué trata. Solo lo que falta oculta lo que ya completaste, Solo en curso muestra las tramas en curso; Persona (con sus retratos) muestra solo los espacios sobre alguien que conoces.",
     "Hide finished": "Ocultar terminadas",
     "Every goal here is finished.": "Todas las metas de aquí están terminadas.",
     "Nothing to suggest now.": "Nada que sugerir ahora.",
@@ -12662,5 +12662,7 @@ const DICT = {
     "spring": "primavera",
     "autumn": "otoño",
     "It moves on in {0} or {1}.": "Avanza en {0} o en {1}.",
+    "Under way only": "Solo en curso",
+    "None of their storylines is under way.": "Ninguna trama de esta persona está en curso.",
 };
 export default DICT;
