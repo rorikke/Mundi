@@ -6,7 +6,7 @@
 import { adultOk } from '../core/store.js';
 import { appsOf } from '../core/world.js';
 import { offeredGoals } from '../sim/goals.js';
-import { countedOf } from '../sim/when.js';
+import { countedOf, visitablePlaces, placesOnMap } from '../sim/when.js';
 import { outcomesOf } from '../sim/actions.js';
 import { placesFor, whenWords } from '../sim/practice.js';
 import { upcoming } from '../sim/festivals.js';
@@ -200,10 +200,16 @@ function jobHints(g, w, v) {
         out.push(hire.length > 1 ? `To be hired, one of: ${hire.join('; ')}.` : `To be hired: ${hire[0]}.`);
     return out;
 }
-// A place: which map it's on; as a regular, how many visits so far.
+// A place: which map it's on; as a regular, how many visits so far. Every place (on a map): one you haven't been to.
 function visitHints(g, w, v) {
     if (/^\d+\s+regular\b/.test(v))
         return [`You become a regular at a place after ${REGULAR_VISITS} visits.`];
+    const all = v.match(/^all(?:\s+in\s+(\S+))?$/);
+    if (all) {
+        const left = (all[1] ? placesOnMap(g, w, all[1]) : visitablePlaces(w)).filter(p => !beenTo(g, p.id));
+        // the day picks which, so the line stays put while you look and names another place tomorrow
+        return left.length ? [`Somewhere you haven't been: ${placeAt(w, left[Math.max(0, g.day) % left.length].id)}.`] : [];
+    }
     const m = v.match(/^(\S+)(\s+regular)?$/);
     if (!m || !w.places.some(p => p.id === m[1]))
         return [];

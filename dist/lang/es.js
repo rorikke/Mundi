@@ -7828,6 +7828,7 @@ const DICT = {
     "You become a regular at a place after {0} visits.": "Te vuelves habitual de un lugar tras {0} visitas.",
     "You become a regular after {0} visits ({1} so far).": "Te vuelves habitual tras {0} visitas ({1} hasta ahora).",
     "Book a night at {0} and sleep there.": "Reserva una noche en {0} y duerme allí.",
+    "Somewhere you haven't been: {0}.": "Un lugar donde aún no has estado: {0}.",
     "Places near home where you are a regular": "Lugares cerca de casa donde eres habitual",
     "Places where you are a regular in {0}": "Lugares donde eres habitual en {0}",
     "Your gender (default)": "Tu género (predeterminado)",

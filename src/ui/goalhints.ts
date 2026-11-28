@@ -7,7 +7,7 @@ import { adultOk, type Save } from '../core/store.js';
 import { appsOf, type WorldDef, type ActionDef } from '../core/world.js';
 import type { Objective } from '../sim/goals.js';
 import { offeredGoals } from '../sim/goals.js';
-import { countedOf } from '../sim/when.js';
+import { countedOf, visitablePlaces, placesOnMap } from '../sim/when.js';
 import { outcomesOf } from '../sim/actions.js';
 import { placesFor, whenWords } from '../sim/practice.js';
 import { upcoming } from '../sim/festivals.js';
@@ -154,9 +154,15 @@ function jobHints(g: Save, w: WorldDef, v: string): string[] {
     if (hire.length) out.push(hire.length > 1 ? `To be hired, one of: ${hire.join('; ')}.` : `To be hired: ${hire[0]}.`);
     return out;
 }
-// A place: which map it's on; as a regular, how many visits so far.
+// A place: which map it's on; as a regular, how many visits so far. Every place (on a map): one you haven't been to.
 function visitHints(g: Save, w: WorldDef, v: string): string[] {
     if (/^\d+\s+regular\b/.test(v)) return [`You become a regular at a place after ${REGULAR_VISITS} visits.`];
+    const all = v.match(/^all(?:\s+in\s+(\S+))?$/);
+    if (all) {
+        const left = (all[1] ? placesOnMap(g, w, all[1]) : visitablePlaces(w)).filter(p => !beenTo(g, p.id));
+        // the day picks which, so the line stays put while you look and names another place tomorrow
+        return left.length ? [`Somewhere you haven't been: ${placeAt(w, left[Math.max(0, g.day) % left.length].id)}.`] : [];
+    }
     const m = v.match(/^(\S+)(\s+regular)?$/); if (!m || !w.places.some(p => p.id === m[1])) return [];
     const out: string[] = [], map = mapName(w, m[1]);
     if (map) out.push(`${placeName(w, m[1])} is on the map ${map}.`);
