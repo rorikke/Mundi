@@ -1,4 +1,4 @@
-import { applyTimedRules } from './needs.js';
+import { applyTimedRules, ZERO_GRACE } from './needs.js';
 import { onHour, onDay } from './hooks.js';
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const weekday = (day) => WEEKDAYS[(day - 1) % 7];
@@ -31,6 +31,7 @@ export function advance(g, w, mins) {
     if (g.player.room && g.player.room.loc !== g.player.loc)
         delete g.player.room;
     let left = Math.max(0, mins);
+    const long = left >= ZERO_GRACE.long; // (a shift, a night: an empty need waits until after it)
     while (left > 0) {
         const step = Math.min(left, 30); // rules run at most every 30 game minutes, so long jumps stay correct
         const h0 = Math.floor(g.minutes / 60), d0 = g.day;
@@ -40,7 +41,7 @@ export function advance(g, w, mins) {
             g.day += 1;
         }
         left -= step;
-        out.push(...applyTimedRules(g, w));
+        out.push(...applyTimedRules(g, w, long));
         if (Math.floor(g.minutes / 60) !== h0 || g.day !== d0)
             for (const f of onHour)
                 out.push(...f(g, w));
