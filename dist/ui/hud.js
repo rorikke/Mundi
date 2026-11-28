@@ -51,7 +51,7 @@ import { customActionRow, customModalHtml } from './custom.js';
 import { doingHtml } from './doing.js';
 import { apptActions, apptReminderHtml, conflictHtml } from './appts.js';
 import { social, isWith, withYou, giftable, giveKeepsake, keepsakesOf, giftsForSale, buyKeepsake, giftPrice } from '../sim/social.js';
-import { sleepHere, bookedHere, nightPrice, napOffered, napWhy, sleepPlan, checkOut } from '../sim/stays.js';
+import { sleepHere, bookedHere, nightPrice, napOffered, napWhy, sleepPlan, wakePlan, checkOut } from '../sim/stays.js';
 import { refreshPrompt } from '../sim/prompt.js';
 import { bumpHtml } from './bump.js';
 import { newPeopleHtml } from './newpeople.js';
@@ -300,10 +300,12 @@ function keepRow(g, w) {
     const small = house ? (on ? 'On · only friends come to find you, and rarely' : 'Off · housemates may come to find you') : on ? 'On · only friends come over, and rarely' : 'Off · people here may come over';
     return `<button class="mh-act mh-glass mh-keep ${on ? 'is-on' : ''}" data-act="keep-toggle" aria-pressed="${on}"><i>${icon(on ? 'lock' : 'users')}</i><b>Keep to myself</b><small>${small}</small></button>`;
 }
-// When the night (sim/stays.ts's `sleepPlan`) wakes you, and for how long: "Wake at 14:30 · 7 h 30 min".
+// When the night (sim/stays.ts's `wakePlan`) wakes you, for what when it's early, and for how long: "Wake at 14:30 ·
+// 7 h 30 min", "Wake at 9:35 for class · 4 h 35 min" (whole sentences, so each is translated whole).
 function wakeText(g, w, inn) {
-    const mins = sleepPlan(g, w, inn), h = Math.floor(mins / 60), m = mins % 60;
-    return `Wake at ${hm(g.minutes + mins)} · ${h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`}`;
+    const { mins, due } = wakePlan(g, w, inn), h = Math.floor(mins / 60), m = mins % 60, at = hm(g.minutes + mins);
+    const when = due?.what === 'work' ? `Wake at ${at} for work` : due?.what === 'class' ? `Wake at ${at} for class` : due?.what === 'event' ? `Wake at ${at} for the event` : `Wake at ${at}`;
+    return `${when} · ${h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`}`;
 }
 // "Sleep until morning" when the night ends at the usual hour or the check-out, "Sleep" when it ends when you're rested.
 const sleepTitle = (g, w, inn) => {

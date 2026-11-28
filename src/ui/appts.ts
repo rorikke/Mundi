@@ -14,6 +14,7 @@ import { icon } from './icons.js';
 import { ACT } from './reg.js';
 import { verdictNow } from '../sim/verdict.js';
 import { houseParty, partyRooms } from '../sim/houseparty.js';
+import { wakeFor } from '../sim/stays.js';
 
 const GRACE = 60;
 const live = (g: Save) => social(g).appts.filter(a => a.state === 'set' && !a.come && g.cast[a.avatar]);
@@ -94,12 +95,14 @@ export function conflictHtml(g: Save, w: WorldDef): string {
         <small class="mu-muted">If you don't go, ${esc(r.name)} will wait an hour and won't be happy about it.</small></section></div>`;
 }
 
-/** When a nap of `mins` from now has to end: in time for a plan or a party it would run over (`at` itself otherwise). */
+/** When a nap of `mins` from now has to end: in time for a plan or a party it would run over, or to set off for your
+ *  shift, a class or an event (`at` itself otherwise). */
 export function napEnd(g: Save, w: WorldDef, mins: number): number {
     const now = nowAbs(g), p = houseParty(g) as any, a = conflictWith(g, mins);
     let at = now + mins;
     if (partyConflict(g, mins)) at = Math.min(at, p.from);
     if (a && !(a as any).okToSkip) at = Math.min(at, napUntil(g, w, a));
+    const due = wakeFor(g, w, mins, 0); if (due) at = Math.min(at, due.at);
     return at;
 }
 // When to wake up to get to a plan on time (what the trip there takes, from where you sleep).

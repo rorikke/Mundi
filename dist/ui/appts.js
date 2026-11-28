@@ -14,6 +14,7 @@ import { icon } from './icons.js';
 import { ACT } from './reg.js';
 import { verdictNow } from '../sim/verdict.js';
 import { houseParty, partyRooms } from '../sim/houseparty.js';
+import { wakeFor } from '../sim/stays.js';
 const GRACE = 60;
 const live = (g) => social(g).appts.filter(a => a.state === 'set' && !a.come && g.cast[a.avatar]);
 const what = (a) => (a.kind === 'date' ? 'Date' : a.kind === 'party' ? 'Party' : 'Hang out');
@@ -104,7 +105,8 @@ export function conflictHtml(g, w) {
         <div class="mu-row">${CF.then === 'sleep' && napUntil(g, w, a) - nowAbs(g) >= 30 ? `<button class="mu-primary" data-act="cf-sleep-until">${a.kind === 'date' ? 'Sleep until the date' : 'Sleep until the plan'}</button>` : ''}<button class="mu-primary" data-act="cf-go">Go meet ${esc(r.name)}</button>${CF.then === 'work' && partHours(g, w, a) >= 1 ? `<button data-act="cf-part">Work ${partHours(g, w, a)} h, then go</button>` : ''}<button data-act="cf-skip">${CF.then === 'work' ? 'Work anyway' : 'Sleep anyway'}</button></div>
         <small class="mu-muted">If you don't go, ${esc(r.name)} will wait an hour and won't be happy about it.</small></section></div>`;
 }
-/** When a nap of `mins` from now has to end: in time for a plan or a party it would run over (`at` itself otherwise). */
+/** When a nap of `mins` from now has to end: in time for a plan or a party it would run over, or to set off for your
+ *  shift, a class or an event (`at` itself otherwise). */
 export function napEnd(g, w, mins) {
     const now = nowAbs(g), p = houseParty(g), a = conflictWith(g, mins);
     let at = now + mins;
@@ -112,6 +114,9 @@ export function napEnd(g, w, mins) {
         at = Math.min(at, p.from);
     if (a && !a.okToSkip)
         at = Math.min(at, napUntil(g, w, a));
+    const due = wakeFor(g, w, mins, 0);
+    if (due)
+        at = Math.min(at, due.at);
     return at;
 }
 // When to wake up to get to a plan on time (what the trip there takes, from where you sleep).

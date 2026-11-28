@@ -4,11 +4,15 @@
 // there sets `player.stayed` (the `stayed` condition in sim/when.ts). How well you rest depends on the bed.
 // A collapse that takes you to a hospital (a need's crisis with `stay`) keeps you there for the night: a free bed until
 // the morning, and the shifts until then are sick days. You may still walk out; nothing waits for you.
+// A night's sleep (and a nap) ends in time to set off for your shift, a class or an event you said you'd go to.
 import { nowAbs } from '../core/store.js';
 import { addStatus } from './needs.js';
-import { isScenario, activeStatuses } from '../core/world.js';
+import { isScenario, activeStatuses, systemOn } from '../core/world.js';
 import { onHour, onLook } from './hooks.js';
-import { sickLeave } from './work.js';
+import { sickLeave, myJob, nextShift, jobPlace, offScreen } from './work.js';
+import { takingNow, nextClass, classWindow } from './courses.js';
+import { comingEvents, isGoing } from './cityevents.js';
+import { travelMinutes } from './places.js';
 import { priceOf } from './bills.js';
 import { whenHolds } from './when.js';
 import { note } from './facts.js';
@@ -102,11 +106,39 @@ export function restNeeded(g, w, inn) {
 }
 /** Minutes of sleep from now (`inn`: a bed away from home; null for your own or a host's). A bed you must leave by its
  *  check-out hour wakes you then at the latest. */
-export function sleepPlan(g, w, inn) {
+export const sleepPlan = (g, w, inn) => wakePlan(g, w, inn).mins;
+/** The same, with what wakes you early (your shift, a class, an event you're going to), when something does. */
+export function wakePlan(g, w, inn) {
     const morning = inn ? nightMinutes(g, w, inn) : untilHour(g, w.sleep.until);
     const need = Math.max(MIN_SLEEP, restNeeded(g, w, inn));
     const mins = morning <= EVENING ? Math.max(morning, need) : need;
-    return inn ? Math.min(mins, untilHour(g, checkOut(w, inn))) : mins;
+    const night = inn ? Math.min(mins, untilHour(g, checkOut(w, inn))) : mins;
+    const due = wakeFor(g, w, night);
+    return { mins: due ? due.at - nowAbs(g) : night, due };
+}
+/* ---------- waking in time ---------- */
+// The night ends in time to set off for what you have to be at: your shift, a class on a schedule, a city event you said
+// you'd go to (a plan with someone or a party asks first instead: ui/appts.ts). Less than half an hour before you'd
+// have to leave, the night isn't cut: going to bed that close to it is choosing to miss it (a nap passes `soonest` 0,
+// since it ends early anyway).
+export const WAKE_MIN = 30;
+export function wakeFor(g, w, mins, soonest = WAKE_MIN) {
+    const now = nowAbs(g), from = g.player.loc, all = [];
+    const leave = (at, place, what) => { if (at > now)
+        all.push({ at: at - (place ? travelMinutes(g, w, from, place) : 0), what }); };
+    const o = systemOn(w, 'jobs') ? myJob(g, w) : null, s = o ? nextShift(g, w, o) : null;
+    if (o && s)
+        leave(s.start, offScreen(w, o) ? undefined : jobPlace(g, o), 'work');
+    for (const c of takingNow(g, w)) {
+        const d = nextClass(g, w, c), win = d !== null ? classWindow(g, w, c, d) : null;
+        if (win)
+            leave(d * 1440 + win.from, c.at, 'class');
+    }
+    if (systemOn(w, 'events'))
+        for (const x of comingEvents(g, w, 2))
+            if (!x.off && isGoing(g, x.key))
+                leave(x.from, x.ev.place, 'event');
+    return all.filter(x => x.at - now >= soonest && x.at < now + mins).sort((a, b) => a.at - b.at)[0] ?? null;
 }
 /** After the night: what it gave back (share of a night at home, by the bed), and you remember where you woke up. */
 export function wakeUpAt(g, w, place, s) {
