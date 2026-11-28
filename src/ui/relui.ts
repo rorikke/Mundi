@@ -7,7 +7,7 @@ import { getWorld, systemOn, type WorldDef, type Occupation } from '../core/worl
 import { sysOn } from '../sim/romance.js';
 import { chat, quiet, sendCanned, setPrompt, thumb, speakerOf, turnsSince } from '../st/bridge.js';
 import { momentsOf, dropMoment } from '../sim/moments.js';
-import { ASK_WHAT } from '../sim/initiative.js';
+import { ASK_WHAT, ASK_TRIES, askedAlready, turnedDown } from '../sim/initiative.js';
 import { setCooldown, YOU } from '../sim/rel.js';
 import { icon } from './icons.js';
 import { ACT } from './reg.js';
@@ -274,12 +274,14 @@ export const asking = () => ASK.avatar ? { avatar: ASK.avatar, kind: ASK.kind } 
 
 const REV = { busy: false };
 // After each of your lines: someone who was going to ask you something in this scene, and has spoken since, may have
-// asked; the AI says whether, and what you answered. Three of your lines without an answer, and it's left to the
-// scene's verdict. A yes is exactly your own accepted ask; a no costs them a little romance and starts the cooldown.
+// asked; the AI says whether, and what you answered. Once they've asked, the AI is told not to ask again while your
+// answer is read (an unclear one waits for the next lines, which may settle it). Three of your lines without an answer,
+// and the question is let go: they hold back a couple of days. A yes is exactly your own accepted ask; a no costs them
+// a little romance, starts the cooldown, and keeps them from asking it again for a week or more (`turnedDown`).
 export async function checkReverse() {
     const g = game(); const w = g && getWorld(g.world);
     if (!g || !w || REV.busy || ASK.avatar) return;
-    const m = momentsOf(g).find(x => x.kind === 'ask' && x.sent !== undefined && (x.tries ?? 0) < 3);
+    const m = momentsOf(g).find(x => x.kind === 'ask' && x.sent !== undefined && (x.tries ?? 0) < ASK_TRIES);
     const r = m && g.cast[m.who]; if (!m || !r || !m.ask) return;
     const since = chat().slice(m.sent).filter((x: any) => !x.is_system);
     const theirs = since.findIndex((x: any) => !x.is_user && speakerOf(x) === m.who);
@@ -290,11 +292,16 @@ export async function checkReverse() {
     let answer: 'yes' | 'no' | 'maybe' | 'notyet' = 'notyet';
     REV.busy = true;
     try {
-        const out = (await quiet(`${r.name} was going to ask ${me} ${ASK_WHAT[k]} in this scene. This is the scene since then (lines by the player may be story directions that decide what happens):\n"""\n${said}\n"""\n\nHas ${r.name} asked, and what did ${me} answer? Reply with one word only: yes (${me} accepted), no (${me} refused), maybe (no clear answer, or ${me} asked for time), or notyet (${r.name} has not asked yet).`, 20,
+        const out = (await quiet(`${r.name} was going to ask ${me} ${ASK_WHAT[k]} in this scene. This is the scene since then (lines by the player may be story directions that decide what happens):\n"""\n${said}\n"""\n\nHas ${r.name} asked, and what did ${me} answer? Reply with one word only: yes (${me} accepted), no (${me} refused, turned it aside, or the two of them settled on leaving things as they are), maybe (no clear answer yet, or ${me} asked for time), or notyet (${r.name} has not asked yet).`, 20,
             'You read a scene and say whether a question was asked and answered. One word: yes, no, maybe or notyet.', { lane: 'now' })).toLowerCase();
         answer = /not\s*yet/.test(out) ? 'notyet' : /\byes\b/.test(out) ? 'yes' : /\bno\b/.test(out) ? 'no' : /\bmaybe\b/.test(out) ? 'maybe' : 'notyet';
     } catch { /* not sure: wait for the next line */ } finally { REV.busy = false; }
-    if (answer === 'notyet') { m.tries = (m.tries ?? 0) + 1; saveGame(); return; }
+    if (answer === 'notyet' || answer === 'maybe') {
+        if (answer === 'maybe') askedAlready(g, m);
+        m.tries = (m.tries ?? 0) + 1;
+        if (m.tries >= ASK_TRIES) { dropMoment(g, m.id); turnedDown(g, r.avatar, k, 'unsure'); }
+        saveGame(); if (answer === 'maybe' || !momentsOf(g).includes(m)) refreshPrompt(); return;
+    }
     dropMoment(g, m.id);
     if (answer === 'yes') {
         if (k === 'stay' || k === 'staytheirs') { const { beginStay } = await import('./events.js'); beginStay(g, r.avatar, k === 'stay'); toast(k === 'stay' ? `${r.name} is staying the night.` : `You are staying at ${r.name}'s tonight.`, 'success'); }
@@ -304,7 +311,7 @@ export async function checkReverse() {
             if (k !== 'baby' || pregnancy(g)) milestone(r.avatar, msg); else toast(msg, 'info');
         }
     } else if (answer === 'no') {
-        addRomance(g, r.avatar, -3); setCooldown(g, r.avatar, YOU, nowAbs(g) + 3 * 1440);
+        addRomance(g, r.avatar, -3); setCooldown(g, r.avatar, YOU, nowAbs(g) + 3 * 1440); turnedDown(g, r.avatar, k, 'no');
         note(g, '{u} turned down {0}.', [r.name], [r.avatar], g.player.loc, 'love');
         toast(`You said no to ${r.name}.`, 'info');
     }

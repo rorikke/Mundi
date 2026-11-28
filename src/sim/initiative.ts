@@ -128,6 +128,35 @@ export const ASK_WHAT: Record<Asked, string> = {
     date: 'to be a couple', casual: 'to keep things casual between them', propose: 'to marry them', marry: 'to set the date and get married',
     baby: 'about having a baby together', stay: 'if they could stay the night', staytheirs: 'to stay the night at their place',
 };
+// A question you turned down isn't asked again soon: a no keeps them from asking it for a week, twice as long each
+// time after (to eight weeks); an unclear answer, two days. Kept per person and question (`init.declined`), apart from
+// the pair's cooldown, so a friend with benefits who heard "let's keep it casual" still texts and makes the move.
+// Nights (`stay`) are left to the cooldown: they're asked often and a no is about that night.
+interface Declined { n: number; until: number }
+export const DECLINE = { days: 7, maxDays: 56, unsure: 2 };
+const declinedOf = (g: Save) => (((seat(g) as any).declined ??= {}) as Record<string, Partial<Record<Asked, Declined>>>);
+const lasting = (k: Asked) => k !== 'stay' && k !== 'staytheirs';
+/** You answered their question: `no` (counted, the gap grows) or `unsure` (asked for time, or no clear answer). */
+export function turnedDown(g: Save, a: string, k: Asked, answer: 'no' | 'unsure') {
+    if (!lasting(k)) return;
+    const mine = (declinedOf(g)[a] ??= {}), d = (mine[k] ??= { n: 0, until: 0 }), now = nowAbs(g);
+    if (answer === 'no') { d.n++; d.until = now + Math.min(DECLINE.maxDays, DECLINE.days * 2 ** (d.n - 1)) * 1440; }
+    else d.until = Math.max(d.until, now + DECLINE.unsure * 1440);
+}
+/** They won't ask `k` again yet (you turned it down lately). */
+export const holdingBack = (g: Save, a: string, k: Asked) => (declinedOf(g)[a]?.[k]?.until ?? 0) > nowAbs(g);
+// For the AI while they hold back: what they've accepted, so they don't bring it up again on their own either.
+const SETTLED: Partial<Record<Asked, (n: string, st: string) => string>> = {
+    date: (n, st) => `${n} has accepted that {{user}} would rather ${st === 'casual' ? 'keep things casual' : 'not be a couple'} for now, and doesn't push for more`,
+    casual: n => `${n} has accepted {{user}}'s no to something casual, and doesn't bring it up`,
+    propose: n => `${n} has accepted that {{user}} isn't ready to get engaged, and doesn't bring it up`,
+    marry: n => `${n} has accepted that {{user}} isn't ready to set a wedding date, and doesn't bring it up`,
+    baby: n => `${n} has accepted that {{user}} isn't ready for a baby, and doesn't bring it up`,
+};
+function settledOf(g: Save, a: string, n: string): string[] {
+    const st = romOf(g, a).status, mine = declinedOf(g)[a] ?? {};
+    return (Object.keys(mine) as Asked[]).filter(k => mine[k]!.n > 0 && holdingBack(g, a, k) && SETTLED[k] && ASKS[k as AskKind].from.includes(st)).map(k => SETTLED[k]!(n, st));
+}
 const homeOf = (g: Save, a: string) => { const h: any = g.cast[a]; const wth = h?.homeWith; return wth === YOU ? playerHomeId : `home:${wth && g.cast[wth] ? wth : a}`; };
 // Where a night could be asked for: at your home (they stay) or theirs (you stay), in the evening; never at theirs while
 // their own rule keeps their home closed to you (ExampleCharacter.door).
@@ -142,7 +171,7 @@ export function readyToAsk(g: Save, w: WorldDef, a: string): Asked | null {
     if (!romanticOk(g, w, a) || shutOut(g, a, true) || coolingDown(g, a) || grudgeOf(g, a)) return null;
     const st = romOf(g, a).status;
     const night = intimacyReady(g, a, '').lean === 'yes' && (st !== 'none' || romValue(g, a) >= ROMANCE_TIERS[1].lo);
-    const ok = (k: AskKind) => canAsk(g, a, k) && !tierNo(g, a, k);   // (museum) never what their tier doesn't allow yet
+    const ok = (k: AskKind) => canAsk(g, a, k) && !tierNo(g, a, k) && !holdingBack(g, a, k);   // (museum) never what their tier doesn't allow yet
     // asking you out takes a crush, however good friends you are
     if ((st === 'none' || st === 'casual') && ok('date') && romValue(g, a) >= ROMANCE_TIERS[2].lo && likelyYes(g, a, 'date')) return 'date';
     if (st === 'none' && ok('casual') && night && !needsOf(g, a).partnerOnly) return 'casual';
@@ -236,13 +265,21 @@ export function fits(g: Save, w: WorldDef, m: Moment): boolean {
     }
     return true;
 }
-// A question already sent stays until it's answered (or the scene ends); one not sent yet must still be the right one.
+// A question already sent stays while the reverse check (ui/relui.ts) still reads the scene for it, unless it's
+// already settled; one not sent yet must still be the right one.
 function readyToAskStill(g: Save, w: WorldDef, m: Moment): boolean {
     const k = m.ask as Asked;
-    if (m.sent !== undefined) return k === 'stay' || k === 'staytheirs' || ASKS[k].from.includes(romOf(g, m.who).status);   // unless it's already settled
+    if (m.sent !== undefined) return (m.tries ?? 0) < ASK_TRIES && (k === 'stay' || k === 'staytheirs' || ASKS[k].from.includes(romOf(g, m.who).status));
 
     if (k === 'stay' || k === 'staytheirs') return stayKind(g, w, m.who) === k && romanticOk(g, w, m.who);
-    return romanticOk(g, w, m.who) && !coolingDown(g, m.who) && ASKS[k].from.includes(romOf(g, m.who).status);
+    return romanticOk(g, w, m.who) && !coolingDown(g, m.who) && !holdingBack(g, m.who, k) && ASKS[k].from.includes(romOf(g, m.who).status);
+}
+/** How many of your lines the reverse check reads for an answer before the question is let go. */
+export const ASK_TRIES = 3;
+/** They have asked and wait for your answer: from now on the AI is told not to ask again (it was sent every reply). */
+export function askedAlready(g: Save, m: Moment) {
+    const n = g.cast[m.who]?.name ?? m.who, k = m.ask as Asked;
+    m.text = `${n} has already asked {{user}} ${ASK_WHAT[k]} in this scene: ${n} doesn't ask again, and takes {{user}}'s answer as it comes.`;
 }
 export function momentsFor(g: Save, w: WorldDef, present: Resident[]): Moment[] { return momentsHere(g, present, m => fits(g, w, m)); }
 export function momentsLine(list: Moment[]): string {
@@ -260,7 +297,7 @@ export function wantOf(g: Save, w: WorldDef, a: string, n: string): string {
     if (warning(g, a)) return `${n} is worried about their relationship with {{user}}`;
     const drive = driveWant(g, w, a, n); if (drive) return drive;
     const love = romanticOk(g, w, a);
-    if (love && st === 'none' && r >= ROMANCE_TIERS[2].lo && !coolingDown(g, a)) return `${n} is hoping {{user}} will ask them out`;
+    if (love && st === 'none' && r >= ROMANCE_TIERS[2].lo && !coolingDown(g, a) && !holdingBack(g, a, 'date')) return `${n} is hoping {{user}} will ask them out`;
     if (love && st === 'none' && r >= ROMANCE_TIERS[1].lo && !needsOf(g, a).partnerOnly && (lookingOf(g, a) === 'Something casual' || ['free', 'passionate'].includes(needsOf(g, a).preset))) return `${n} would like to keep things casual with {{user}}`;
     if (!lost && f >= FRIEND_TIERS[F.friend].lo && f < FRIEND_TIERS[F.best].lo) return `${n} wants to get closer to {{user}}`;
     if (lost) return `${n} wants some space from {{user}} right now`;
@@ -273,7 +310,8 @@ export function wantsLine(g: Save, w: WorldDef, present: Resident[]): string {
     for (const r of met) { const want = wantOf(g, w, r.avatar, '').trim(); if (want) (same.get(want) ?? same.set(want, []).get(want)!).push(r.name); }
     const parts = [...same].map(([want, who]) => who.length === 1 ? `${who[0]} ${want}`
         : `${who.length === met.length && met.length > 2 ? 'all of them' : names(who)} ${want.replace(/^is /, 'are ').replace(/^wants /, 'want ')}`);
-    return parts.length ? `What they want from {{user}} right now: ${parts.join('; ')}.` : '';
+    const settled = met.flatMap(r => settledOf(g, r.avatar, r.name));
+    return [parts.length ? `What they want from {{user}} right now: ${parts.join('; ')}.` : '', settled.length ? `Already settled with {{user}}: ${settled.join('; ')}.` : ''].filter(Boolean).join(' ');
 }
 const names = (list: string[]) => (list.length < 3 ? list.join(' and ') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
 
