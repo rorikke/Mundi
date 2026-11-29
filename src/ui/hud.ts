@@ -81,6 +81,7 @@ import { roomNow, sceneHere, elsewhereHere } from '../sim/homerooms.js';
 import { SECOND_HOME_ID } from '../sim/housing.js';
 import { itemIco } from './itempic.js';
 import { takeAskHtml } from './takeui.js';
+import { nightTalkAskHtml } from './nighttalk.js';   // (after takeui: everything it imports is loaded by then, no module moves)
 
 /* ---------- you ---------- */
 
@@ -389,10 +390,11 @@ function phoneButton(w: WorldDef) {
 
 // The cards that come to you and wait for an answer all sit in one place under the top bar, so only one shows at a
 // time; the others wait their turn. A plan coming up goes first (it can't wait), then a storyline's deciding card, what
-// is happening here, a fan who recognized you or the talk about your work (adult industry), a text waiting for your
+// is happening here, a fan who recognized you or the talk about your work (adult industry), then the talk about your night work (the
+// night bars: its own source, after the AV card so the two never show at once), a text waiting for your
 // answer (a storyline's last chance), and a chance meeting last (it stays until you answer it or leave).
 // (one at a time, and none while a dialog has the screen: ui/attention.ts)
-const askCard = (g: Save, w: WorldDef) => dialogUp() ? '' : apptReminderHtml(g, w) || decideHtml(g, w) || lifeAskHtml(g, w) || takeAskHtml(g, w) || ventureAskHtml(g, w) || trainOfferHtml(g, w) || nudgeCardHtml(g, w) || bumpHtml() || newPeopleHtml();
+const askCard = (g: Save, w: WorldDef) => dialogUp() ? '' : apptReminderHtml(g, w) || decideHtml(g, w) || lifeAskHtml(g, w) || takeAskHtml(g, w) || nightTalkAskHtml(g, w) || ventureAskHtml(g, w) || trainOfferHtml(g, w) || nudgeCardHtml(g, w) || bumpHtml() || newPeopleHtml();
 
 // (adult) Someone making the move: their card stands in for the event's panel until you answer.
 export function hudHtml() {
