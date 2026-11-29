@@ -61,6 +61,17 @@ export function surrender(g: Save, w: WorldDef): string[] {
     const r = addRep(g, w, -5, 'prison');
     return [`${days} days in a cell. You walk out with your things (what was legal), the slate wiped clean.`, ...(r ? [r] : []), ...out.slice(-3)];
 }
+/** A night in a cell (the night bars: a manager taken in when a bar is raided, sim/nightlife.ts), with the prison
+ *  system on: no bounty, no days taken, your goods untouched; you come out in the morning worn out (the statuses but
+ *  life and health held at 40% of their top, as after prison), with a little less standing. Lines ([] with the system
+ *  off). */
+export function cellNight(g: Save, w: WorldDef, why: string): string[] {
+    if (!on(w)) return [];
+    for (const s of w.statuses) if (s.id !== 'life' && s.id !== 'health') g.player.stats[s.id] = Math.min(g.player.stats[s.id] ?? s.start, Math.round(s.max * 0.4));
+    note(g, '{u} spent a night in a cell ({0}).', [why], [], g.player.loc, 'event');
+    const r = addRep(g, w, -3, 'prison');
+    return [`You spent the night in a cell (${why}) and walked out in the morning, worn out.`, ...(r ? [r] : [])];
+}
 export function payUp(g: Save, w: WorldDef): string { const a = arrestOf(g); if (!a) return ''; const m = payBounty(g, w, a.region); if (/free/.test(m)) (g as any).arrest = null; return m; }
 export function resist(g: Save, w: WorldDef): string {
     const a = arrestOf(g); if (!a || !isRpg(w) || !sheetOf(g)) return '';

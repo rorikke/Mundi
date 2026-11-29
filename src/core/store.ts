@@ -104,8 +104,10 @@ export interface Resident {
     /** you've learned what they do (seen them at work, or got to know them: sim/jobknown.ts); absent = not yet */
     jobKnown?: boolean;
     /** (adult industry) a job-only performer, in the cast only while on a set (sim/onset.ts): the title being shot and
-     *  the set's place. Never one of the world's people (see residentsOf). */
-    onset?: { title: string; place: string };
+     *  the set's place. Never one of the world's people (see residentsOf). A photo call's performer has an empty title
+     *  (sim/photocall.ts); (night bars) someone who exists only at a bar, or a roster performer there as a customer, has
+     *  an empty title and `bar`, the bar job's id (sim/patrons.ts). */
+    onset?: { title: string; place: string; bar?: string };
 }
 // The world's people: everyone in the cast but a job-only performer on a set (adult industry), who is in the cast only
 // for the shoot's scene and never in a routine, a list, a rumor, a plan or a condition. Code that means "every card in

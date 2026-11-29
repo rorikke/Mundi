@@ -496,6 +496,57 @@ export interface Occupation {
     /** (adult industry) How a coworker recognizing you from adult video goes: 0 or missing, nobody minds; 1 a warning;
      *  2 a warning, then let go the second time in a season. */
     stigma?: 0 | 1 | 2;
+    /** (night bars) The job is a bar's: its nights, patrons, event nights and requests (NightDef). Only while the
+     *  `nightwork` system and adult content are on; otherwise the job is worked on shifts as written. A track can set
+     *  its own (it replaces the job's). */
+    night?: NightDef;
+}
+/** (night bars) What a bar's job plays on its nights (plans/night-bars.md; sim/nightwork.ts and the files beside it). */
+export interface NightDef {
+    /** what a night earns besides the hourly pay: backs, nominations, trouble handled… (`per`: yen each; `track`: only
+     *  on that track; `skill`: the skill that makes more of them) */
+    lines?: NightLine[];
+    /** the kinds of customer who come (text-only: the AI plays them from a line) */
+    patrons?: PatronType[];
+    /** drawn people who exist only at this bar (an ExampleCharacter's art and profile, as the industry's roster) */
+    people?: NightPerson[];
+    /** the industry's roster performers who come as customers, by roster id */
+    roster?: NightGuest[];
+    /** event nights on the Calendar, played like a shoot day */
+    events?: BarEventDef[];
+    /** small jobs with a story, offered a few at a time */
+    requests?: RequestDef[];
+    /** the monthly ranking's made-up colleagues */
+    board?: { names: string[] };
+    /** the bar's rules, for the AI and its events (the counter, no dating staff, no play on duty) */
+    rules?: string[];
+    /** the law's risks: an inspection's and a raid's odds a week (0–1) */
+    risks?: { inspect?: number; raid?: number };
+}
+/** (night bars) An earning line of a night. */
+export interface NightLine { id: string; name: string; per: number; skill?: string; track?: string }
+/** (night bars) When someone comes to a bar: weekdays (or how many days a week), the hours they come in, the odds. */
+export interface NightVisit { days?: WeekdayId[] | number; from?: number; to?: number; odds?: number }
+/** (night bars) A kind of customer: what they spend a visit, what they want (words), the loyalty they start at, their
+ *  story beats (story ids) and the odds a week they turn bad (obsessive, a complainer). */
+export interface PatronType { id: string; name: string; look?: string; spend?: number; wants?: string[]; loyalty?: number; beats?: string[]; bad?: number; track?: string; adult?: boolean }
+/** (night bars) A drawn person who exists only at one bar: an ExampleCharacter's fields plus an id, the patron type
+ *  they are, the track they matter most to, and when they come (`comes`). Never one of the world's people. */
+export interface NightPerson extends ExampleCharacter { id: string; type?: string; track?: string; comes?: NightVisit; stories?: string[] }
+/** (night bars) A roster performer who comes to a bar as a customer. */
+export interface NightGuest { id: string; comes?: NightVisit }
+/** (night bars) An event night: when (weekdays or a city event's rule), its scenes, the outfit kind its staff wear. */
+export interface BarEventDef { id: string; name: string; days?: WeekdayId[]; every?: number; week?: number; scenes?: BarSceneDef[]; wear?: string; when?: When; adult?: boolean }
+/** (night bars) A scene of an event night: its kind, words (checked against limits), the skill rolled and its dc. */
+export interface BarSceneDef { kind: string; words?: string[]; skill?: string; dc?: number }
+/** (night bars) A request: who asks (a person's id, a patron type, `manager`, `mentor`), when it can be offered, what
+ *  it takes (`night`: part of a shift, `event`: an event night's scene, `after`: an hour after closing, `day`: a day
+ *  off), the roll, what it pays, its words (checked against limits) and the outfit kind it puts on. */
+export interface RequestDef {
+    id: string; name: string; who?: string; text?: string; when?: When; track?: string;
+    takes?: 'night' | 'event' | 'after' | 'day'; skill?: string; dc?: number;
+    pays?: { money?: number; loyalty?: number; perf?: number; board?: number };
+    words?: string[]; wear?: string; again?: string; adult?: boolean;
 }
 /** (adult industry) A way to be hired straight onto a branch path's first rank (`path`: a branch option's id), offered
  *  when `when` holds and something offers it (a storyline stage's `offer`): a photographer hired as an assistant
@@ -517,7 +568,7 @@ export interface JobTrack {
     courses?: string[]; skills?: Record<string, number>; likes?: string[]; trains?: string[]; events?: WorkEvent[];
     hire?: When | When[]; fee?: number; pace?: number;
     shift?: number; hours?: [number, number]; offScreen?: boolean; nightPay?: number; cost?: Record<string, number>; overtime?: boolean; startAfter?: number;
-    bookings?: boolean; entries?: EntryDef[]; contracts?: ContractDef[];
+    bookings?: boolean; entries?: EntryDef[]; contracts?: ContractDef[]; night?: NightDef;
 }
 /** (J1) A weekly schedule: how many days a week (the engine picks which) or which weekdays, and a shift's hours
  *  [from, to) (`to` below `from` goes past midnight: 20–6). A job worked round the clock lists its `shifts` instead
@@ -568,8 +619,11 @@ export interface ExampleCharacter {
     gender?: string; attraction?: Record<string, { f?: number; r?: number }>; attMode?: 'you' | 'set';
     pace?: { f?: 'slow' | 'normal' | 'fast'; r?: 'slow' | 'normal' | 'fast' }; style?: 'exclusive' | 'open';
     /** (adult industry) What they think of the player's work in adult video: performing, and directing or running a
-     *  label (missing: from their profile, sim/stance.ts). Directing is never above `uneasy`. */
-    stance?: { perform: Stance; direct?: Stance };
+     *  label (missing: from their profile, sim/stance.ts). Directing is never above `uneasy`. (night bars) `night`: what
+     *  they think of the player's work at the night bars. */
+    stance?: { perform?: Stance; direct?: Stance; night?: Stance };
+    /** (night bars) The bars they come to as customers, by the bar job's id, and when (sim/patrons.ts). */
+    visits?: Record<string, NightVisit>;
     intimacy?: { preset?: string; r?: string; f?: string; casual?: false };
     /** (E18) Everyone with the same household id shares one home in every game (like the new game's households). */
     household?: string;
@@ -1335,7 +1389,7 @@ export const SCENARIO_APPS_OFF = ['homes', 'assets', 'factions', 'standing', 'da
 // the economy and the like are gone; what is left is the house, the people, love and plans.
 export const SCENARIO_SYSTEMS_OFF: SystemId[] = ['neighbors', 'social', 'crafting', 'events', 'jobs', 'courses', 'shop', 'consults', 'rumors', 'goals',
     'trade', 'farming', 'dice', 'factions', 'institutions', 'property', 'banks', 'auctions', 'taxes', 'ecology', 'mounts', 'prison', 'trophies', 'identity',
-    'mentors', 'letters', 'legends', 'festivals', 'hobbies', 'reputation', 'bills', 'breakdowns', 'living', 'business', 'housing', 'collection', 'homerooms', 'photography', 'industry'];
+    'mentors', 'letters', 'legends', 'festivals', 'hobbies', 'reputation', 'bills', 'breakdowns', 'living', 'business', 'housing', 'collection', 'homerooms', 'photography', 'industry', 'nightwork'];
 // Life-Sim keeps to daily life: no groups to join, property to run or recipes to craft (those come with the RPG mode).
 export const LIFESIM_APPS_OFF = ['factions', 'assets', 'workshop'];
 // (the Campus app only where a school offers degrees)
@@ -1380,7 +1434,7 @@ export const activeStatuses = (w: WorldDef, g?: unknown) => (isScenario(w) && g 
 // the phone or journal, the AI's prompt, and the engine stops running it. What the save holds for it is kept, so
 // turning it back on picks up where it was. `apps`: the apps it owns; `blocks`: the prompt blocks it owns.
 export type SystemId = 'living' | 'neighbors' | 'consults' | 'needs' | 'jobs' | 'bills' | 'courses' | 'shop' | 'breakdowns' | 'plans' | 'romance' | 'relations' | 'family' | 'social' | 'rumors' | 'diary' | 'goals'
-    | 'reputation' | 'identity' | 'pets' | 'mentors' | 'letters' | 'festivals' | 'factions' | 'faith' | 'legends' | 'talents' | 'institutions' | 'trade' | 'property' | 'banks' | 'farming' | 'auctions' | 'taxes' | 'skies' | 'ecology' | 'debuffs' | 'injuries' | 'fatigue' | 'elements' | 'mounts' | 'prison' | 'towers' | 'sentient' | 'crafting' | 'trophies' | 'contracts' | 'soulbound' | 'dice' | 'pins' | 'events' | 'hobbies' | 'business' | 'housing' | 'collection' | 'homerooms' | 'photography' | 'dress' | 'busy' | 'industry';
+    | 'reputation' | 'identity' | 'pets' | 'mentors' | 'letters' | 'festivals' | 'factions' | 'faith' | 'legends' | 'talents' | 'institutions' | 'trade' | 'property' | 'banks' | 'farming' | 'auctions' | 'taxes' | 'skies' | 'ecology' | 'debuffs' | 'injuries' | 'fatigue' | 'elements' | 'mounts' | 'prison' | 'towers' | 'sentient' | 'crafting' | 'trophies' | 'contracts' | 'soulbound' | 'dice' | 'pins' | 'events' | 'hobbies' | 'business' | 'housing' | 'collection' | 'homerooms' | 'photography' | 'dress' | 'busy' | 'industry' | 'nightwork';
 export interface CityEventDef {
     id: string; name: string; icon?: string; desc?: string; place: string;
     /** 0 = Monday … 6 = Sunday; `every` weeks (1 = every week), starting on week `week`. */
@@ -1684,6 +1738,7 @@ export const SYSTEMS: SystemDef[] = [
     { id: 'collection', name: 'Collection', desc: 'nothing collected: no Collection app and no record of what you have done.', apps: ['collection'], blocks: [] },
     { id: 'photography', name: 'Photography', desc: 'no Lens app, no photo gigs or reputation, no photobooks (taking photos and the skill stay).', apps: ['photos'], blocks: [] },
     { id: 'industry', name: 'Adult industry', desc: 'no Take app: no bookings, titles, fame or stances, and the adult video job is worked in shifts (only with adult content on).', apps: ['take'], blocks: [], needs: 'jobs' },
+    { id: 'nightwork', name: 'Night bars', desc: 'the night bars\' jobs are plain shifts: no patrons, nights, event nights, requests or ranking (only with adult content on).', apps: [], blocks: [], needs: 'jobs' },
     { id: 'property', name: 'Property and businesses', desc: 'you cannot buy houses to rent out or open a business.', apps: ['assets'], blocks: [] },
     { id: 'banks', name: 'Banks and moneylenders', desc: 'nobody lends money.', apps: [], blocks: [] },
     { id: 'farming', name: 'Growing things', desc: 'nothing to plant at home.', apps: [], blocks: [] },

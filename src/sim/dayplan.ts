@@ -26,6 +26,10 @@ import { saveSeed } from './relations.js';
 import { ties } from './living.js';
 import { npcCareer, npcPath, setNpcPath, pathTo, trackOf } from './work.js';
 import { npcRank } from './longlife.js';
+import { nightPeopleOf } from '../core/nightwork.js';
+/** (night bars) Visits other systems add to the day plan (sim/patrons.ts: Tokyo's regulars at a bar by their `visits`),
+ *  each `(g, w, day, people)` → visits; filled in by them so this file needn't load them. */
+export const planVisits: ((g: Save, w: WorldDef, day: number, list: Resident[]) => { avatar: string; from: number; to: number; place: string; why: string }[])[] = [];
 import { homeIdAt, visSig } from './visitors.js';
 
 const H = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
@@ -45,7 +49,9 @@ export function exampleOf(w: WorldDef, r: Resident): ExampleCharacter | null {
     const ex = (tag ? w.cast.examples.find(e => exampleTag(w, e) === tag) : undefined) ?? w.cast.examples.find(e => e.name === r.name)
         // (adult industry) a job-only performer on a set is no example of the world's, but her roster entry has the same
         // shape (her outfits, `wear` and its `from`), so what she wears follows the same rules
-        ?? (r.onset ? (w.industry?.roster ?? []).find(p => p.name === r.name) : undefined) ?? null;
+        ?? (r.onset ? (w.industry?.roster ?? []).find(p => p.name === r.name) : undefined)
+        // (night bars) someone who exists only at a bar: her entry in that bar job's night, the same shape
+        ?? (r.onset?.bar ? nightPeopleOf(w, r.onset.bar).find(p => p.name === r.name) : undefined) ?? null;
     m.set(k, ex);
     return ex;
 }
@@ -509,6 +515,10 @@ function fill(g: Save, w: WorldDef, day: number, st: Stamp, m: Map<string, Slot[
     // couples going out (E29)
     if (systemOn(w, 'relations') && systemOn(w, 'romance')) for (const d of datesOn(g, w, day, st, busy, workClash)) for (const [a, b] of [[d.a, d.b], [d.b, d.a]])
         add(a, { from: d.from, to: d.to, place: d.place, kind: 'date', why: d.casual ? 'spending the evening with' : 'out on a date with', with: [b], partner: b, secret: d.secret });
+    // (night bars) Tokyo's regulars at a bar on the nights their `visits` give, while the bars play (sim/patrons.ts):
+    // never over a shift or anything planned already
+    for (const v of planVisits.flatMap(f => f(g, w, day, st.list))) if (!busy(v.avatar, v.from, v.to) && !workClash(v.avatar, v.from, v.to, v.place))
+        add(v.avatar, { from: v.from, to: v.to, place: v.place, kind: 'outing', why: v.why, with: [] });
     // the one event or festival someone with free time goes to, when it says who comes (E23)
     for (const p of st.list) { const o = outingOn(g, w, p, day, st, busy); if (o) add(p.avatar, o); }
 }
