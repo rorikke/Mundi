@@ -193,9 +193,23 @@ export function busyness(g: Save, day: number): number {
 export const nightScores: ((g: Save, w: WorldDef, bar: string, month: number) => number)[] = [
     (g, _w, bar, month) => { const p = peekBar(g, bar)?.pts; return p?.month === month ? p.n : 0; },
 ];
-const H = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
-// A typical night's points for someone on the board (your own come to about this on a fair night).
-const NIGHT_PTS = 22;
+// (FNV-1a, then a final mix: keys that differ only at the end, a colleague's name, would otherwise come out nearly equal)
+const H = (s: string) => {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+};
+// A typical night's points for someone on the board: about what your own plain night comes to (patrons, walk-ins, the
+// earning lines), so plain shifts put you mid-table and event nights, requests and loyal regulars lift you to the top.
+const NIGHT_PTS = 45;
+// The nights a colleague works in a month: as many as the bar's job asks of you (its days a week; a list of weekdays
+// counts its days), over the month's own length (a third of a season, sim/industry.ts), not a four-week month.
+function monthNights(g: Save, o: Occupation | undefined): number {
+    const d = o ? trackOf(g, o).schedule?.days : undefined;
+    const perWeek = Array.isArray(d) ? d.length : typeof d === 'number' ? d : 4;
+    return (Math.max(1, Math.min(7, perWeek)) / 7) * monthDays(g);
+}
 /** The bar's mentor and its other staff of the world's people: whoever holds the bar's job (by rank, highest first). */
 const staffOf = (g: Save, w: WorldDef, bar: string): Resident[] => {
     const o = (w.occupations ?? []).find(x => x.id === bar);
@@ -207,7 +221,7 @@ export function boardFor(g: Save, w: WorldDef, bar: string, month: number): { mo
     const o = (w.occupations ?? []).find(x => x.id === bar);
     const night = o ? (nightDefOf(g, o) ?? o.night) : null;
     const md = monthDays(g), into = clamp(month === monthOf(g) ? ((g.day - 1) % md) + 1 : md, 1, md) / md;
-    const nights = 16 * into;   // about four nights a week
+    const nights = monthNights(g, o) * into;
     const rows: { who: string; score: number }[] = [{ who: 'you', score: nightScores.reduce((a, f) => a + (f(g, w, bar, month) || 0), 0) }];
     for (const name of night?.board?.names ?? []) rows.push({ who: name, score: Math.round(NIGHT_PTS * nights * (0.45 + 0.8 * H(`${g.world}|board|${bar}|${month}|${name}`))) });
     for (const r of staffOf(g, w, bar)) rows.push({ who: r.name, score: Math.round(NIGHT_PTS * nights * (0.9 + 0.12 * npcRank(g, r.avatar) + 0.3 * H(`${g.world}|board|${bar}|${month}|${r.avatar}`))) });
