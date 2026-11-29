@@ -24,6 +24,7 @@ point of view, and grows as new ones arrive.
 - [A photographer's life](#a-photographers-life)
 - [The adult industry](#the-adult-industry)
 - [Dressing for the place](#dressing-for-the-place)
+- [Your day: sleep, naps and waiting](#your-day-sleep-naps-and-waiting)
 - [The phone](#the-phone)
 - [In the scene](#in-the-scene)
 - [The World creator and the new game](#the-world-creator-and-the-new-game)
@@ -205,6 +206,14 @@ Steps and goals also earn **life points**, which you spend in a small shop.
   and what the current step still needs ("Meals cooked 6/15", "Cooking 3/5", "Held 3 of 14 days"). Below it, a few
   **suggested** goals (the ones made for your start first), then **every goal** in nine groups: Fortune, Career, Love,
   Social, Knowledge, Creativity, Food, Health and Explorer. Tap a goal to see all its steps and what each gives.
+- **Starter goals.** A new game suggests *Finding your feet* first: a short goal that shows how the game goes (a meal
+  with your needs above 40, four places and a day out, someone new and time together, a shift or something bought),
+  for 5 mood and 50 life points a step and 100 more at the end, with no perk. Tokyo follows it with *First week in
+  Tokyo*: cross with the crowd at the Scramble Crossing, photo-booth stickers, a prayer and a fortune at a shrine, the
+  run for the last train and a city event, for the temple charm and enough points for an omamori or a daruma. Starter
+  goals are offered until you finish a goal that isn't one, and don't count toward *five goals finished*.
+- **Steps say what they want:** *Every place* names one place you haven't been to yet, with its map (another one each
+  day), and a step asking for one of several things lists them ("A Compact camera or a Film camera… of your own").
 - **Picking one.** With no goal followed, the app shows a badge and the game tells you once. Nothing is ever blocked:
   it's a guide, not a quest.
 - **Switching loses nothing.** Pick another goal any time; the one you leave is paused, keeping its finished steps and
@@ -231,12 +240,12 @@ Steps and goals also earn **life points**, which you spend in a small shop.
 
 ### The goals
 
-Every world has the same general goals where they fit: *Get rich*, *A place of your own*, *Top of the career*, *Hard
+Every world has the same general goals where they fit: the starter *Finding your feet*, *Get rich*, *A place of your own*, *Top of the career*, *Hard
 worker*, *Jack of all trades*, *Find love*, *Free spirit*, *Social butterfly*, *Best friends*, *Party host*, *Lifelong
 learner*, *Home chef*, *Athlete*, *Artist*, *Regular*, *Explorer*, *Collector*, *Balanced life*, and with their systems
 on *Mentor*, *A family of your own*, *A good name* and *Your own business*.
 
-**Tokyo** has twenty-one of its own: *Make it in Tokyo*, *Nihongo jōzu* (for those still learning Japanese), *Hijiri
+**Tokyo** has twenty-two of its own: the starter *First week in Tokyo*, *Make it in Tokyo*, *Nihongo jōzu* (for those still learning Japanese), *Hijiri
 graduate* (for the university student start), *Bookworm*,
 *Strategist*, *Idol dream*, *The Shimokita sound*, *Up the corporate ladder*, *Founder*, *Taste of Tokyo*, *After the last
 train*, *Seasons of Japan*, *Akiba legend*, *Doujin artist*, *Hot springs and getaways*, *Old Tokyo heart*, *Karaoke king
@@ -326,7 +335,8 @@ Collector of the night once its room is built.
 
 - **The World creator** has a **Goals & rewards** tab: turn general goals and items off, rename or re-price them, and
   write your world's own goals (steps as conditions, checked as you type, with quick-add buttons for the common ones),
-  perks (held inside limits so a custom perk can't break the game) and shop items.
+  perks (held inside limits so a custom perk can't break the game) and shop items. A goal can be marked as a starter
+  and say what finishing it gives (a keepsake, mood, money, life points).
 - **Your existing games** keep what they had: an old life goal you were following or had finished carries over, and a
   finished one gives you its perk.
 
@@ -714,7 +724,16 @@ Picture field in the World creator; an item without one shows its emoji as befor
 - **Ten categories**, each a tab: Home & furniture, Kitchen, Tech, Hobbies & instruments, Fashion & accessories,
   Vehicles, Luxury, Wellness & services, Gifts to give, and (with adult content on) Adult. A **Here** tab shows what the
   place you're at sells, and **Yours** what you have, with the days or uses left.
-- **Most things come online**, delivered. Some are sold only at their places, while they're open: knives at the Tsukiji
+- **Most things come online**, delivered: an order arrives the next morning, something big a day or two later (the
+  futon, desk, sofa bed, aquarium, bookshelf and wine fridge two days, the barre three), and a service starts at once.
+  Yours lists what's on its way. A store hands over what you buy on the spot.
+- **Some things you buy in person,** the ones you'd try on, sit in, play or pick first: the mirrorless camera and the
+  pro zoom, the pro laptop, the drone, the electric guitar and the stage piano, the pen display, the espresso machine,
+  the hinoki bed, the reading chair, the good suit, the boots, the designer sunglasses, the e-bike, both watches and
+  the massage chair.
+- **Store sales.** Some weeks a store puts one kind of thing on sale for three days, 10 to 20% off at the store only:
+  the Shop's **On sale** tab lists them, and the store's banner and its *Shop here* say so.
+- **Some are sold only at their places**, while they're open: knives at the Tsukiji
   market, vintage guitars and the film camera at Second Bloom, watches, cars and the tailor's suits on Ginza Chūō-dōri,
   the finest furniture and lacquer at Tsubakiya, a shamisen, a yukata and bonsai at Sensō-ji, the spa day at Omotesandō or in
   Hakone. A place that sells shows "Shop here" in its things to do.
@@ -1035,6 +1054,12 @@ for each thing as it happens, and shows how much of the city you've seen: a firs
 - **Storylines** that came to their end, whichever way: the plaque says how. A good ending gets a gold frame (never
   needed for 100%); one left to its last chances says you weren't there. A storyline shows only its person's name until
   you know its secret.
+- **Storylines still going** say where they stand. One that hasn't begun says how it can (after you've met its
+  person: the friendship, job or other thing it still waits for, never its secret or an ending). One under way says
+  which part it's at, how to learn what's going on until you know, what moves it on (time, a season, something of
+  yours) or that it's decided next time you're with them, and once you know, what would help it end well. In the
+  Storylines group, *Person* (a menu with everyone's portrait) narrows it to someone you've met, and *Under way only*
+  to the storylines that have begun.
 - **Festivals** and **city events** you were at, each with its emoji and when to go.
 - **Districts**: every street story of a district that can still happen, and every place in it. Stories tied to a
   business or a job belong to those, not here, and a story that can't happen any more (its person is gone, or it hung
@@ -1595,6 +1620,26 @@ World makers set a place's, a thing to do's, a street story's, a festival's or a
 the World creator, and on a person their outfits' kind, level and words for the AI. The new system *Outfits for the
 place* can be turned off: then nobody changes. Older games and worlds without outfits play as before.
 
+## Your day: sleep, naps and waiting
+
+- **Energy drains while you're awake** (4 an hour, nothing asleep or on a trip), and **time passes as you talk**: each
+  message is 2 to 5 minutes by its length (an action's own line, such as `*go for a run*`, adds nothing on top of the
+  action).
+- **Sleep lasts as long as you need.** In bed by the evening, you wake at 7:00; later (after midnight, or by day) you
+  sleep until you're rested, and a shorter night gives back its share of energy. Sleep wakes you in time to set off for
+  your shift, a class on a schedule or a city event you said you'd go to, and the Sleep button says when ("Wake at 9:25
+  for class"); in bed less than half an hour before you'd have to leave, the night isn't cut.
+- **A nap at home**, once a day from 9:00 to 20:00 when you're tired: an hour and a half asleep in your room for 30
+  energy, ending in time for a plan.
+- **A day ends at bedtime.** Going to bed after midnight ends the day you stayed up, with its diary entry and how it
+  went with everyone; each entry covers one bedtime to the next.
+- **Wait and go.** The clock's *Let time pass?* can wait until it's time to leave for your shift or a class (the trip
+  taken off, or until it starts when you're there), and so can the Calendar's shifts and classes; a wait past one
+  says you'd miss it.
+- **Needs give you time.** An empty need gives you an hour before the warning, passing out or a crisis's clock, and a
+  shift, a night's sleep or a long wait never ends in it: the hour starts when it's over. Hovering over a need shows
+  what it does to you right now ("-2 on dice rolls", "A crisis in 4 h").
+
 ## The phone
 
 The phone is bigger and has no frame. **Unfold** (in the status bar, beside the time and Close) doubles its width:
@@ -1629,11 +1674,21 @@ the home screen.
 - **Unfolded, more apps sit like Messages:** the Shop (your money and its tabs on the left, the tab's things side by
   side on the right), the Profile, Jobs, Homes, Spark, Goals, Collection and Lens each show their list or tabs beside
   what's open.
+- **On either side.** A button next to Unfold moves the phone to the left of the screen (remembered like Unfold): the
+  dialogue box makes room on the right, and the closed phone peeks up from the bottom left.
+- **Notices and cards take turns.** When several things come at once one waits for the other: an event at work before
+  closing time, the diary and the day's recap before the new day, a fight or an arrest before anything. Cards that ask
+  something wait while a dialog is open, a click closes a notice, and three show at a time with the rest behind
+  *Close all*.
 
 ## In the scene
 
 - **See the scene:** an eye left of Map and the menu hides the interface, as in a visual novel, leaving only the place
   and the people in it. A click anywhere or any key brings it back (on a phone, it's in the menu).
+- **Dressing back:** someone naked, half-undressed or in underwear can put back on anything they wore earlier in the
+  scene; an outfit they didn't wear still needs a place to change.
+- **One button per event:** a city event that a place's own thing to do covers (Wave TV's taping, the tuna auction…)
+  shows only that, and doing it counts as going.
 - **Back into the scene:** on the map, clicking the place you're in (under the clock) takes you back into its scene.
 
 ## The World creator and the new game

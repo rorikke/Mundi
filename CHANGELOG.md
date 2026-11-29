@@ -1,5 +1,71 @@
 # Changelog
 
+## 1.3.0 · 2026-11-29
+
+Days that fit around your plans, a gentler first week, shopping that sends you to the stores, storylines that say
+where they stand, and the world's people keeping their jobs. **Your saves move to format 11**: anyone a friend's
+dilemma had moved out of their job goes back to it (a backup is kept when someone moves).
+
+### Your day, around your plans
+
+- **Sleep lasts as long as you need.** In bed by the evening, you wake at 7:00; later than that, you sleep until
+  you're rested, and a shorter night gives back its share. Sleep wakes you in time to set off for your shift, a class or
+  a city event you said you'd go to, and the Sleep button says when ("Wake at 9:25 for class").
+- **A nap at home,** once a day from 9:00 to 20:00 when you're tired: an hour and a half for 30 energy, cut short for a
+  plan.
+- **Going to bed after midnight ends the day you stayed up,** with its diary entry and how it went with everyone; each
+  entry runs from one bedtime to the next.
+- **Wait and go.** The clock's *Let time pass?* and the Calendar's shifts and classes can wait until it's time to
+  leave, then take you there as it starts; a wait past one says you'd miss it.
+- **Needs give you time.** An empty need gives you an hour before anything happens, and a shift, a night's sleep or a
+  long wait never ends in one: the hour starts when it's over. Hovering over a need says what it does to you right now.
+
+### A first week to find your feet
+
+- **Starter goals.** A new game suggests *Finding your feet* first, a short goal that shows how the game goes (a meal,
+  a few places and a day out, someone new, a shift or something bought), and Tokyo follows it with *First week in
+  Tokyo*: the Scramble Crossing, a photo booth, a shrine, the last train and a city event.
+- **Two rewards for good:** *One more interest* (1,000 life points) and *A second life goal* (3,000), to follow two
+  goals at once.
+- **Goals name what they ask:** *Every place* names one place you haven't been to yet, and a step asking for one of
+  several things lists them.
+- **World makers** can mark a goal as a starter and say what finishing it gives.
+
+### Shopping in person
+
+- **Orders take time, stores don't.** What you order on the phone arrives the next morning (something big a day or two
+  later), while a store hands it over on the spot; Yours shows what's on its way.
+- **17 more of Tokyo's things are sold only in stores,** the ones you'd try on, sit in or play first: the good camera,
+  the guitar, the suit, the watches, the massage chair…
+- **Store sales.** Some weeks a store puts one kind of thing 10 to 20% off for three days, in person only, in the
+  Shop's new *On sale* tab.
+
+### Storylines you can follow
+
+- **The Collection says where each storyline stands:** how one can begin (what it still waits for, never its secret),
+  which part one under way is at and what moves it on, and once you know its secret, what would help it end well.
+  *Person* narrows it to someone you've met, and *Under way only* to the storylines that have begun.
+
+### People
+
+- **The world's people keep their jobs:** a friend's dilemma no longer takes someone from theirs, and someone going back
+  to an old job keeps their rank there.
+- **Fewer, better-timed asks.** Nobody sends you more than one invitation a day, or asks you out while you already have
+  a plan together, and someone you turned down (for being a couple, or anything else) waits a week, longer after each
+  no.
+- **Dressing back:** someone who undressed in a scene can put back on anything they wore earlier in it.
+
+### The screen
+
+- **The phone can sit on the left** (a button next to Unfold), and peeks up from the bottom left when closed.
+- **Notices and cards take turns:** an event at work comes before closing time, the diary before the new day, cards
+  that ask something wait while a dialog is open, and three notices show at a time, with *Close all*.
+- A city event that a place's own thing to do covers shows one button, a course shows what it would do to your levels
+  (Japanese 5 → 6), and a line you're typing survives the screen redrawing.
+- Fixes: legends in the medieval world travel and grow by chance again, and an action's own line no longer adds
+  talking time.
+- Everything new in Portuguese and Spanish.
+
 ## 1.2.1 · 2026-11-25
 
 Small changes after 1.2.0: days that tire you, places that close their doors, time that passes as you talk, a Today

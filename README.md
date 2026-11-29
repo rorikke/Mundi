@@ -40,7 +40,7 @@ engine keeps the clock, the money and the feelings around them.</sub></p>
 <p align="center"><img src="docs/readme/map.jpg" alt="The map of Tokyo, by day on the left and by night on the right"></p>
 
 Eight districts, from Shibuya and Shinjuku to Asakusa, Akihabara and Odaiba, plus Yokohama and Hakone for a day
-away. You get around by train: trips take real time, and the last train really is the last one. Shops open and close,
+away. You get around by train: trips take real time, and the last train really is the last one. Shops open and close (and hold their sales),
 people go to work and come home, and you get tired, hungry and behind on rent.
 
 <p align="center"><img src="docs/readme/day.jpg" alt="The view from the Metropolitan Government Observatory by day, at sunset and at night"></p>
@@ -104,7 +104,7 @@ Starlight, the office at Asahina Trading, the game developers at Mochi Byte Game
 | **Work** | 50 careers with ranks, shifts and days off. Interviews are earned with skills and the right traits. Ramen cook, nurse, animator, idol, rickshaw puller, streamer… |
 | **Skills** | 16 skills that level up from practice, courses and the people around you. A friend can teach you, or you trade: your English for their Japanese. |
 | **Study** | Courses on a timetable, or Hijiri University: terms, coursework, grades, a GPA and a scholarship you can lose. |
-| **Goals** | 38 life goals, from *make it in Tokyo* to *find love*, each with a perk for good, and life points for a small rewards shop. A storyline that ended badly can even get a second chance. |
+| **Goals** | 40 life goals, from your *first week in Tokyo* to *find love*, each with a perk for good, and life points for a small rewards shop. A storyline that ended badly can even get a second chance. |
 
 ## The long game
 
@@ -156,7 +156,7 @@ are cards, you are a persona, the world's lore is a lorebook, and **a save is a 
   free text never sets money, time or feelings.
 - **A visual-novel scene.** Say, Do, Story or See, `@` to choose who answers, a color for each speaker, and an eye to
   hide the interface and just look.
-- **A phone** that unfolds to twice its width: Messages, People, Work (Jobs, Campus, Business), Lens, Money, Homes,
+- **A phone** that unfolds to twice its width, on either side of the screen: Messages, People, Work (Jobs, Campus, Business), Lens, Money, Homes,
   a Calendar that can wait until it's time to go, Goals, Collection, and Spark, a dating app with real profiles.
 
 <p align="center">

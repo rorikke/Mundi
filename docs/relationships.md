@@ -108,9 +108,11 @@ Characters don't wait for you to drive every relationship.
   bothers them.
 - **They ask you.** Someone who would say yes if you asked may ask you instead: to be a couple, to keep it casual, to
   marry, about having a baby, or to stay the night. Answer in your own words; the game understands your reply and it
-  counts exactly as if you had asked.
+  counts exactly as if you had asked. Turn them down and they hold back a week, longer after each no, and the story
+  is told it's settled.
 - **They text you.** Someone with a crush may text you a date. A casual partner may ask you over tonight. Accept,
-  decline, or say "not yet".
+  decline, or say "not yet". Nobody sends more than one invitation a day (after you decline, the next waits a day
+  more), or asks you out again while you already have a plan together.
 - **Warning signs.** A partner you haven't seen in days texts that they miss you. If things keep getting worse, they
   write that you need to talk, and bring it up when you meet, before they end it. A good scene together turns it
   around.

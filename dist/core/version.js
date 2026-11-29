@@ -1,8 +1,17 @@
 // The version of Mundi (the same as manifest.json: a test checks it) and what each version brought.
-export const VERSION = '1.2.1';
+export const VERSION = '1.3.0';
 // Newest first. The first one is what the window shows after an update; a small release can have none of its own
 // (1.1.1), and then the window doesn't open for it.
 export const CHANGELOG = [
+    { v: '1.3.0', title: 'Days that fit your plans, and a first week in Tokyo', items: [
+            ['clock', "You sleep until you're rested and wake in time for your shift or class, nap at home, and the clock or the Calendar can wait until it's time to go."],
+            ['star', "Finding your feet, and in Tokyo First week in Tokyo: short goals that show how the game goes. Two new rewards: one more interest, and two life goals at once."],
+            ['store', "Phone orders arrive the next morning, some things are sold only in stores, and stores hold sales some weeks."],
+            ['book', "The Collection says how each storyline can begin, where it stands and what would help it end well."],
+            ['users', "The world's people keep their jobs, ask you out at most once a day, and give a no some time."],
+            ['phone', "The phone can sit on the left, and notices and cards take turns instead of piling up."],
+            ['globe', "Everything new is in Portuguese and Spanish, and your games open as they were (anyone a dilemma moved out of their job goes back to it, with a backup kept in the save)."],
+        ] },
     { v: '1.2.0', title: 'Behind the camera, and Tokyo in pictures', items: [
             ['film', "With adult content on, the adult video job is a career of titles: offers and contracts in the new Take app, shoot days, releases, weekly sales and a chart, directing, and a label of your own."],
             ['users', "Naomi Reid-Kagami and Kurobara Visual's set in Nakano, ten actresses and two actors of the industry, fame, and what everyone thinks of your work."],
