@@ -75652,10 +75652,65 @@
     }
    },
    {
+    "id": "tk_pointshoot",
+    "name": "Point and shoot",
+    "icon": "📸",
+    "category": "creativity",
+    "needs": [
+     "photography",
+     "shop",
+     "hobbies"
+    ],
+    "desc": "A first camera, a few small gigs and a Ginza gallerist who keeps your prints.",
+    "steps": [
+     {
+      "name": "A camera of your own, and Photography 2",
+      "when": "owns: te_compact_cam or te_film_cam or te_mirrorless or te_fullframe or te_phone; skill: photography 2",
+      "reward": {
+       "mood": 6
+      }
+     },
+     {
+      "name": "Three gigs delivered",
+      "when": "photos: 3",
+      "reward": {
+       "mood": 6
+      }
+     },
+     {
+      "name": "Getting noticed, and Photography 4",
+      "when": "photorep: 20; skill: photography 4",
+      "reward": {
+       "mood": 6
+      }
+     },
+     {
+      "name": "A gallerist keeps your prints",
+      "when": "holds: gk_gallery_card",
+      "reward": {
+       "mood": 10,
+       "keepsake": "gk_photo_zine"
+      }
+     }
+    ],
+    "perk": {
+     "name": "A good eye",
+     "desc": "Photography trains 15% faster.",
+     "effects": [
+      {
+       "kind": "learn",
+       "target": "photography",
+       "value": 0.15
+      }
+     ]
+    }
+   },
+   {
     "id": "tk_photographer",
     "name": "Through the lens",
     "icon": "📷",
     "category": "creativity",
+    "offer": "goal: tk_pointshoot",
     "needs": [
      "jobs",
      "photography",
@@ -75665,8 +75720,8 @@
     "desc": "From carrying Erika's cases to a photobook with your name on it.",
     "steps": [
      {
-      "name": "A camera, an eye and a job at Studio MIZU",
-      "when": "owns: te_compact_cam or te_film_cam or te_mirrorless or te_fullframe or te_phone; skill: photography 5; job: photographer",
+      "name": "Hired at Studio MIZU, and Photography 5",
+      "when": "job: photographer; skill: photography 5",
       "reward": {
        "mood": 6
       }
