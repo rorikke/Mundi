@@ -13,12 +13,15 @@ const clean = (t) => String(t ?? '').replace(/<(think|thinking|reasoning)>[\s\S]
 export const dayStart = (g) => { const d = g.dayStart ?? 0; return d <= chat().length ? d : 0; };
 export const markDayStart = (g) => { g.dayStart = chat().length; };
 const closedOf = (g) => g.dayClosed;
-/** The day before, when a night begun now ends it; else null. */
+/** The day before, when no night has ended it yet (the next sleep that stays within today ends it); else null. */
 export function lateDay(g, w) {
     const d = g.day - 1, c = closedOf(g);
-    if (g.minutes >= w.sleep.until || d < w.time.startDay)
+    if (d < w.time.startDay || diaryEntries(g)[d])
         return null;
-    return (c && c.day >= d) || diaryEntries(g)[d] ? null : d;
+    // a save from before nights were remembered: only in the small hours, as nothing tells a night at work from a nap
+    if (!c)
+        return g.minutes < w.sleep.until ? d : null;
+    return c.day >= d ? null : d;
 }
 /** A night ended `day`; `at`: when you went to bed (absolute minutes). */
 export const closeDay = (g, day, at) => { g.dayClosed = { day, at }; };

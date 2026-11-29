@@ -637,8 +637,8 @@ async function goTo(loc: string) {
 const innHere = (g: Save, w: WorldDef, away: boolean) => (g.player.loc !== playerHomeId && !away ? sleepHere(g, w) : null);
 // How long you sleep is sim/stays.ts's `sleepPlan` (the morning, or until you're rested), and a night shorter than a
 // full one rests you in proportion. `wakeAt`: wake up at that moment (absolute minutes) at the latest ("Sleep until
-// the party"); the day goes on unless a new one began (no diary then). A night begun after midnight ends the day
-// before (sim/diary.ts `lateDay`), unless a night already ended it.
+// the party"); the day goes on unless a new one began (no diary then). Up past midnight with no night yet (out late, a
+// night at work), a sleep within the day ends the day before (sim/diary.ts `lateDay`).
 // `nap`: the day's nap at home (sim/stays.ts), which rests you by its own rule.
 export const sleepUntil = (wakeAt: number) => sleep(wakeAt);
 async function sleep(wakeAt?: number, nap = false) {
@@ -654,12 +654,12 @@ async function sleep(wakeAt?: number, nap = false) {
     const mins = wakeAt !== undefined ? Math.max(0, Math.min(night, wakeAt - nowAbs(g))) : night;
     const part = Math.min(1, mins / FULL_NIGHT);   // how much of a full night's rest
     const at = g.player.loc;
-    const late = nap ? null : lateDay(g, w);   // in bed after midnight: this night ends the day before
-    const dayEnded = late ?? g.day;
+    const bedDay = g.day;
+    const late = nap ? null : lateDay(g, w);   // up past midnight with no night yet: a sleep within today ends the day before
     const judged = await endVisit(g, w);
     const bed = nowAbs(g);
     // before the night: a change after midnight starts a new day (after midnight already, the day so far is what's left)
-    const start = daySnapshot(g, dayEnded) ?? (late !== null ? daySnapshot(g, g.day) : null);
+    const startBed = daySnapshot(g, bedDay), startLate = late !== null ? daySnapshot(g, late) ?? startBed : null;
     beforeSleep(g).forEach(m => toast(m, 'info'));
     g.asleep = true;
     const msgs = advance(g, w, mins);
@@ -676,7 +676,10 @@ async function sleep(wakeAt?: number, nap = false) {
     await syncScene();
     lifeSound('sleep');
     if (isScenario(w)) state.view = 'scene';   // Home: you wake up where you were
-    if (g.day === dayEnded) { showTransition(nap ? 'After a nap' : 'Rested', `${weekday(g.day)} · ${hm(g.minutes)}`, 'night'); notify(); return; }   // a nap: the same day goes on
+    // a night past midnight ends the day you went to bed; one within the day ends the day before, if it's still open
+    const crossed = g.day !== bedDay, closesLate = !crossed && late !== null;
+    if (!crossed && !closesLate) { showTransition(nap ? 'After a nap' : 'Rested', `${weekday(g.day)} · ${hm(g.minutes)}`, 'night'); notify(); return; }   // a nap: the same day goes on
+    const dayEnded = crossed ? bedDay : late!, start = crossed ? startBed : startLate;
     const span = daySpan(g, dayEnded, bed);
     closeDay(g, dayEnded, bed);
     showTransition(`Day ${g.day}`, weekday(g.day), 'night');
@@ -684,7 +687,7 @@ async function sleep(wakeAt?: number, nap = false) {
     // the day becomes a diary entry (one AI call), while the night passes on screen; then how the day went with
     // everyone (every source of the day, with the reasons the scene verdicts gave)
     const recap = (ok: boolean) => judged.done.then(v => dayChanges(g, start, v)).catch(() => dayChanges(g, start, null))
-        .then(changes => { if (late !== null) restartDay(g); return changes; })
+        .then(changes => { if (closesLate) restartDay(g); return changes; })
         .then(changes => (ok ? diaryReady(dayEnded, changes, true) : changes.length ? (diaryReady(dayEnded, [], false), showDayRecap(dayEnded, changes)) : diaryReady(dayEnded, [], false)));
     if (diaryOn() && systemOn(w, 'diary')) {
         setTimeout(() => diaryWaiting(dayEnded), 2600);   // after the night: "writing your diary…" until it is done

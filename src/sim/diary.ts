@@ -17,17 +17,19 @@ export const dayStart = (g: Save) => { const d = (g as any).dayStart ?? 0; retur
 export const markDayStart = (g: Save) => { (g as any).dayStart = chat().length; };
 
 /* ---------- which day a night ends ---------- */
-// A night begun before midnight ends that day. Staying up past midnight is still the same evening: a night begun in
-// the small hours (before the usual waking hour) ends the day before, unless a night already ended it. Each night
-// remembers the day it ended and the bedtime, and a day's entry covers from the bedtime before to its own, so the
-// hours after midnight go with the evening they belong to.
+// A night that goes past midnight ends the day you went to bed. Staying up past midnight is still the same day: once
+// midnight has passed with no night to end the day before, your next sleep (not a nap) ends it, in the small hours
+// or the next morning after a night at work. Each night remembers the day it ended and the bedtime, and a day's entry
+// covers from the bedtime before to its own, so the hours after midnight go with the evening they belong to.
 interface Closed { day: number; at: number }
 const closedOf = (g: Save) => (g as any).dayClosed as Closed | undefined;
-/** The day before, when a night begun now ends it; else null. */
+/** The day before, when no night has ended it yet (the next sleep that stays within today ends it); else null. */
 export function lateDay(g: Save, w: WorldDef): number | null {
     const d = g.day - 1, c = closedOf(g);
-    if (g.minutes >= w.sleep.until || d < w.time.startDay) return null;
-    return (c && c.day >= d) || diaryEntries(g)[d] ? null : d;
+    if (d < w.time.startDay || diaryEntries(g)[d]) return null;
+    // a save from before nights were remembered: only in the small hours, as nothing tells a night at work from a nap
+    if (!c) return g.minutes < w.sleep.until ? d : null;
+    return c.day >= d ? null : d;
 }
 /** A night ended `day`; `at`: when you went to bed (absolute minutes). */
 export const closeDay = (g: Save, day: number, at: number) => { (g as any).dayClosed = { day, at } as Closed; };
