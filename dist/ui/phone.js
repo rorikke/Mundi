@@ -59,6 +59,8 @@ import { pickFile } from './cropper.js';
 // (adult industry) after the screens above, which have loaded the industry's modules: the order modules load in stays
 import { takeApp, takeBadge, seeTake, takeBack, takeNewsHtml } from './takeui.js';
 import { titleFee, offersAWeek } from '../sim/titles.js';
+// (night bars) the Tonight panel in Jobs, after the industry's screens: it reads only modules already loaded above
+import { tonightHtml, tonightBadge, seeTonight } from './tonight.js';
 import { directing } from '../sim/industry.js';
 import { openHelp } from './help.js';
 import { ACT, INPUT } from './reg.js';
@@ -263,6 +265,8 @@ function openApp(app) {
     }
     if (app === 'take' && g && w && seeTake(g, w))
         saveGame(); // (its offers and releases seen: the badge goes)
+    if (app === 'jobs' && g && w && seeTonight(g, w))
+        saveGame(); // (night bars: the requests offered seen)
     // a new shuffle of Spark, and the newest match that came while you were away (its "It's a match!")
     if (app === 'dating' && g) {
         const d = dating(g);
@@ -290,7 +294,7 @@ function pairHtml(g, w, list) {
 }
 const isOpenRow = (avatar) => (P.app === 'thread' || P.app === 'person') && P.who === avatar;
 // An app's badge: unread messages, plans to answer, bills due (where they're paid), something to do in Campus,
-// Business, Lens or Take, a life goal to pick, a path to choose at your job. A number, '!' or nothing.
+// Business, Lens or Take, a life goal to pick, a path to choose at your job, a request at your bar (the night bars). A number, '!' or nothing.
 function badgeOf(g, w, a) {
     if (a === 'messages')
         return Object.values(social(g).unread).reduce((x, y) => x + y, 0) || '';
@@ -304,7 +308,9 @@ function badgeOf(g, w, a) {
         const o = myJob(g, w);
         if (o && pendingBranch(g, o))
             return '!';
-    } // a path to choose at your job
+        if (tonightBadge(g, w))
+            return '!';
+    } // a path to choose at your job, a bar's request not seen
     return '';
 }
 // The badge of a tile on the home screen (or a ribbon of the journal): its app's, or for a section, the first of its apps'.
@@ -684,7 +690,7 @@ function jobsApp(g, w) {
             ${jobCourseHtml(g, w, mine.id)}
             ${likes(g, mine).length ? `<small>Your traits help: ${esc(likes(g, mine).join(', '))}</small>` : ''}
             <button class="mu-danger" data-act="ph-quit">Quit</button></section>
-            ${workWeekHtml(g, w)}${coworkersHtml(g, w, mine)}` : '');
+            ${tonightHtml(g, w)}${workWeekHtml(g, w)}${coworkersHtml(g, w, mine)}` : '');
     // an opening, all it says, with Apply
     const card = (job) => {
         const o = trackOf(g, job), picks = needsPick(g, job) ? openTracks(g, w, job) : [], fee = feeOf(g, w, job), days = waitDays(g, job), byTitle = bookedJob(g, w, job);

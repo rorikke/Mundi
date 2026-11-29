@@ -49,13 +49,15 @@ import { myJob, rankOf } from './work.js';
 import { exampleOf } from './dayplan.js';
 import { REP_WORDS } from './standing.js';
 import { haveItem, ownedDefs, catOf, shopItems, SHOP_CATS } from './shop.js';
-import { collectionLink, placeGates, photoLink, industryLink } from './hooks.js';
+import { collectionLink, placeGates, photoLink, industryLink, nightLink } from './hooks.js';
 import { homeWorth, housingOn, ownedHere, ownedHomes, secondHome, toLet, isLet, rentHad } from './housing.js';
 import { sceneAt } from './homerooms.js';
 /** (photography) The photo gigs' keys (sim/photo.ts answers them through `photoLink`), and the kinds `photos:` takes. */
 export const PHOTO_KEYS = ['photorep', 'portfolio', 'contact', 'photobook', 'photos', 'studio', 'freelance'];
 /** (adult industry) The industry's keys (sim/industry.ts and sim/stance.ts answer them through `industryLink`). */
 export const INDUSTRY_KEYS = ['titles', 'chart', 'fame', 'stance', 'seat'];
+/** (night bars) The night bars' keys (sim/nightwork.ts and the files beside it answer them through `nightLink`). */
+export const NIGHT_KEYS = ['ranking', 'loyalty', 'request', 'book'];
 export const PHOTO_DONE = ['wedding', 'festival', 'event', 'magazine', 'portrait', 'stock'];
 export const WHEN_KEYS = ['period', 'weekday', 'weekend', 'season', 'seasonDays', 'weather', 'festival', 'event', 'place', 'zone', 'region',
     'daily', 'regular', 'skill', 'feels', 'onShift', 'present', 'after', 'job', 'start', 'chance', 'clock', 'stayed', 'holds', 'companion',
@@ -63,7 +65,7 @@ export const WHEN_KEYS = ['period', 'weekday', 'weekend', 'season', 'seasonDays'
     'rank', 'track', 'path', 'gender', 'money', 'home', 'partner', 'friends', 'did', 'visited', 'attended', 'secrets', 'helped', 'goal', 'need', 'rep', 'known', 'degree',
     'venture', 'upgrade', 'inrank', 'tenant', 'kept', 'owns', 'had', 'piece', 'museum', 'tier', 'sales', 'dealer', 'dig', 'let', 'rent',
     'fixtures', 'board', 'record', 'photorep', 'portfolio', 'contact', 'photobook', 'photos', 'studio', 'freelance',
-    'titles', 'chart', 'fame', 'stance', 'seat'];
+    'titles', 'chart', 'fame', 'stance', 'seat', 'ranking', 'loyalty', 'request', 'book'];
 /** The levels `feels` and `companion` take: friendship tiers, romance tiers, and couple statuses (each at that level or
  *  closer; a level below Stranger means that bad or worse). */
 export const STATUS_LEVELS = ['casual', 'dating', 'engaged', 'married'];
@@ -217,6 +219,11 @@ function badValue(key, v) {
         case 'fame': return /^\d+$/.test(v) && Number(v) <= 100 ? '' : `"${v}" should be a fame from 0 to 100`;
         case 'stance': return /^\S.*\s+(fine|uneasy|no)$/i.test(v) ? '' : `"${v}" should be a name and fine, uneasy or no, like Naomi fine`;
         case 'seat': return /^(perform|direct|label)$/i.test(v) ? '' : `"${v}" should be perform, direct or label`;
+        // (night bars)
+        case 'ranking': return /^([^\s,;]+\s+)?\d+$/.test(v) ? '' : `"${v}" should be a place on a bar's monthly ranking, or a bar job's id and a place, like girlsbar 3 (in its top 3)`;
+        case 'loyalty': return /^\S.*\s+\d+$/.test(v) && Number(/(\d+)$/.exec(v)[1]) <= 100 ? '' : `"${v}" should be a patron (a name or an id) and a loyalty from 0 to 100, like Juri 60`;
+        case 'request': return /^[^\s,;]+$/.test(v) ? '' : `"${v}" should be a request's id`;
+        case 'book': return /^([^\s,;]+\s+)?\d+$/.test(v) ? '' : `"${v}" should be a number of regulars, or a bar job's id and a number, like smbar 5`;
         default: return ''; // period (a name may have spaces in older worlds), weather, present, onShift
     }
 }
@@ -520,6 +527,10 @@ function holds(g, w, key, v, x) {
         case 'fame':
         case 'stance':
         case 'seat': return industryLink.holds(g, w, key, v); // (adult industry)
+        case 'ranking':
+        case 'loyalty':
+        case 'request':
+        case 'book': return nightLink.holds(g, w, key, v); // (night bars)
         case 'had': return hadHolds(g, w, v);
         case 'piece': return collectionLink.piece(g, w, v);
         case 'museum': return collectionLink.museum(g, w, v);
@@ -1086,6 +1097,8 @@ export function missingWords(g, w, when, place, opts = {}) {
             out.push(c.values.map(v => photoLink.words(g, w, c.key, v)).join(' or '));
         else if (INDUSTRY_KEYS.includes(c.key) && !c.not && c.values.every(v => !!industryLink.words(g, w, c.key, v)))
             out.push(c.values.map(v => industryLink.words(g, w, c.key, v)).join(' or '));
+        else if (NIGHT_KEYS.includes(c.key) && !c.not && c.values.every(v => !!nightLink.words(g, w, c.key, v)))
+            out.push(c.values.map(v => nightLink.words(g, w, c.key, v)).join(' or '));
         else if (c.key === 'venture' && !c.not && c.values.some(v => /^\d+\s|\stier\s+top$|\sdiscoveries\s/i.test(v)))
             out.push(c.values.map(v => ventureWords(g, w, v)).join(' or '));
         else if (!more)
@@ -1166,6 +1179,10 @@ export function endgameWords(g, w, key, v) {
     }
     if (INDUSTRY_KEYS.includes(key)) { // (adult industry)
         const text = industryLink.words(g, w, key, v), have = industryLink.count(g, w, key, v), n = /(\d+)$/.exec(v);
+        return text ? { text: up(now(text)), ...(have !== null && n ? { have, need: Number(n[1]) } : {}) } : null;
+    }
+    if (NIGHT_KEYS.includes(key)) { // (night bars)
+        const text = nightLink.words(g, w, key, v), have = nightLink.count(g, w, key, v), n = /(\d+)$/.exec(v);
         return text ? { text: up(now(text)), ...(have !== null && n ? { have, need: Number(n[1]) } : {}) } : null;
     }
     return null;

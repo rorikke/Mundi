@@ -10,10 +10,13 @@
 // uneasy and uneasy to fine; friendship never moves with a stance, and storylines never read one unless their own
 // condition does (`stance:`). Telling them yourself, first, halves the stance's weight for a season. Nothing here does
 // anything with the `industry` system or adult content off, or in a world without an industry.
+// (night bars) Work at the night bars is a second source (sim/nightlife.ts): its seat `night` has records of its own
+// (`g.nightlife.stance`, the same shape), so learning of one kind of work never means knowing of the other; the
+// functions below take the source (`src`, the industry's by default) and the industry's answers are as before.
 import { nowAbs, residentsOf } from '../core/store.js';
 import { getWorld } from '../core/world.js';
 import { STANCES } from '../core/industry.js';
-import { onDay, onAction, onRelease, onWrap, stanceLink, industryLink, performingLink, engineActions, sceneLines } from './hooks.js';
+import { onDay, onAction, onRelease, onWrap, stanceLink, industryLink, performingLink, engineActions, sceneLines, workSeats } from './hooks.js';
 import { industryOn, peekInd, indOf, outOf, fameOf, fameWords, familyOf, familyLearns, stanceBridge, metPeople, FAME } from './fame.js';
 import { exampleOf } from './dayplan.js';
 import { needsOf, ownStyle } from './intimacy.js';
@@ -29,7 +32,7 @@ import { tallyEvent } from './tally.js';
 /** The numbers (first guesses, tuned by the long run). */
 export const STANCE = {
     /** what a romance gain toward you is multiplied by while a stance applies */
-    gain: { uneasy: 0.6, told: 0.8, no: 0.5, direct: 0.8, label: 0.9 },
+    gain: { uneasy: 0.6, told: 0.8, no: 0.5, direct: 0.8, label: 0.9, night: 0.7, nightTold: 0.85 },
     friend: 30, // telling someone yourself: at friend or more
     soften: 60, // friendship at which a stance softens a step a season
     softMax: 4, // steps (two move no to uneasy, four no to fine)
@@ -38,9 +41,24 @@ export const STANCE = {
     breakup: 15, // the talk's Keep working: romance down as the couple ends (friendship never)
     chartSeen: 0.07, // a week with a title of yours on the chart: each partner who doesn't know sees it (about 1 in 4 a month)
 };
-const recs = (g) => peekInd(g)?.stance;
-const recOf = (g, who) => ((indOf(g).stance ??= {})[who] ??= {});
-const peekRec = (g, who) => recs(g)?.[who];
+/** The source a seat belongs to. */
+export const srcOf = (seat) => (seat === 'night' ? 'night' : 'industry');
+export const peekLife = (g) => g.nightlife;
+export const lifeOf = (g) => (g.nightlife ??= {});
+const recs = (g, src = 'industry') => (src === 'night' ? peekLife(g)?.stance : peekInd(g)?.stance);
+const recOf = (g, who, src = 'industry') => (src === 'night' ? ((lifeOf(g).stance ??= {})[who] ??= {}) : ((indOf(g).stance ??= {})[who] ??= {}));
+const peekRec = (g, who, src = 'industry') => recs(g, src)?.[who];
+/** (tests, screens) Someone's record for a source, without writing. */
+export const stanceRec = (g, who, src = 'industry') => peekRec(g, who, src);
+/** (night bars) What sim/nightlife.ts tells this file: is the bars' source on; the last day you worked a bar shift (a
+ *  promise to stop is broken by one after it); a profile's night stance weighed by the bar you work at. */
+export const nightBridge = { on: () => false, lastDay: () => null, weigh: (_g, _w, _who, s) => s };
+const srcOn = (g, w, src) => (src === 'night' ? !!w && nightBridge.on(g, w) : industryOn(g, w));
+// the words a source's lines and cards use
+const WORK = {
+    industry: { work: 'work in adult video', doing: 'performs', stop: 'stop performing' },
+    night: { work: 'work at the night bars', doing: 'works the night bars', stop: 'stop working the bars' },
+};
 const W = (g) => getWorld(g.world);
 const rank = (s) => STANCES.indexOf(s);
 const atMost = (s, cap) => (rank(s) > rank(cap) ? cap : s);
@@ -71,11 +89,15 @@ export function baseStance(g, w, who, seat = 'perform') {
         return perform;
     if (seat === 'direct')
         return atMost(set?.direct ?? (perform === 'no' ? 'uneasy' : 'fine'), 'uneasy');
+    // (night bars) the bars are a seat of their own: the world's word, else from the profile (sim/nightlife.ts reads
+    // which bar you work at to weigh it)
+    if (seat === 'night')
+        return set?.night ?? nightBridge.weigh(g, w, who, profileStance(g, who));
     return perform === 'no' ? 'uneasy' : 'fine';
 }
 /** Their stance on a seat now, softened (two steps a stance). */
 export function stanceOf(g, w, who, seat = 'perform') {
-    const s = baseStance(g, w, who, seat), soft = Math.min(STANCE.softMax, peekRec(g, who)?.soft ?? 0);
+    const s = baseStance(g, w, who, seat), soft = Math.min(STANCE.softMax, peekRec(g, who, srcOf(seat))?.soft ?? 0);
     return STANCES[Math.max(0, rank(s) - Math.floor(soft / 2))];
 }
 /* ---------- when it applies ---------- */
@@ -92,7 +114,7 @@ export function performingNow(g, w) {
     const since = sincePerformed(g);
     return since === null || since < seasonDays(g);
 }
-/** The seat a stance is about now: performing, else directing, else a label; null with none. */
+/** The industry's seat a stance is about now: performing, else directing, else a label; null with none. */
 export function activeSeat(g, w) {
     if (performingNow(g, w))
         return 'perform';
@@ -102,23 +124,60 @@ export function activeSeat(g, w) {
         return 'label';
     return null;
 }
-/** Do they know of your work? */
-export const knows = (g, who) => !!peekRec(g, who)?.knows;
-/** How their stance applies now (null: it doesn't: they don't know, you hold no seat, or the system or adult is off). */
-export function applied(g, w, who) {
-    if (!industryOn(g, w))
-        return null;
-    const rec = peekRec(g, who);
+// the industry is the first source of work people have a stance on (hooks.ts's workSeats; the night bars add theirs)
+workSeats.unshift({ id: 'industry', on: (g, w) => industryOn(g, w), seat: activeSeat });
+/** The seat a stance is about now, from the first source that's on and holds one (the industry's first); null with
+ *  none, or with every source off. */
+export function seatNow(g, w) {
+    for (const s of workSeats) {
+        if (!s.on(g, w))
+            continue;
+        const seat = s.seat(g, w);
+        if (seat)
+            return seat;
+    }
+    return null;
+}
+/** Is any source of work people have a stance on on (its system and adult content)? */
+export const stancesOn = (g, w) => !!w && workSeats.some(s => s.on(g, w));
+/** Do they know of your work (the industry's; with `src` 'night', the night bars')? */
+export const knows = (g, who, src = 'industry') => !!peekRec(g, who, src)?.knows;
+// How a stance applies for one seat: they know of that source's work (told first within a season weighs half).
+function appliedTo(g, w, who, seat) {
+    const rec = peekRec(g, who, srcOf(seat));
     if (!rec?.knows)
-        return null;
-    const seat = activeSeat(g, w);
-    if (!seat)
         return null;
     const told = rec.told !== undefined && g.day - rec.told < seasonDays(g);
     let stance = stanceOf(g, w, who, seat);
     if (told && stance === 'no')
         stance = 'uneasy';
     return { seat, stance, told };
+}
+/** How their stance applies now (null: it doesn't: they don't know, you hold no seat, or the system or adult is off):
+ *  the first source that's on, holds a seat and whose work they know of (the industry's first). With the industry the
+ *  only source on, as before: its seat, once they know. */
+export function applied(g, w, who) {
+    if (!stancesOn(g, w))
+        return null;
+    for (const s of workSeats) {
+        if (!s.on(g, w))
+            continue;
+        const seat = s.seat(g, w);
+        if (!seat)
+            continue;
+        const a = appliedTo(g, w, who, seat);
+        if (a)
+            return a;
+    }
+    return null;
+}
+/** How their stance on one source's work applies now (null: the source is off or holds no seat, or they don't know). */
+export function appliedFor(g, w, who, src) {
+    if (!w || !srcOn(g, w, src))
+        return null;
+    const s = workSeats.find(x => x.id === src);
+    const seat = s ? s.seat(g, w) : null;
+    return seat && srcOf(seat) === src ? appliedTo(g, w, who, seat) : null;
 }
 /* ---------- the romance hooks ---------- */
 /** What a romance gain toward you is multiplied by (1: nothing in your work slows it). */
@@ -128,14 +187,23 @@ export function stanceGain(g, who) {
         return 1;
     if (a.seat === 'perform')
         return a.stance === 'no' ? STANCE.gain.no : a.told ? STANCE.gain.told : STANCE.gain.uneasy;
+    // (night bars) a weight of its own: lighter than performing when uneasy, as heavy when it's a no
+    if (a.seat === 'night')
+        return a.stance === 'no' ? STANCE.gain.no : a.told ? STANCE.gain.nightTold : STANCE.gain.night;
     return a.seat === 'direct' ? STANCE.gain.direct : STANCE.gain.label;
 }
 /** Words for "not yet": what lifts a deal-breaker (never `ever`: it always lifts). */
 export const NOT_YET_WHEN = 'you\'ve gone a season without performing';
-/** Why they won't start (or move up to) a couple status with you now: a deal-breaker while you perform. */
+/** (night bars) …and for the bars (the seat lapses a month after your last bar shift). */
+export const NOT_YET_NIGHT = 'you\'ve been away from the night bars for a month';
+/** Why they won't start (or move up to) a couple status with you now: a deal-breaker while you perform (night bars:
+ *  or while you work the bars). */
 export function stanceNotYet(g, who) {
-    const a = applied(g, W(g), who);
-    return a && a.seat === 'perform' && a.stance === 'no' ? { ever: false, when: NOT_YET_WHEN } : null;
+    const w = W(g), a = applied(g, w, who);
+    if (a && a.seat === 'perform' && a.stance === 'no')
+        return { ever: false, when: NOT_YET_WHEN };
+    const n = a?.seat === 'night' ? a : appliedFor(g, w, who, 'night');
+    return n && n.stance === 'no' ? { ever: false, when: NOT_YET_NIGHT } : null;
 }
 stanceLink.gain = (g, x) => stanceGain(g, x);
 stanceLink.notYet = (g, x) => stanceNotYet(g, x);
@@ -146,15 +214,16 @@ export function hasWork(g, w) {
 }
 /** People learn of your work (`how`): remembered once, the first way it reached them. Family takes it as family does
  *  (sim/fame.ts); a partner for whom it's a deal-breaker while you perform has the talk. Lines. */
-export function learn(g, w, who, how) {
-    if (!industryOn(g, w))
+export function learn(g, w, who, how, src = 'industry') {
+    if (!srcOn(g, w, src))
         return [];
-    const out = [], fam = familyOf(g);
+    // (family learning of the bars has no scene of its own: fame.ts's message is about adult video)
+    const out = [], fam = src === 'industry' ? familyOf(g) : [];
     for (const a of new Set(who)) {
         const r = g.cast[a];
-        if (!r || r.onset || a === YOU || peekRec(g, a)?.knows)
+        if (!r || r.onset || a === YOU || peekRec(g, a, src)?.knows)
             continue;
-        const rec = recOf(g, a);
+        const rec = recOf(g, a, src);
         rec.knows = g.day;
         rec.how = how;
         if (how === 'told')
@@ -162,19 +231,19 @@ export function learn(g, w, who, how) {
         if (fam.includes(a))
             out.push(...familyLearns(g, w, a));
     }
-    out.push(...openTalk(g, w));
+    out.push(...openTalk(g, w, src));
     return out;
 }
 stanceBridge.learn = (g, w, who, how) => learn(g, w, who, how);
 stanceBridge.knows = (g, who) => knows(g, who);
 /** Tell someone yourself (the scene action *Tell them about your work*): they know, told first (their stance weighs
  *  half for a season). Lines; [] when they knew already. */
-export function tell(g, w, who) {
-    if (!industryOn(g, w) || !g.cast[who] || knows(g, who))
+export function tell(g, w, who, src = 'industry') {
+    if (!srcOn(g, w, src) || !g.cast[who] || knows(g, who, src))
         return [];
-    const out = learn(g, w, [who], 'told');
-    const name = nameOf(g, who), s = stanceOf(g, w, who, activeSeat(g, w) ?? 'perform');
-    note(g, '{u} told {0} about {u}\'s work in adult video.', [name], [who], g.player.loc, 'life');
+    const out = learn(g, w, [who], 'told', src);
+    const name = nameOf(g, who), s = stanceOf(g, w, who, src === 'night' ? 'night' : activeSeat(g, w) ?? 'perform');
+    note(g, `{u} told {0} about {u}'s ${WORK[src].work}.`, [name], [who], g.player.loc, 'life');
     return [`You told ${name} about your work yourself. ${REACT[s](name)}`, ...out];
 }
 const REACT = {
@@ -183,65 +252,88 @@ const REACT = {
     no: n => `${n} doesn't like it at all, but glad you said it first: it'll weigh less for a while.`,
 };
 /* ---------- the talk ---------- */
-// Is the talk due with a partner: a deal-breaker that applies now, not while they give it time, once a season (or
-// at once when you said you'd stop and performed again).
-function talkDue(g, w, who) {
-    const a = applied(g, w, who);
-    if (!a || a.seat !== 'perform' || a.stance !== 'no' || !partnerOf(g, who))
-        return false;
-    const rec = peekRec(g, who);
-    if (rec.wait !== undefined && g.day < rec.wait)
-        return false;
-    if (brokenPromise(g, rec))
-        return true;
-    return rec.talk === undefined || g.day - rec.talk >= seasonDays(g);
-}
-const brokenPromise = (g, rec) => rec.promise !== undefined && (performingLink.lastDay(g) ?? -Infinity) > rec.promise;
-// The first partner whose talk is due gets it (one card at a time). Lines.
-function openTalk(g, w) {
-    const o = peekInd(g)?.out;
-    if (o?.talk && talkNow(g, w))
-        return [];
-    const who = Object.keys(recs(g) ?? {}).find(a => talkDue(g, w, a));
-    if (!who) {
-        if (o?.talk)
-            delete o.talk;
-        return [];
+// The talk waiting for its card, per source (the industry's in `g.industry.out`, the bars' in `g.nightlife`).
+const talkSlot = (g, src) => (src === 'night' ? peekLife(g)?.talk : peekInd(g)?.out?.talk);
+function clearTalk(g, src) {
+    if (src === 'night') {
+        const l = peekLife(g);
+        if (l?.talk)
+            delete l.talk;
+        return;
     }
-    return startTalk(g, w, who);
-}
-/** The talk begins with someone (a partner it's a deal-breaker for, by itself; anyone through the scene action *Talk
- *  about your work*). Lines. */
-export function startTalk(g, w, who) {
-    if (!industryOn(g, w) || !g.cast[who])
-        return [];
-    const rec = recOf(g, who), broken = brokenPromise(g, rec);
-    rec.talk = g.day;
-    outOf(g).talk = { who, at: nowAbs(g), ...(broken ? { broken: true } : {}) };
-    return [`${nameOf(g, who)} wants to talk about your work in adult video.`];
-}
-/** The talk waiting for its card now (null: none, or it no longer applies). Nothing is written. */
-export function talkNow(g, w) {
-    const t = industryOn(g, w) ? peekInd(g)?.out?.talk : undefined;
-    if (!t || !g.cast[t.who])
-        return null;
-    const a = applied(g, w, t.who);
-    if (!a || a.stance === 'fine')
-        return null;
-    return { who: t.who, name: nameOf(g, t.who), at: t.at, partner: partnerOf(g, t.who), broken: !!t.broken, stance: a.stance };
-}
-/** The talk's three answers. *Keep working*: a partner ends it (a breakup that can be mended: `was`, romance down,
- *  friendship untouched), anyone else's mind stays as it is. *Stop performing*: they're relieved (a promise; performing
- *  again brings the talk back at once). *Give it time*: a partner stays a season whatever happens. Stop and time soften
- *  the stance a step. Lines; [] with no talk now. */
-export function answerTalk(g, w, how) {
-    const t = talkNow(g, w);
     const o = peekInd(g)?.out;
     if (o?.talk)
         delete o.talk;
+}
+// The seat a source's talk is about.
+const TALK_SEAT = { industry: 'perform', night: 'night' };
+// Is the talk due with a partner: a deal-breaker that applies now, not while they give it time, once a season (or
+// at once when you said you'd stop and performed again).
+function talkDue(g, w, who, src = 'industry') {
+    const a = appliedFor(g, w, who, src);
+    if (!a || a.seat !== TALK_SEAT[src] || a.stance !== 'no' || !partnerOf(g, who))
+        return false;
+    const rec = peekRec(g, who, src);
+    if (rec.wait !== undefined && g.day < rec.wait)
+        return false;
+    if (brokenPromise(g, w, rec, src))
+        return true;
+    return rec.talk === undefined || g.day - rec.talk >= seasonDays(g);
+}
+const lastWorked = (g, w, src) => (src === 'night' ? nightBridge.lastDay(g, w) : performingLink.lastDay(g));
+const brokenPromise = (g, w, rec, src = 'industry') => rec.promise !== undefined && (lastWorked(g, w, src) ?? -Infinity) > rec.promise;
+/** The first partner whose talk is due gets it (one card at a time, per source). Lines. */
+export function openTalk(g, w, src = 'industry') {
+    const t = talkSlot(g, src);
+    if (t && talkNow(g, w, src))
+        return [];
+    const who = Object.keys(recs(g, src) ?? {}).find(a => talkDue(g, w, a, src));
+    if (!who) {
+        if (t)
+            clearTalk(g, src);
+        return [];
+    }
+    return startTalk(g, w, who, src);
+}
+/** The talk begins with someone (a partner it's a deal-breaker for, by itself; anyone through the scene action *Talk
+ *  about your work*). Lines. */
+export function startTalk(g, w, who, src = 'industry') {
+    if (!srcOn(g, w, src) || !g.cast[who])
+        return [];
+    const rec = recOf(g, who, src), broken = brokenPromise(g, w, rec, src);
+    rec.talk = g.day;
+    const card = { who, at: nowAbs(g), ...(broken ? { broken: true } : {}) };
+    if (src === 'night')
+        lifeOf(g).talk = card;
+    else
+        outOf(g).talk = card;
+    return [`${nameOf(g, who)} wants to talk about your ${WORK[src].work}.`];
+}
+/** The talk waiting for its card now (null: none, or it no longer applies). Nothing is written. The industry's by
+ *  default (the Take app's card); `src` 'night': the bars' (its card carries `src`). */
+export function talkNow(g, w, src = 'industry') {
+    const t = srcOn(g, w, src) ? talkSlot(g, src) : undefined;
+    if (!t || !g.cast[t.who])
+        return null;
+    const a = appliedFor(g, w, t.who, src);
+    if (!a || a.stance === 'fine')
+        return null;
+    return { who: t.who, name: nameOf(g, t.who), at: t.at, partner: partnerOf(g, t.who), broken: !!t.broken, stance: a.stance, ...(src === 'night' ? { src } : {}) };
+}
+const ENDED = {
+    industry: n => `${n} ended it: they can't be with someone who performs. Once you've stopped for a season, the door is open again.`,
+    night: n => `${n} ended it: they can't be with someone who works the night bars. Once you've been away from the bars a month, the door is open again.`,
+};
+/** The talk's three answers. *Keep working*: a partner ends it (a breakup that can be mended: `was`, romance down,
+ *  friendship untouched), anyone else's mind stays as it is. *Stop performing* (night bars: stop working the bars):
+ *  they're relieved (a promise; working again brings the talk back at once). *Give it time*: a partner stays a season
+ *  whatever happens. Stop and time soften the stance a step. Lines; [] with no talk now. */
+export function answerTalk(g, w, how, src = 'industry') {
+    const t = talkNow(g, w, src);
+    clearTalk(g, src);
     if (!t)
         return [];
-    const rec = recOf(g, t.who), name = t.name;
+    const rec = recOf(g, t.who, src), name = t.name;
     if (how === 'keep') {
         if (!t.partner || t.stance !== 'no')
             return [`${name} listens, but it doesn't change how they feel about it.`];
@@ -250,15 +342,15 @@ export function answerTalk(g, w, how) {
         rec.left = g.day;
         delete rec.wait;
         delete rec.promise;
-        note(g, '{0} ended it with {u} over {u}\'s work in adult video.', [name], [t.who], g.player.loc, 'love');
-        return [`${name} ended it: they can't be with someone who performs. Once you've stopped for a season, the door is open again.`];
+        note(g, `{0} ended it with {u} over {u}'s ${WORK[src].work}.`, [name], [t.who], g.player.loc, 'love');
+        return [ENDED[src](name)];
     }
     rec.soft = Math.min(STANCE.softMax, (rec.soft ?? 0) + 1);
     if (how === 'stop') {
         rec.promise = g.day;
         delete rec.wait;
-        note(g, '{u} told {0} they would stop performing.', [name], [t.who], g.player.loc, 'love');
-        return [`${name} is relieved: you said you'd stop performing.`];
+        note(g, `{u} told {0} they would ${WORK[src].stop}.`, [name], [t.who], g.player.loc, 'love');
+        return [`${name} is relieved: you said you'd ${WORK[src].stop}.`];
     }
     if (t.partner)
         rec.wait = g.day + seasonDays(g);
@@ -273,7 +365,7 @@ export function afterShoot(g, w, t, rnd = Math.random) {
         return [];
     const out = [];
     for (const who of Object.keys(recs(g) ?? {})) {
-        const a = applied(g, w, who);
+        const a = appliedFor(g, w, who, 'industry');
         if (!a || a.seat !== 'perform' || a.stance !== 'uneasy' || !partnerOf(g, who))
             continue;
         if (!(rnd() < STANCE.jealous * (a.told ? 0.5 : 1)))
@@ -319,8 +411,14 @@ export function stanceDay(g, w, rnd = Math.random) {
         if (seen.length)
             out.push(...learn(g, w, seen, 'seen'));
     }
-    // softening: a step each season at friendship 60+
-    for (const [who, rec] of Object.entries(recs(g) ?? {})) {
+    softenAll(g);
+    out.push(...openTalk(g, w));
+    return out;
+}
+/** Softening: a step each season at friendship 60+ (and a partner's season of giving it time ends), for a source's
+ *  records. */
+export function softenAll(g, src = 'industry') {
+    for (const [who, rec] of Object.entries(recs(g, src) ?? {})) {
         if (!g.cast[who])
             continue;
         if (rec.wait !== undefined && g.day >= rec.wait)
@@ -339,8 +437,6 @@ export function stanceDay(g, w, rnd = Math.random) {
                 rec.soft = (rec.soft ?? 0) + 1;
         }
     }
-    out.push(...openTalk(g, w));
-    return out;
 }
 onDay.push((g, w) => stanceDay(g, w));
 /* ---------- the scene actions: telling them, talking it through ---------- */
@@ -360,7 +456,7 @@ export function stanceActions(g, w) {
                 outcomes: [{ weight: 1, text: `{{user}} tells ${r.name} about their work in adult video, before ${r.name} hears it from someone else. ${REACT[s](r.name)}` }] });
             continue;
         }
-        const a = applied(g, w, r.avatar), rec = peekRec(g, r.avatar);
+        const a = appliedFor(g, w, r.avatar, 'industry'), rec = peekRec(g, r.avatar);
         if (!a || a.stance === 'fine' || (rec.talk !== undefined && g.day - rec.talk < seasonDays(g)))
             continue;
         out.push({ id: TALK + r.avatar, name: 'Your work', label: `Talk about your work with ${r.name}`, icon: '🎬', cost: 0, minutes: 30, effects: {},
@@ -376,7 +472,7 @@ onAction.push((g, w, a) => {
         startTalk(g, w, a.id.slice(TALK.length));
 });
 /* ---------- what the AI is told ---------- */
-const SEAT_WORDS = { perform: 'work in adult video', direct: 'directing adult video', label: 'adult video label', stills: 'stills photography for adult video' }; // (stills: never a stance's seat, activeSeat)
+const SEAT_WORDS = { perform: 'work in adult video', direct: 'directing adult video', label: 'adult video label', stills: 'stills photography for adult video', night: 'work at the night bars' }; // (stills: never a stance's seat, activeSeat)
 /** For each person here who knows: their stance in words ("Kaho is uneasy about {{user}}'s work in adult video"), and
  *  an ex who left over it once it has lifted. */
 export function stanceLines(g, w, present) {
@@ -387,7 +483,7 @@ export function stanceLines(g, w, present) {
         const rec = peekRec(g, r.avatar);
         if (!rec?.knows)
             continue;
-        const a = applied(g, w, r.avatar);
+        const a = appliedFor(g, w, r.avatar, 'industry');
         if (a) {
             const what = `{{user}}'s ${SEAT_WORDS[a.seat]}`;
             parts.push(a.stance === 'fine' ? `${r.name} knows about ${what} and is fine with it`
@@ -451,7 +547,7 @@ export function stancesView(g, w) {
     if (!industryOn(g, w))
         return [];
     return Object.entries(recs(g) ?? {}).filter(([a]) => !!g.cast[a]).map(([a, rec]) => {
-        const ap = applied(g, w, a);
+        const ap = appliedFor(g, w, a, 'industry');
         return { who: a, name: nameOf(g, a), stance: ap?.stance ?? stanceNow(g, w, a), applies: !!ap && ap.stance !== 'fine', knows: !!rec.knows, how: rec.how, told: rec.told !== undefined, left: rec.left !== undefined };
     });
 }

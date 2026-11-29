@@ -23,7 +23,7 @@ else
     delete g.photoCalls; }
 const NOWHERE = { zone: '__guest', x: 0, y: 0 };
 /** Is this one of the cast here on a photo call (not on a set)? */
-export const onCall = (r) => !!r?.onset && r.onset.title === '';
+export const onCall = (r) => !!r?.onset && r.onset.title === '' && !r.onset.bar; // (night bars: never someone at a bar)
 /** Everyone here on a photo call now (avatars). */
 export const onCallNow = (g) => Object.keys(g.cast ?? {}).filter(a => onCall(g.cast[a]));
 /** The calls booked (still to come or under way). */

@@ -3026,6 +3026,41 @@ body.mundi-open #toast-container { display: none !important; }
 #mundi-root .mh-doorbell > span small { font-size: 12px; opacity: .8; }
 #mundi-root .mh-doorbell button { padding: 6px 10px; font-size: 13px; white-space: nowrap; }
 #mundi-root:has(.mh-clock.is-bar) .mh-doorbell { top: 142px; }
+/* The Tonight panel (ui/tonight.ts, night bars): a card in Jobs under your job's, in the Take app's look (its rose
+   accent, the night bars' too): the bar's name with an open/closed pill, the night's card (the last shift's lines),
+   tonight's patrons and your book as rows with a round face and a loyalty bar, the month's ranking with your row
+   marked, and the requests with Take and Refuse (a booked one tagged) */
+#mundi-root .mu-tn { display: grid; gap: 6px; }
+#mundi-root .mu-tn h4 { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 0; }
+#mundi-root .mu-tn h5 { display: flex; gap: 6px; align-items: baseline; margin: 6px 2px 0; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+#mundi-root .mu-tn h5 small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+#mundi-root .mu-tn-open { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); opacity: .75; white-space: nowrap; }
+#mundi-root .mu-tn-open.is-open { border-color: transparent; background: #c2185b; color: #fff; opacity: 1; }
+/* the night's card */
+#mundi-root .mu-tn-card { display: grid; gap: 2px; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, #c2185b 14%, var(--bg)); border: 1px solid color-mix(in srgb, #c2185b 40%, var(--line)); }
+#mundi-root .mu-tn-card h5 { margin: 0; }
+#mundi-root .mu-tn-card ul { display: grid; gap: 2px; margin: 0; padding: 0 0 0 16px; font-size: 13px; }
+/* patrons and the book */
+#mundi-root .mu-tn-people { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+#mundi-root .mu-tn-patron { display: flex; gap: 10px; align-items: center; padding: 5px 8px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+#mundi-root .mu-tn-patron > span { display: grid; gap: 2px; flex: 1; min-width: 0; }
+#mundi-root .mu-tn-patron small { opacity: .8; }
+#mundi-root .mu-tn-face { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 50%; object-fit: cover; object-position: top; background: var(--bg2); }
+#mundi-root .mu-tn-face.is-blank { display: grid; place-content: center; font-size: 18px; }
+/* the ranking */
+#mundi-root .mu-tn-board { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+#mundi-root .mu-tn-board li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 4px 8px; border-radius: 10px; }
+#mundi-root .mu-tn-board li:nth-child(odd) { background: var(--bg); }
+#mundi-root .mu-tn-board li.is-you { background: color-mix(in srgb, #c2185b 22%, var(--bg)); }
+#mundi-root .mu-tn-board li small { opacity: .75; font-variant-numeric: tabular-nums; }
+#mundi-root .mu-tn-board em { font-style: normal; font-size: 11px; padding: 0 6px; border-radius: 999px; background: #c2185b; color: #fff; }
+/* requests */
+#mundi-root .mu-tn-reqs { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+#mundi-root .mu-tn-req { display: grid; gap: 2px; padding: 8px 10px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+#mundi-root .mu-tn-req small { opacity: .85; }
+#mundi-root .mu-tn-req.is-booked { border-color: color-mix(in srgb, #c2185b 45%, var(--line)); }
+#mundi-root .mu-tn-req > em { justify-self: start; font-style: normal; font-size: 11px; font-weight: 700; padding: 0 8px; border-radius: 999px; background: #c2185b; color: #fff; }
+#mundi-root .mu-tn-btns { display: flex; gap: 6px; margin-top: 2px; }
 /* ---------- the medieval journal: an open book over the game ---------- */
 #mundi-root .mu-bk-wrap {
     position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px 16px;

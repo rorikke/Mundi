@@ -225,7 +225,7 @@ export function canWork(g, w, o) {
     o = trackOf(g, o);
     const s = shiftNow(g, w, o), now = nowAbs(g), grace = workRules(g, w).grace;
     if (s)
-        return { kind: 'shift', shift: s, early: now < s.start, late: grace !== null && now > s.latest + grace };
+        return { kind: 'shift', shift: s, early: now < s.start, late: grace !== null && now - shiftCredit.reduce((n, f) => n + (f(g, s.day) || 0), 0) > s.latest + grace };
     const j = jobOf(g);
     if (noShiftsIn(g, w, o))
         return { kind: 'none', why: shiftlessApp(g, w).text };
@@ -797,6 +797,12 @@ export const WORK_MODES = [
     { id: 'easy', name: 'Take it easy', desc: 'Less tiring, but your performance drops and the boss notices.', icon: '😌' },
 ];
 const OVERTIME_PAY = 0.25;
+/** (night bars) What else a shift's end brings, after its pay and performance (`(g, w, job, hours)` → lines): a bar
+ *  shift's night (sim/nightwork.ts, only for a job with a night). Filled in by them so this file needn't load them. */
+export const shiftEnds = [];
+/** Minutes of a shift's day already worked inside it some other way (the night bars' event-night parts,
+ *  sim/barnights.ts), taken off the time a late start is measured by. */
+export const shiftCredit = [];
 // `hours`: a shorter shift (leaving early for a date): pay, tiredness and progress are for the hours worked.
 export function workShift(g, w, mode = 'normal', hours) {
     const j = jobOf(g);
@@ -864,6 +870,12 @@ export function workShift(g, w, mode = 'normal', hours) {
         if (!g.player.job)
             return out; // fired
         rollWorkEvent(g, w, o);
+    }
+    // (night bars) a shift at a bar is a night: who came, its earning lines, a patron's moment (sim/nightwork.ts)
+    for (const f of shiftEnds) {
+        out.push(...f(g, w, o, h));
+        if (!g.player.job)
+            return out;
     }
     out.push(...tryPromote(g, w, o));
     if (pendingBranch(g, o) && !j.toldBranch) {

@@ -161,12 +161,13 @@ export function upgradeIndustry(w) {
         const x = ex;
         if (!('stance' in x))
             continue;
-        const s = obj(x.stance), perform = STANCES.includes(s?.perform) ? s.perform : undefined;
-        if (!perform) {
+        // (night bars: `night` kept beside them; a stance with neither `perform` nor `night` is dropped)
+        const s = obj(x.stance), perform = STANCES.includes(s?.perform) ? s.perform : undefined, night = STANCES.includes(s?.night) ? s.night : undefined;
+        if (!perform && !night) {
             delete x.stance;
             continue;
         }
-        x.stance = { perform, ...(STANCES.includes(s.direct) ? { direct: s.direct } : {}) };
+        x.stance = { ...(perform ? { perform } : {}), ...(perform && STANCES.includes(s.direct) ? { direct: s.direct } : {}), ...(night ? { night } : {}) };
     }
     for (const v of w.ventures ?? []) {
         const ways = v.ways;

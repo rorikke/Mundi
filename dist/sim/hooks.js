@@ -147,6 +147,17 @@ export const onRelease = [];
 // (adult industry) Are you performing now (a performer title in the last 30 days, or a performer offer taken)?
 // sim/titles.ts fills it in; sim/stance.ts reads it. False until then.
 export const performingLink = { now: () => false, lastDay: () => null };
+// Work people can have a stance on (sim/stance.ts reads these in order; the first source that's on and holds a seat
+// decides which seat a stance is about). The adult industry adds its own (performing, directing, a label: sim/stance.ts);
+// (night bars) sim/nightlife.ts adds the night bars' (`night`). `on`: the source can apply at all (its system and adult
+// content on); `seat`: the seat you hold now, or null.
+export const workSeats = [];
+// (night bars) What the rest of the game asks of the night bars (sim/nightwork.ts and the files beside it fill these in;
+// until then, and with the `nightwork` system or adult content off, nothing holds). `holds`: the condition keys
+// `ranking`, `loyalty`, `request`, `book`; `words`: such a key in words for what a goal or a rank still asks ('' when
+// it has none); `count`: how far you are on a counted one (null: not counted); `act`: one of the bars' own actions
+// was done (an event night's scene, a request: sim/barnights.ts), its lines and what the AI is told, or null.
+export const nightLink = { holds: () => false, words: () => '', count: () => null, act: () => null };
 // (adult industry) What a storyline stage brings besides its moment, rumor and fact (sim/threads.ts calls these as the
 // stage begins; sim/titles.ts reads its `offer`, an entry of the industry's job such as the lens, and its `cancel`).
 export const stageGives = [];
