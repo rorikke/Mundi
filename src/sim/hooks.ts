@@ -164,7 +164,9 @@ export const ventureLink: {
     workPlace: (g: Save, w: WorldDef, avatar: string) => string | null;
     /** (the love hotel) after your hours at the desk: what you saw (sim/sightings.ts; lines to show) */
     stint: (g: Save, w: WorldDef, venture: string) => string[];
-} = { find: () => [], workResult: () => [], workPlace: () => null, stint: () => [] };
+    /** (night bars) more for the AI's line about a venture of yours (sim/barventure.ts: a bar's theme, its regulars) */
+    line: (g: Save, w: WorldDef, venture: string) => string;
+} = { find: () => [], workResult: () => [], workPlace: () => null, stint: () => [], line: () => '' };
 
 // (museum) People who unlock (sim/tiers.ts fills these in; until it loads, and in a world without tiers, nothing changes).
 // Asked with store ids (the person's avatar). `cap`: the highest friendship or romance toward you their tier allows now
@@ -232,7 +234,8 @@ export const stanceLink: {
 } = { gain: () => 1, notYet: () => null };
 // (adult industry) A venture kind's own earnings for a day (sim/label.ts: a label's are its titles' sales), before the
 // share, ownership, closed days and effects; null: the usual takings (the tier's base, its fill and the day's demand).
-export const kindEarn: ((g: Save, w: WorldDef, d: VentureDef, day: number) => number | null)[] = [];
+// `ran`: whether you ran it yourself that day (night bars, sim/barventure.ts: a bar's night is mostly yours).
+export const kindEarn: ((g: Save, w: WorldDef, d: VentureDef, day: number, ran?: boolean) => number | null)[] = [];
 // (adult industry) The set (sim/onset.ts fills `setLink` in; sim/titles.ts calls it on a shoot day). `start`: the call
 // time has come: the roster performers arrive on set, and the scenes can be played; its lines. `current`: the shoot
 // being played now, or null. `wrap`: the shoot ends (all scenes played or skipped, or you left the set): performers

@@ -58,6 +58,7 @@ function cleanUpgrade(u: UpgradeDef, tiers: number): UpgradeDef {
 // weekdays, festivals and hours): only what a world has is touched, so a café's entry comes out as it went in.
 function cleanHospitality(v: VentureDef) {
     if (v.kind !== undefined) { const k = str(v.kind); if (k) v.kind = k; else delete v.kind; }
+    if (v.theme !== undefined) { const t = str(v.theme); if (t) v.theme = t; else delete v.theme; }
     const w = v.ways;
     if (w?.takeover?.note) w.takeover.note = cleanNote(w.takeover.note);
     for (const k of ['buy', 'partner'] as const) {

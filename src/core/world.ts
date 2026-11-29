@@ -1529,6 +1529,9 @@ export interface VentureDef {
     /** (hospitality) What kind of venture of its track it is (`capsule`, `ryokan`, `lovehotel`; default the track): one
      *  of each kind at a time. */
     kind?: string;
+    /** (night bars) A bar's theme (`girlsbar`, `smbar`, `happening`: its own line, sim/barventure.ts); its `job` is the
+     *  bar job whose book of regulars follows you there. */
+    theme?: string;
     /** How running it yourself is called on its button ("Work the front desk") and its icon (default the café's). */
     run?: { label?: string; icon?: string };
     /** false: your friends don't come here to spend their free time (a love hotel). */
@@ -1576,7 +1579,7 @@ export interface VentureWays {
     /** (adult industry) None of the ways opens until this holds (the label: Naomi's storyline has ended). */
     when?: When;
     takeover?: { place?: string; when?: When; cost: number; story?: string; tier?: number; rent?: number; start?: Record<string, number>; endsJob?: string; note?: NoteDef };
-    lease?: { units: LeaseUnit[]; tier?: number; start?: Record<string, number> };
+    lease?: { units: LeaseUnit[]; tier?: number; start?: Record<string, number>; /** (night bars) the job it ends: you run your own bar now, not shifts at the old one */ endsJob?: string };
     /** (hospitality) Buying it from outside, while it's for sale (`when`): the price, the story, the tier it starts at,
      *  the weekly upkeep (`rent`), its numbers, the owner's note. */
     buy?: { place?: string; when?: When; cost: number; story?: string; tier?: number; rent?: number; start?: Record<string, number>; note?: NoteDef };
