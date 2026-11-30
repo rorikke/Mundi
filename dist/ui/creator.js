@@ -42,6 +42,7 @@ import { TALLY_EVENTS } from '../sim/tally.js';
 import { SECOND_POINTS } from '../sim/points.js';
 import { missingFromRecord, MUSEUM_PRICE_MAX } from '../core/collection.js';
 import { INDUSTRY, INDUSTRY_PAY_MAX, STANCES } from '../core/industry.js';
+import { NIGHT_MAX, NIGHT_PAY_MAX, nightPeopleOf } from '../core/nightwork.js';
 import { PHOTO_KINDS, CLIENT_KINDS, GEAR_KINDS, PHOTO_WORDS, SMALL_BOARD, FULL_BOARD, BRIEF_DAYS, BRIEF_DC, BRIEF_HOURS, BRIEF_REP, PHOTO_PAY_MAX, ANY_STUDIO, SUBJECT_KINDS, cameraAllows } from '../core/photo.js';
 const TABS = [['general', 'General'], ['features', 'Features'], ['needs', 'Needs'], ['maps', 'Maps & places'], ['homes', 'Homes & rent'],
     ['actions', 'Things to do'], ['jobs', 'Jobs'], ['photo', 'Photography'], ['industry', 'Industry'], ['goals', 'Goals & rewards'], ['business', 'Business'], ['courses', 'Courses'], ['shop', 'Shop'], ['collection', 'Collection'], ['words', 'Words (lexicon)'], ['character', 'Character creation'], ['rpg', 'RPG'], ['customs', 'Customs & calendar'], ['realm', 'Realm & factions'], ['economy', 'Economy & skies'], ['people', 'People & routines'], ['lore', 'Lore'], ['books', 'Lorebooks & notes']];
@@ -543,6 +544,7 @@ function tabJobs(w) {
             ${hireRows(p, o)}
             ${words('Kinds of job (tags, comma separated)', `${p}.tags`, 'Effects can aim at them: pay and performance in every job of a kind (adult-stage, nightwork).', 'nightwork')}
             ${industryJobBox(w, p, o, o, false)}
+            ${nightJobBox(w, p, o, o, false)}
             <h4>Ranks and pay per hour</h4>
             ${rankRows(w, p, o)}
             ${csv('New bottom ranks added (ids)', `${p}.shifted`, 'Added a rank below the first one after people played this job? Add a new id here once: saved games holding this job move up one rank, so they keep the rank they had.')}
@@ -718,6 +720,7 @@ function trackEditor(w, o, p) {
             ${courses.length ? `<div class="mu-field"><span>Courses it asks for (none picked: the job's)</span>${pairChips(courses, `${q}.courses`, true)}</div>` : ''}
             ${bounded('Months before the first shift (0–12; empty: the job\'s)', `${q}.startAfter`, 0, 12, 0.5)}
             ${industryJobBox(w, q, t, o, true)}
+            ${nightJobBox(w, q, t, o, true)}
             <span class="mu-cw-sub">The work (empty: as the job)</span>
             ${inherit('Works at', `${q}.place`, [['', '(no place: off-screen)'], ...placeOpts(w)], `As the job (${placeName})`)}
             <div class="mu-row2">${num('Shift length (hours)', `${q}.shift`, 1)}${num('Energy per shift', `${q}.cost.energy`)}</div>
@@ -1866,8 +1869,8 @@ function industryJobBox(w, p, x, o, track) {
 // profile when not set: limits about cameras a deal-breaker, a free spirit fine, anyone else uneasy).
 function stanceRows(w, p, e) {
     const s = e.stance;
-    if (!w.industry && !s)
-        return '';
+    if (!w.industry && !s?.perform && !s?.direct)
+        return ''; // (a stance of the night bars' only is theirs: nightPersonRows)
     const opts = (none) => [['', none], ...STANCES.map(x => [x, STANCE_NAMES[x]])];
     return `<div class="mu-row2">${selAct(`Stance on adult work: performing ${ADULT}`, 'cw-stance', `${p}.stance.perform`, opts('From their profile'), s?.perform ?? '')}
         ${s?.perform ? selAct('…and directing or running a label', 'cw-stance', `${p}.stance.direct`, opts(s.perform === 'no' ? 'Uneasy (a step under performing)' : 'Fine'), s.direct ?? '') : '<span></span>'}</div>
@@ -2068,6 +2071,210 @@ function tidyIndustry(w) {
     for (const v of w.ventures ?? [])
         if (v.ways && typeof v.ways === 'object' && !Object.keys(v.ways).length)
             delete v.ways;
+}
+/* ---------- (night bars) a bar job's night, and a person's visits and stance on it (plans/night-bars.md, session E) ---------- */
+// Shown where the bars can play or a night is already written (the system on, or a job or a track with a night), as the
+// industry's box is; a person's visits and stance only there too, or where already set.
+const anyNight = (w) => w.occupations.some(o => !!o.night || Object.values(o.tracks ?? {}).some(t => !!t?.night));
+const nightHere = (w) => systemOn(w, 'nightwork') || anyNight(w);
+// The jobs a person can come to as a customer: a bar's (its own night or a track's).
+const barJobOpts = (w) => w.occupations.filter(o => !!o.night || Object.values(o.tracks ?? {}).some(t => !!t?.night)).map(o => [o.id, o.name]);
+const dayOpts = () => WEEKDAY_IDS.map((d, k) => [d, WEEKDAYS[k]]);
+const nightTakes = (cur) => [['', 'Part of a shift (the default)'], ...(cur === 'night' ? [['night', 'Part of a shift (written as night)']] : []), ['event', 'A scene of an event night'], ['after', 'An hour after closing'], ['day', 'A day off']];
+const NIGHT_STANCE_NAMES = { fine: 'Fine with it', uneasy: 'Uneasy about it', no: 'A deal-breaker' };
+// When someone comes: weekdays or a number of days a week (one or the other, as the file has it), the hours, the odds.
+function visitRows(q, v, odds, hours = 'the bar\'s hours') {
+    const d = v?.days;
+    return `<div class="mu-field"><span>On these weekdays</span>${typeof d === 'number' ? '<small class="mu-muted">Written as a number of days a week (below): empty it to pick weekdays.</small>' : pairChips(dayOpts(), `${q}.days`, true)}</div>
+        <div class="mu-row2">${Array.isArray(d) ? '<small class="mu-muted">…or a number of days a week, once no weekday is picked.</small>' : bounded('…or this many days a week (1–7; the game picks which)', `${q}.days`, 1, 7)}${bounded(`The chance they come on such a day (0–1; empty: ${odds})`, `${q}.odds`, 0, 1, 0.05)}</div>
+        <div class="mu-row2">${bounded(`Coming in from (hour, 0–23; empty: ${hours})`, `${q}.from`, 0, 23)}${bounded('…until (hour, 0–24; below from: past midnight)', `${q}.to`, 0, 24)}</div>`;
+}
+const countOf = (l) => (l ?? []).length;
+const atMost = (l, max, what, add) => (countOf(l) >= max ? `<small class="mu-muted">At most ${esc(max)} ${what}.</small>` : add);
+// A bar job's night (or a track's own, which replaces the job's): what a night earns, who comes, the drawn people, the
+// roster's performers who come, event nights, requests, the monthly ranking's names, the bar's rules and the law's risks.
+function nightJobBox(w, p, x, o, track) {
+    const n = x.night;
+    if (!n && !nightHere(w))
+        return '';
+    const off = !systemOn(w, 'nightwork');
+    const head = `The night bars ${ADULT}`;
+    const note = `<small class="mu-muted">Only while the Night bars system and adult content are on; otherwise the job is worked in shifts as written.</small>${off && n ? '<p class="mu-warn">The Night bars system is off in this world (Features): none of this plays.</p>' : ''}`;
+    if (!n)
+        return `<details class="mu-cw-kept"><summary>${head}</summary>${note}
+        <p class="mu-muted">${track ? 'No night of its own: the job\'s, if it has one.' : 'Not a bar\'s job: no patrons, nights, event nights, requests or ranking.'}</p>
+        ${addBtn('night', `${p}.night`, track ? 'Give this track a night of its own' : 'Make it a bar\'s job')}</details>`;
+    const q = `${p}.night`, sym = esc(w.currency.symbol), M = NIGHT_MAX;
+    const tracks = [['', '(every track)'], ...Object.keys(o.tracks ?? {}).filter(k => !BAD_KEYS.includes(k)).map(k => [k, o.tracks?.[k]?.name || k])];
+    const skills = [['', '(none)'], ...skillOpts(w)];
+    const types = (n.patrons ?? []).map(t => [t.id, t.name]);
+    const events = [...(o.events ?? []), ...Object.values(o.tracks ?? {}).flatMap(t => t?.events ?? [])].filter(e => e?.id).map(e => [e.id, e.id]);
+    // who can ask: the bar's drawn people (its own and its tracks'), the roster's guests, a patron type, the manager, a mentor
+    const drawn = nightPeopleOf(w, o.id);
+    const who = [['', '(nobody in particular)'], ['manager', 'The manager'], ['mentor', 'A mentor of the player\'s'], ...drawn.map(d => [d.id, `${d.name} (drawn)`]),
+        ...(n.roster ?? []).map(g => [g.id, `${rosterOpts(w).find(([id]) => id === g.id)?.[1] ?? g.id} (the roster)`]), ...types.map(([id, l]) => [id, `${l} (a patron type)`])];
+    const reqs = (n.requests ?? []).map(r => [r.id, r.name]);
+    const lineRows = (n.lines ?? []).map((l, k) => {
+        const r = `${q}.lines.${k}`;
+        return `<div class="mu-cw-path"><div class="mu-row mu-cw-inline">${idTag(l.id, `${r}.id`)}<span class="mu-cw-spacer"></span>${rowDel(r)}</div>
+            <div class="mu-row2">${txt('Name', `${r}.name`, 'Drink backs')}${bounded(`Pays each (${sym}, 0–${esc(NIGHT_PAY_MAX)})`, `${r}.per`, 0, NIGHT_PAY_MAX)}</div>
+            <div class="mu-row2">${sel('The skill that makes more of them', `${r}.skill`, withCur(skills, l.skill), 'opt')}${sel('Only on the track', `${r}.track`, withCur(tracks, l.track), 'opt')}</div></div>`;
+    }).join('');
+    const patronRows = (n.patrons ?? []).map((t, k) => {
+        const r = `${q}.patrons.${k}`;
+        return fold(r, `<b data-notr>${esc(t.name)}</b> <small>${idTag(t.id, `${r}.id`)}${t.spend ? ` · ${sym}${esc(t.spend)}` : ''}</small>`, `<div class="mu-row mu-cw-inline"><span class="mu-cw-spacer"></span>${rowDel(r)}</div>
+            <div class="mu-row2">${txt('Name', `${r}.name`, 'Salaryman regular')}${optTxt('Their look in a line (for the AI)', `${r}.look`, 'a loosened tie, a corner seat')}</div>
+            <div class="mu-row2">${bounded(`What they spend a visit (${sym})`, `${r}.spend`, 0, NIGHT_PAY_MAX)}${bounded('The loyalty they start at (0–100; empty: the game\'s)', `${r}.loyalty`, 0, 100)}</div>
+            ${words('What they want (comma separated)', `${r}.wants`, '', 'to be listened to, a song')}
+            <div class="mu-field"><span>Their story beats (stories)</span>${pairChips(withCurAll(storyOpts(w), t.beats), `${r}.beats`, true)}</div>
+            <div class="mu-row2">${bounded('The odds a week one turns bad (0–1: obsessive, a complainer)', `${r}.bad`, 0, 1, 0.01)}${sel('Only on the track', `${r}.track`, withCur(tracks, t.track), 'opt')}</div>
+            ${flag('Only with adult content on', `${r}.adult`, '', true)}`);
+    }).join('');
+    const personRows = (n.people ?? []).map((d, k) => {
+        const r = `${q}.people.${k}`;
+        const warn = [];
+        if (!d.avatar || !d.sprites)
+            warn.push('No portrait or sprites yet: a person is only interesting with their pictures.');
+        if (d.type && !types.some(([id]) => id === d.type))
+            warn.push(`No patron type has the id ${d.type}.`);
+        return fold(r, `<b data-notr>${esc(d.name)}</b> <small>${idTag(d.id, `${r}.id`)}${d.age ? ` · ${esc(d.age)}` : ''}</small>`, `<div class="mu-row mu-cw-inline"><span class="mu-cw-spacer"></span>${rowDel(r)}</div>
+            <div class="mu-row2">${txt('Name', `${r}.name`)}${bounded('Age (18 and over)', `${r}.age`, 18, 99)}</div>
+            ${personPanel('cwn', r, ['gender'])}
+            <div class="mu-row2">${sel('The patron type they are', `${r}.type`, withCur([['', '(none)'], ...types], d.type), 'opt')}${sel('The track they matter most to', `${r}.track`, withCur(tracks, d.track), 'opt')}</div>
+            <span class="mu-cw-sub">When they come</span>${visitRows(`${r}.comes`, d.comes, '0.35')}
+            <div class="mu-field"><span>Job stories about them (the job's work events)</span>${pairChips(withCurAll(events, d.stories), `${r}.stories`, true)}</div>
+            ${sel('Job (on their card)', `${r}.occupation`, withCur([['', '(none)'], ...jobOpts(w)], d.occupation), 'opt')}
+            ${area('Description (who they are; becomes the card\'s description)', `${r}.description`, 5)}
+            ${area('Personality (optional)', `${r}.personality`, 2)}
+            ${area('First message (optional; the card\'s greeting)', `${r}.first_mes`, 3)}
+            <h4>Looks, voice and pictures</h4>
+            <div class="mu-row2">${optTxt('Their looks in a line', `${r}.look`)}${optTxt('Their voice in a line', `${r}.voice`)}</div>
+            <div class="mu-row2">${optTxt('Portrait (a picture in the world\'s folder)', `${r}.avatar`, 'cast/nb_new/portrait.webp')}${optTxt('Expression sprites (a folder in the world\'s folder)', `${r}.sprites`, 'cast/nb_new/sprites')}</div>
+            ${Object.keys(d.outfits ?? {}).length ? `<div class="mu-row2">${Object.keys(d.outfits ?? {}).filter(f => !BAD_KEYS.includes(f)).map(f => optTxt(`Outfit: ${esc(f)} (a folder of sprites; empty: no such outfit)`, `${r}.outfits.${f}`, 'cast/nb_new/dress')).join('')}</div>` : ''}
+            ${Object.keys(d.outfits ?? {}).length || Object.keys(d.wear ?? {}).length ? wearBox(r, d) : ''}
+            ${skillOpts(w).length || d.skills ? skillLevels(w, `${r}.skills`, 'Their skills', 0) : ''}
+            ${skillOpts(w).length || d.languages ? skillLevels(w, `${r}.languages`, 'Languages they speak (empty: the world\'s own fluently)', 0) : ''}
+            <h4>Their ways</h4>${personPanel('cwn', r, ['attraction', 'pace', 'ways'])}
+            ${warn.map(m => `<p class="mu-warn">${esc(m)}</p>`).join('')}`);
+    }).join('');
+    const guestRows = (n.roster ?? []).map((g, k) => {
+        const r = `${q}.roster.${k}`;
+        return `<div class="mu-cw-path"><div class="mu-row mu-cw-inline">${sel('Who (a performer of the roster)', `${r}.id`, withCur(rosterOpts(w), g.id))}<span class="mu-cw-spacer"></span>${rowDel(r)}</div>
+            ${rosterOpts(w).some(([id]) => id === g.id) ? '' : `<p class="mu-warn">${esc(`Nobody on the roster has the id ${g.id}.`)}</p>`}
+            ${visitRows(`${r}.comes`, g.comes, '0.25')}</div>`;
+    }).join('');
+    const freeGuest = rosterOpts(w).some(([id]) => !(n.roster ?? []).some(g => g.id === id));
+    const eventRows = (n.events ?? []).map((e, k) => {
+        const r = `${q}.events.${k}`;
+        const scenes = (e.scenes ?? []).map((s, j) => {
+            const c = `${r}.scenes.${j}`;
+            return `<div class="mu-cw-feel"><div class="mu-row mu-cw-inline">${txt('Its kind', `${c}.kind`, 'a stage show')}${rowDel(c)}</div>
+                <div class="mu-row2">${sel('The skill rolled', `${c}.skill`, withCur(skills, s.skill), 'opt')}${bounded('How hard (1–30; empty: the game\'s)', `${c}.dc`, 1, 30)}</div>
+                ${words('Its words (comma separated)', `${c}.words`, 'Checked against the limits of everyone in it.', 'stage, costume')}</div>`;
+        }).join('');
+        return fold(r, `<b data-notr>${esc(e.name)}</b> <small>${idTag(e.id, `${r}.id`)}${e.days?.length ? ` · ${esc(e.days.join(', '))}` : ''}</small>`, `<div class="mu-row mu-cw-inline"><span class="mu-cw-spacer"></span>${rowDel(r)}</div>
+            ${txt('Name', `${r}.name`, 'Cosplay night')}
+            <div class="mu-field"><span>On these weekdays</span>${pairChips(dayOpts(), `${r}.days`, true)}</div>
+            <div class="mu-row2">${bounded('Every this many weeks (1–52; empty: each week)', `${r}.every`, 1, 52)}${bounded('…starting on week (0–52)', `${r}.week`, 0, 52)}</div>
+            ${cond('…or while (a condition; a city event\'s days)', `${r}.when`, 'event: halloween')}
+            <div class="mu-row2">${optTxt('The kind of outfit its staff wear (empty: their own)', `${r}.wear`, 'bunny', 'Whoever has an outfit of this kind puts it on.')}${flag('Only with adult content on', `${r}.adult`, '', true)}</div>
+            <span class="mu-cw-sub">Its scenes, in order (at most ${esc(M.scenes)})</span>
+            ${scenes || '<small class="mu-muted">None.</small>'}
+            ${atMost(e.scenes, M.scenes, 'scenes', addBtn('nscene', `${r}.scenes`, 'Add a scene'))}`);
+    }).join('');
+    const requestRows = (n.requests ?? []).map((x, k) => {
+        const r = `${q}.requests.${k}`;
+        const warn = [];
+        if (x.who && !who.some(([id]) => id === x.who))
+            warn.push(`Nobody here has the id ${x.who}: it is never offered.`);
+        if (x.again && !reqs.some(([id]) => id === x.again))
+            warn.push(`No request has the id ${x.again}.`);
+        return fold(r, `<b data-notr>${esc(x.name)}</b> <small>${idTag(x.id, `${r}.id`)}${x.takes ? ` · ${esc(x.takes)}` : ''}</small>`, `<div class="mu-row mu-cw-inline"><span class="mu-cw-spacer"></span>${rowDel(r)}</div>
+            <div class="mu-row2">${txt('Name', `${r}.name`, 'A song for a regular')}${sel('Who asks', `${r}.who`, withCur(who, x.who), 'opt')}</div>
+            ${optArea('What they ask (the card\'s text)', `${r}.text`, 2, 'Could you sing the one from last week?')}
+            <div class="mu-row2">${cond('Offered while (empty: whenever)', `${r}.when`, 'feels: Hannah friend')}${sel('Only on the track', `${r}.track`, withCur(tracks, x.track), 'opt')}</div>
+            <div class="mu-row2">${sel('What it takes', `${r}.takes`, withCur(nightTakes(x.takes), x.takes), 'opt')}${sel('The skill rolled', `${r}.skill`, withCur(skills, x.skill), 'opt')}</div>
+            <div class="mu-row2">${bounded('How hard (1–30; empty: the game\'s)', `${r}.dc`, 1, 30)}${bounded(`It pays (${sym})`, `${r}.pays.money`, 0, NIGHT_PAY_MAX)}</div>
+            <div class="mu-row2">${bounded('Loyalty (−100–100)', `${r}.pays.loyalty`, -100, 100)}${bounded('Performance (−5–5)', `${r}.pays.perf`, -5, 5)}</div>
+            ${bounded('Ranking points (0–100)', `${r}.pays.board`, 0, 100)}
+            ${words('Its words (comma separated)', `${r}.words`, 'Checked against the limits of everyone in it.', 'song, duet')}
+            <div class="mu-row2">${optTxt('The kind of outfit it puts on (empty: none)', `${r}.wear`, 'bunny')}${sel('Brings this one after it, done well', `${r}.again`, withCur([['', '(none)'], ...reqs.filter(([id]) => id !== x.id)], x.again), 'opt')}</div>
+            ${flag('Only with adult content on', `${r}.adult`, '', true)}
+            ${warn.map(m => `<p class="mu-warn">${esc(m)}</p>`).join('')}`);
+    }).join('');
+    return `<details class="mu-cw-kept" open><summary>${head}</summary>${note}
+        <div class="mu-row mu-cw-inline"><small class="mu-muted">${track ? 'This track\'s night replaces the job\'s.' : 'Its nights, patrons, event nights and requests.'}</small><span class="mu-cw-spacer"></span><button class="mu-ghost mu-danger-text" data-act="cw-del" data-path="${esc(q)}">${icon('trash')}<span>Remove the night</span></button></div>
+        <span class="mu-cw-sub">What a night earns besides the hourly pay · ${esc(countOf(n.lines))}</span>
+        ${lineRows || '<small class="mu-muted">None: the hourly pay only.</small>'}
+        ${atMost(n.lines, M.lines, 'lines', addBtn('nline', `${q}.lines`, 'Add an earning line'))}
+        <span class="mu-cw-sub">The kinds of customer who come (told in words) · ${esc(countOf(n.patrons))}</span>
+        ${patronRows || '<small class="mu-muted">None.</small>'}
+        ${atMost(n.patrons, M.patrons, 'kinds', addBtn('npatron', `${q}.patrons`, 'Add a kind of customer'))}
+        <span class="mu-cw-sub">Drawn people who only exist at this bar · ${esc(countOf(n.people))}</span>
+        <small class="mu-muted">Their cards are made the first time they come in; never among the world's people.</small>
+        ${personRows || '<small class="mu-muted">None.</small>'}
+        ${atMost(n.people, M.people, 'people', addBtn('nperson', `${q}.people`, 'Add a person'))}
+        <span class="mu-cw-sub">Performers of the industry's roster who come as customers · ${esc(countOf(n.roster))}</span>
+        ${guestRows || '<small class="mu-muted">None.</small>'}
+        ${freeGuest ? atMost(n.roster, M.roster, 'guests', addBtn('nguest', `${q}.roster`, 'Add a performer')) : ''}
+        <span class="mu-cw-sub">Event nights on the Calendar · ${esc(countOf(n.events))}</span>
+        ${eventRows || '<small class="mu-muted">None.</small>'}
+        ${atMost(n.events, M.events, 'event nights', addBtn('nevent', `${q}.events`, 'Add an event night'))}
+        <span class="mu-cw-sub">Requests: small jobs with a story, offered a few at a time · ${esc(countOf(n.requests))}</span>
+        ${requestRows || '<small class="mu-muted">None.</small>'}
+        ${atMost(n.requests, M.requests, 'requests', addBtn('nrequest', `${q}.requests`, 'Add a request'))}
+        ${lines(`The monthly ranking's made-up colleagues (one per line, at most ${esc(M.names)})`, `${q}.board.names`, 5, 'Hikari')}
+        ${lines(`The bar's rules, for the AI and its events (one per line, at most ${esc(M.rules)})`, `${q}.rules`, 4, 'No dating the staff')}
+        <span class="mu-cw-sub">The law's risks a week (0–1)</span>
+        <div class="mu-row2">${bounded('An inspection', `${q}.risks.inspect`, 0, 1, 0.01)}${bounded('A raid', `${q}.risks.raid`, 0, 1, 0.01)}</div></details>`;
+}
+// A person's visits to the bars as a customer (by the bar job) and their stance on the player's work there. (The
+// stance's records are kept apart from the industry's: sim/stance.ts, the seat `night`.)
+function nightPersonRows(w, p, e) {
+    const v = e.visits, s = e.stance;
+    // (only once a job is a bar's: before that there's no bar to come to, nor work there to think of)
+    if (!anyNight(w) && !v && !s?.night)
+        return '';
+    const bars = barJobOpts(w), has = Object.keys(v ?? {}).filter(k => !BAD_KEYS.includes(k)), free = bars.filter(([id]) => !has.includes(id));
+    const rows = has.map(k => `<div class="mu-cw-feel"><div class="mu-row mu-cw-inline"><label class="mu-field"><span>Comes to</span><select data-input="cw-rekey" data-path="${esc(`${p}.visits`)}" data-from="${esc(k)}">${[...bars.filter(([id]) => id === k || free.some(([f]) => f === id)), ...(bars.some(([id]) => id === k) ? [] : [[k, k]])].map(([id, l]) => `<option value="${esc(id)}" ${id === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>${rowDel(`${p}.visits.${k}`)}</div>
+        ${bars.some(([id]) => id === k) ? '' : `<p class="mu-warn">${esc(`${k} isn't a bar's job of this world.`)}</p>`}
+        ${visitRows(`${p}.visits.${k}`, v?.[k], '0.3', '20:00 to 23:00')}</div>`).join('');
+    const opts = [['', 'From their profile'], ...STANCES.map(x => [x, NIGHT_STANCE_NAMES[x]])];
+    return `<details class="mu-cw-kept" ${has.length || s?.night ? 'open' : ''}><summary>The night bars ${ADULT}</summary>
+        <small class="mu-muted">Only while the Night bars system and adult content are on.</small>
+        <span class="mu-cw-sub">The bars they come to as customers</span>
+        ${rows || '<small class="mu-muted">None.</small>'}
+        ${free.length ? addBtn('nvisit', `${p}.visits`, 'Add a bar they come to') : bars.length ? '' : '<small class="mu-muted">No job is a bar\'s yet (Jobs › The night bars).</small>'}
+        ${selAct('Stance on the player\'s work at the night bars', 'cw-stance', `${p}.stance.night`, opts, s?.night ?? '')}
+        <small class="mu-muted">It counts once they know (a rumor, seeing it, being told).</small></details>`;
+}
+// What the night's forms can leave that the loader would drop anyway: emptied lists, a request's emptied pay, an emptied
+// ranking or risks, a night with nothing left; a person's emptied visits. Nothing else is touched (Tokyo saves as its file).
+function tidyNight(w) {
+    for (const o of w.occupations ?? [])
+        for (const x of [o, ...Object.values(o.tracks ?? {})]) {
+            const n = x?.night;
+            if (!n || typeof n !== 'object')
+                continue;
+            for (const r of Array.isArray(n.requests) ? n.requests : [])
+                if (r?.pays && typeof r.pays === 'object' && !Object.keys(r.pays).length)
+                    delete r.pays;
+            for (const e of Array.isArray(n.events) ? n.events : [])
+                if (Array.isArray(e?.scenes) && !e.scenes.length)
+                    delete e.scenes;
+            for (const k of ['lines', 'patrons', 'people', 'roster', 'events', 'requests', 'rules'])
+                if (Array.isArray(n[k]) && !n[k].length)
+                    delete n[k];
+            if (n.board && !(Array.isArray(n.board.names) && n.board.names.length))
+                delete n.board;
+            if (n.risks && typeof n.risks === 'object' && !Object.keys(n.risks).length)
+                delete n.risks;
+            if (!Object.keys(n).length)
+                delete x.night;
+        }
+    for (const e of w.cast?.examples ?? [])
+        if (e.visits && typeof e.visits === 'object' && !Object.keys(e.visits).length)
+            delete e.visits;
 }
 /* ---------- the collection: halls, their groups, and slots (plans/collection.md, session E) ---------- */
 // The systems a hall or a slot can need (its slot shown only with them on), as chips.
@@ -3150,6 +3357,7 @@ export function forSaving(w) {
     tidyRival(out);
     tidyPhoto(out);
     tidyIndustry(out);
+    tidyNight(out);
     for (const g of out.sheet?.traits ?? []) {
         const left = Object.keys(g.skills ?? {}).filter(n => !g.options.includes(n) && !(g.adultOptions ?? []).includes(n) && !(g.formerly ?? []).includes(n));
         if (left.length)
@@ -4142,6 +4350,7 @@ function peopleEditor(w) {
                 <h4>Their ways</h4><p class="mu-muted">Where every game of this world starts from (a card's own Mundi settings come first). Unset: the defaults.</p>
                 ${personPanel('cw', String(i), ['attraction', 'pace', 'ways'])}
                 ${stanceRows(w, p, e)}
+                ${nightPersonRows(w, p, e)}
                 ${personMore(w, p, e)}
                 ${datingEditor(w, p, e)}
                 ${doorEditor(p, e)}
@@ -4192,6 +4401,15 @@ SCOPES.cw = {
 SCOPES.cwr = {
     get: (id) => { const e = CW.w?.industry?.roster?.[Number(id)]; return e ? cleanPerson(e) : undefined; },
     set: (id, p) => setWays(CW.w?.industry?.roster?.[Number(id)], p),
+    genders: () => CW.w?.genders ?? [],
+    romance: () => systemOn(CW.w, 'romance'),
+    adult: () => true,
+};
+// (night bars) a bar's drawn person's ways, the same panel; the id is the person's path (a job's or a track's night)
+SCOPES.cwn = {
+    get: (id) => { const e = /^occupations\.\d+\.(tracks\.[^.]+\.)?night\.people\.\d+$/.test(id) ? getPath(id) : undefined; return e && typeof e === 'object' ? cleanPerson(e) : undefined; },
+    set: (id, p) => { if (/^occupations\.\d+\.(tracks\.[^.]+\.)?night\.people\.\d+$/.test(id))
+        setWays(getPath(id), p); },
     genders: () => CW.w?.genders ?? [],
     romance: () => systemOn(CW.w, 'romance'),
     adult: () => true,
@@ -5098,6 +5316,42 @@ Object.assign(ACT, {
             notify();
             return;
         }
+        // (night bars) a job's or a track's night (empty: its parts are added below), and its parts; a person's visit to a bar
+        if (what === 'night') {
+            const p = el.dataset.path;
+            if (!/^occupations\.\d+\.(tracks\.[^.]+\.)?night$/.test(p) || getPath(p))
+                return;
+            setPath(p, {});
+            notify();
+            return;
+        }
+        if (['nline', 'npatron', 'nperson', 'nguest', 'nevent', 'nscene', 'nrequest'].includes(what)) {
+            const p = el.dataset.path, list = (getPath(p) ?? (setPath(p, []), getPath(p)));
+            if (!Array.isArray(list))
+                return;
+            const max = { nline: NIGHT_MAX.lines, npatron: NIGHT_MAX.patrons, nperson: NIGHT_MAX.people, nguest: NIGHT_MAX.roster, nevent: NIGHT_MAX.events, nscene: NIGHT_MAX.scenes, nrequest: NIGHT_MAX.requests }[what];
+            if (list.length >= max)
+                return;
+            const free = (w.industry?.roster ?? []).find(r => !list.some(x => x?.id === r.id));
+            if (what === 'nguest' && !free)
+                return;
+            list.push(what === 'nline' ? { id: newId('line'), name: 'New earning', per: 1000 } : what === 'npatron' ? { id: newId('patron'), name: 'New kind of customer' }
+                : what === 'nperson' ? { id: newId('nb'), name: 'New person', age: 25 } : what === 'nguest' ? { id: free.id } : what === 'nevent' ? { id: newId('evnight'), name: 'New event night', days: ['fri'] }
+                    : what === 'nscene' ? { kind: 'a scene' } : { id: newId('req'), name: 'New request' });
+            if (what !== 'nline' && what !== 'nguest' && what !== 'nscene')
+                OPEN.add(`${p}.${list.length - 1}`);
+            CW.dirty = true;
+            notify();
+            return;
+        }
+        if (what === 'nvisit') {
+            const p = el.dataset.path, m = (getPath(p) ?? {}), k = barJobOpts(w).map(([id]) => id).find(id => own(m, id) === undefined);
+            if (!k)
+                return;
+            setPath(p, { ...m, [k]: { days: ['fri'], from: 21, to: 24, odds: 0.25 } });
+            notify();
+            return;
+        }
         if (what === 'ifame') {
             const p = el.dataset.path, m = (getPath(p) ?? {}), k = placeTags(w).find(t => own(m, t) === undefined);
             if (!k)
@@ -5442,10 +5696,22 @@ Object.assign(INPUT, {
     // (adult industry) a person's stance: performing unset takes the whole stance away (it's from their profile then);
     // directing unset leaves it to performing's
     'cw-stance': (el) => {
-        const p = el.dataset.path, base = p.replace(/\.(perform|direct)$/, ''), cur = getPath(base), s = cur && typeof cur === 'object' ? { ...cur } : {};
+        const p = el.dataset.path, base = p.replace(/\.(perform|direct|night)$/, ''), cur = getPath(base), s = cur && typeof cur === 'object' ? { ...cur } : {};
+        // (night bars) the night seat's own: set or unset whatever performing is; what's left empty goes whole
+        if (p.endsWith('.night')) {
+            if (el.value)
+                s.night = el.value;
+            else
+                delete s.night;
+            setPath(base, Object.keys(s).length ? s : undefined);
+            notify();
+            return;
+        }
         if (p.endsWith('.perform')) {
             if (!el.value) {
-                setPath(base, undefined);
+                delete s.perform;
+                delete s.direct;
+                setPath(base, Object.keys(s).length ? s : undefined);
                 notify();
                 return;
             }

@@ -73,6 +73,13 @@ function cleanHospitality(v) {
         else
             delete v.kind;
     }
+    if (v.theme !== undefined) {
+        const t = str(v.theme);
+        if (t)
+            v.theme = t;
+        else
+            delete v.theme;
+    }
     const w = v.ways;
     if (w?.takeover?.note)
         w.takeover.note = cleanNote(w.takeover.note);

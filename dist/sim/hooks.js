@@ -91,7 +91,7 @@ export const studentLink = { workCap: () => null, homeBlock: () => '', headStart
 // job gets it (sim/exec.ts). Lines to show.
 // (hospitality) Someone renting a room of a venture of yours for their own business (B-19) works there, not at their
 // job's own place (sim/dayplan.ts asks; null: their job's place as usual).
-export const ventureLink = { find: () => [], workResult: () => [], workPlace: () => null, stint: () => [] };
+export const ventureLink = { find: () => [], workResult: () => [], workPlace: () => null, stint: () => [], line: () => '' };
 // (museum) People who unlock (sim/tiers.ts fills these in; until it loads, and in a world without tiers, nothing changes).
 // Asked with store ids (the person's avatar). `cap`: the highest friendship or romance toward you their tier allows now
 // (null: no cap); `hold`: a gain's raw points that passed it (kept for the next tier, or dropped); `reserved`: drawn to
@@ -130,6 +130,7 @@ export const industryLink = { holds: () => false, words: () => '', count: () => 
 export const stanceLink = { gain: () => 1, notYet: () => null };
 // (adult industry) A venture kind's own earnings for a day (sim/label.ts: a label's are its titles' sales), before the
 // share, ownership, closed days and effects; null: the usual takings (the tier's base, its fill and the day's demand).
+// `ran`: whether you ran it yourself that day (night bars, sim/barventure.ts: a bar's night is mostly yours).
 export const kindEarn = [];
 // (adult industry) The set (sim/onset.ts fills `setLink` in; sim/titles.ts calls it on a shoot day). `start`: the call
 // time has come: the roster performers arrive on set, and the scenes can be played; its lines. `current`: the shoot

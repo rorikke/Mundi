@@ -172,15 +172,15 @@ export function shareOf(d, s, ran) {
 export function dayValue(g, w, d, s, day, ran, extra) {
     // (adult industry) a kind with earnings of its own (a label's: its titles' sales, sim/label.ts) is what it says, on
     // whatever day it comes and whoever ran it, so only your share and the effects on it count
-    const own = ownEarn(g, w, d, day);
+    const own = ownEarn(g, w, d, day, ran);
     if (own !== null)
         return own * mineOf(d, s) * ventureMul(g, w, d);
     return (isHotel(d) ? hotelOn(g, w, d, s, day, extra).net : (tierOf(d, s.tier)?.base ?? 0) * fill(d, s, extra) * demandOn(g, w, d, s, day))
         * shareOf(d, s, ran) * mineOf(d, s) * closedOn(g, w, s, day) * ventureMul(g, w, d);
 }
 // (adult industry) a kind with earnings of its own (a label: its titles' sales, sim/label.ts); null for every other
-const ownEarn = (g, w, d, day) => { for (const f of kindEarn) {
-    const v = f(g, w, d, day);
+const ownEarn = (g, w, d, day, ran) => { for (const f of kindEarn) {
+    const v = f(g, w, d, day, ran);
     if (v !== null)
         return v;
 } return null; };
@@ -505,6 +505,8 @@ export function waysOpen(g, w) {
             continue;
         if ((d.track === 'label' || d.kind === 'label') && !systemOn(w, 'industry'))
             continue; // (adult industry: a label only with the industry)   // (adult industry: the label waits for Naomi's storyline)
+        if (kindOf(d) === 'bar' && !systemOn(w, 'nightwork'))
+            continue; // (night bars: a bar of your own only with the bars on)
         for (const way of ['takeover', 'buy', 'partner']) {
             const t = d.ways?.[way];
             if (!t || (t.when && !whenHolds(g, w, t.when, { place: t.place ?? d.place, key: `${way}|${d.id}` })) || (t.story && !whenHolds(g, w, `seen: ${t.story}`)))
@@ -919,7 +921,9 @@ export function ventureLine(g, w) {
     const today = h ? `Right now ${taken} of its ${h.open} rooms are taken${taken >= h.open ? ' (full)' : ''}.` : `Today it's ${crowd}.`;
     const staff = s.staff.slice(0, 3).map(h => `${h.name} (${h.quirk})`);
     const ev = pendingVentureEvent(g, w);
-    const owns = s.way === 'partner' ? `{{user}} is a partner in this place${s.partners?.[0] ? ` beside ${s.partners[0].who}'s family, who keep an equal say` : ''}` : '{{user}} owns this place';
+    // (a bar's partner is one person, Saki or Kurenai, not a family)
+    const beside = s.partners?.[0] ? (kindOf(d) === 'bar' ? ` beside ${s.partners[0].who}, who keeps a say` : ` beside ${s.partners[0].who}'s family, who keep an equal say`) : '';
+    const owns = s.way === 'partner' ? `{{user}} is a partner in this place${beside}` : '{{user}} owns this place';
     const lets = (s.tenants ?? []).map(x => x.who).filter(n => personNamed(g, n));
     return [`${owns}: ${ventureName(w, s)}, ${tierWords(t.name)}${st ? ` (${st.name}: ${st.desc})` : ''}. ${today}`,
         isRunning(g, s.id) || ranOn(s, g.day) ? (hotel ? '{{user}} is working the front desk.' : '{{user}} is working behind the counter.') : '',
@@ -927,6 +931,7 @@ export function ventureLine(g, w) {
         lets.length ? `Renting a room here for a business of their own (tenants, not staff): ${lets.join(', ')}.` : '',
         // (a love hotel's house rule: who stays here is never told, B-14)
         d.sightings?.length || d.notebook ? 'The house rule: who comes in with whom is never told to anyone.' : '',
+        ventureLink.line(g, w, s.id),
         ev?.s === s ? `Something going on: ${ev.ev.setup}` : ''].filter(Boolean).join(' ');
 }
 // An upgrade turned up by a story (or an event): kept as found in the venture it belongs to, if you own that venture.

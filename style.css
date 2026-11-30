@@ -3061,6 +3061,14 @@ body.mundi-open #toast-container { display: none !important; }
 #mundi-root .mu-tn-req.is-booked { border-color: color-mix(in srgb, #c2185b 45%, var(--line)); }
 #mundi-root .mu-tn-req > em { justify-self: start; font-style: normal; font-size: 11px; font-weight: 700; padding: 0 8px; border-radius: 999px; background: #c2185b; color: #fff; }
 #mundi-root .mu-tn-btns { display: flex; gap: 6px; margin-top: 2px; }
+/* Life outside the bars on screen (ui/tonight.ts and ui/nighttalk.ts, night bars session U2): in the Tonight panel, a
+   rose "Closed this week" strip while a raid or a suspended licence shuts your bar, the law's last word as a quiet line
+   (a raid's and a suspension's a little stronger), and the bars' talk card in the Take app's talk look (its .mu-take-* rules); under the top
+   bar the talk card is the AV card's (.mh-take), with only its icon telling the two apart */
+#mundi-root .mu-tn-closed { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin: 0; padding: 6px 10px; border-radius: 12px; background: color-mix(in srgb, #c2185b 22%, var(--bg)); border: 1px solid color-mix(in srgb, #c2185b 55%, var(--line)); }
+#mundi-root .mu-tn-closed small { opacity: .85; }
+#mundi-root .mu-tn-law { margin: 0 2px; font-size: 13px; opacity: .8; }
+#mundi-root .mu-tn-law:is(.is-raid, .is-suspended) { opacity: 1; font-weight: 600; }
 /* ---------- the medieval journal: an open book over the game ---------- */
 #mundi-root .mu-bk-wrap {
     position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px 16px;
