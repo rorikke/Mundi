@@ -59,7 +59,7 @@ export const REQUESTS = {
     week: 7, ahead: 14, refused: 2, missed: 4,
     minutes: { night: 60, after: 60, day: 240, event: 45 } as Record<Takes, number>,
     money: { great: 1.25, good: 1, poor: 0.5 } as Record<Grade, number>,
-    rest: 1, dc: 12, start: 20,
+    rest: 6, dc: 12, start: 20,
 };
 type Takes = NonNullable<RequestDef['takes']>;
 export type Grade = 'great' | 'good' | 'poor';
