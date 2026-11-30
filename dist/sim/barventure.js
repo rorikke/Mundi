@@ -33,7 +33,7 @@ export const BAR_THEMES = ['girlsbar', 'smbar', 'happening'];
  *  more by its Name, the fee a week). */
 export const BAR = {
     seats: [0, 8, 14, 22],
-    margin: [0, 0.18, 0.24, 0.3],
+    margin: [0, 0.3, 0.4, 0.5],
     odds: { from: 0.04, per: 1 / 250, max: 0.5 },
     away: 0.25,
     spend: 6000,

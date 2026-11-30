@@ -140,6 +140,33 @@ function industryHelp(w) {
             item('Stances change', 'A close friendship softens a stance a little each season, and so does stopping or giving it time in the talk. Once you have gone a season without performing, it no longer stands in the way.'),
         ] };
 }
+// (night bars) The night bars topic, in a world with a bar's job while the bars play (the `nightwork` system and adult
+// content on): nights and patrons, the Tonight panel, event nights, requests, the ranking, the law, what people think
+// and a bar of your own, each part only where the world has it. Like the industry's, it reads the world, not
+// sim/nightwork.ts, so Help loads none of the bars' modules earlier than the game does.
+const nightJobs = (w) => w.occupations.filter(o => !!o.night || Object.values(o.tracks ?? {}).some(t => !!t?.night));
+const nightShown = (w) => systemOn(w, 'nightwork') && adultOn(game()) && nightJobs(w).length > 0;
+function nightHelp(w) {
+    const nights = nightJobs(w).flatMap(o => [o.night, ...Object.values(o.tracks ?? {}).map(t => t?.night)]).filter(Boolean);
+    const events = nights.some(n => n?.events?.length), requests = nights.some(n => n?.requests?.length);
+    const law = nights.some(n => (n?.risks?.inspect ?? 0) > 0 || (n?.risks?.raid ?? 0) > 0);
+    const own = systemOn(w, 'business') && (w.ventures ?? []).some(v => (v.kind ?? v.track) === 'bar');
+    const item = (k, v) => [k, v];
+    return { id: 'nightbars', icon: 'moon', title: 'The night bars', intro: `Work at a night bar, ${appRef(w, 'jobs')}: each shift is a night with its patrons, your book of regulars, event nights, requests and the bar's monthly ranking.`,
+        items: [
+            item('A night at the bar', 'A bar\'s shifts are nights. Your patrons come in at their own hours, with walk-ins besides (more on Fridays and Saturdays). Besides the hourly pay, what the bar sells makes money by who came, your skills and how the night went; the end of the shift sums it up.'),
+            item('The Tonight panel', 'Under your job in the Jobs app: whether the bar opens tonight, the last night\'s card, who is in now, your book, this month\'s ranking and the requests.'),
+            item('Your book', 'Every patron who comes is kept in your book, and each visit makes them a little more loyal: New, Curious, Warm, Loyal, Devoted. A regular may ask for you by name or leave a gift; one left alone more than a week cools off. Now and then one turns: too attached, or a complainer who lowers your performance.'),
+            ...(events ? [item('Event nights', 'Some nights are events, on the Calendar: a theme, an outfit for the staff and two to four parts. At the bar during your shift, play the next part or skip to the result. Each part is rolled (your skill, your role and theirs, a like you know, a mentor\'s notes) and moves your performance and the ranking. Leaving before it\'s over counts against you.')] : []),
+            ...(requests ? [item('Requests', 'Patrons, the manager or a mentor ask for something with a story: two or three at a time in the Tonight panel, kept a week. Take one and it\'s booked on a night that fits (during a shift, at an event night, after closing or on a day off); it\'s rolled and paid, and done well it may bring another. Refusing or missing one costs a little loyalty. A request is never offered over your limits or the asker\'s.')] : []),
+            item('The monthly ranking', 'You and the bar\'s other staff, by the month\'s points: your nights, event nights and requests. Plain nights put you mid-table; loyal regulars, events and requests take you to the top.'),
+            item('Worn out', 'More than five nights in a row wear you down: the nights roll worse and your mood drops until you take a night off.'),
+            ...(law ? [item('Inspections and raids', 'Inspectors come through now and then. A warning letter lowers your performance (more for a manager), and a second within a year suspends the licence for a week. A raid shuts the bar for a week and starts talk; a manager spends the night in a cell. The Tonight panel says when it opens again.')] : []),
+            item('Being recognized', 'Your nights make you a name in the night districts: someone there may recognize you, and tell the people around. A day job may hear of it, as with any work it frowns on.'),
+            item('What people think', 'People have a stance on your work at the bars, apart from any on adult video: fine, uneasy or a deal-breaker. It matters once they know; telling them yourself first makes it weigh less. Someone uneasy or against it may want to talk: keep working, stop working the bars or give it time. A partner for whom it\'s a deal-breaker ends it if you keep working, and is open again once you\'ve been away from the bars a month.'),
+            ...(own ? [item('Your own bar', `At the top of a bar's career, a bar of your own may be offered ${appRef(w, 'business')}. Opening it ends the bar job; your regulars follow you there, mostly on the nights you run it yourself, with its event nights and its own line (bottles, a workshop, memberships).`)] : []),
+        ] };
+}
 // Written with the world's own words: its apps, bills, courses and device (a phone, a journal…).
 // A Home: one house, no work or money, so its own short set of topics.
 const homeTopics = (w) => {
@@ -291,6 +318,7 @@ const topics = (w) => {
             ] },
         ...(w && photoOn(w) && on('photos') ? [photoHelp(w)] : []),
         ...(w?.industry && systemOn(w, 'industry') && adultOn(game()) && on('take') ? [industryHelp(w)] : []),
+        ...(w && nightShown(w) && on('jobs') ? [nightHelp(w)] : []),
         ...(shopOn ? [{ id: 'shopping', icon: 'wallet', title: 'Shopping', intro: `What money buys, ${appRef(w, 'shop')}: a tab for each kind of thing, Here for the place you're at, and Yours for what you have.`,
                 items: [
                     ['Where things are sold', `Most things are sold ${appRef(w, 'shop')}, delivered: an order comes the next morning (something big a day or two later), and Yours shows it on its way. A place that sells shows "Shop here" in its things to do while it's open: it opens the Here tab, with what that place sells (some things are sold only there, the ones you'd try or pick in person) and the gifts sold there. Bought there, it's yours at once.`],

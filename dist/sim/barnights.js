@@ -58,7 +58,7 @@ export const REQUESTS = {
     week: 7, ahead: 14, refused: 2, missed: 4,
     minutes: { night: 60, after: 60, day: 240, event: 45 },
     money: { great: 1.25, good: 1, poor: 0.5 },
-    rest: 1, dc: 12, start: 20,
+    rest: 6, dc: 12, start: 20,
 };
 export const peekBarNights = (g) => g.barnights;
 export function barNightsOf(g) {
