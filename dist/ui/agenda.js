@@ -75,8 +75,13 @@ export function dayItems(g, w, d) {
         out.push({ from: x.from, ...(x.to ? { to: x.to } : {}), ...(x.allDay ? { allDay: true } : {}), kind: x.kind, icon: x.kind === 'barnight' ? 'star' : 'calendar', emoji: x.kind === 'barnight' ? '🍸' : '🌙',
             title: x.title, sub: x.allDay ? x.sub : `${span(x.from, x.to)} · ${x.sub}`, done: x.done, tap: 'data-act="ph-go" data-app="jobs"' });
     // festivals, weddings, bills and briefs: all day (an adult festival, such as the industry's expo, only with adult content on)
-    for (const x of festivalsAhead(g, w, DAYS).filter(x => x.day <= d && d < x.day + (x.f.days ?? 1) && (!x.f.adult || adultOn(g))))
-        out.push({ from: start, allDay: true, kind: 'festival', icon: 'sparkles', emoji: x.f.icon || '🎊', title: x.f.name, titleData: true, sub: x.f.desc ?? '' });
+    for (const x of festivalsAhead(g, w, DAYS).filter(x => x.day <= d && d < x.day + (x.f.days ?? 1) && (!x.f.adult || adultOn(g)))) {
+        // where it's held (one without a place is all over town), and on the day a way to get there: you join it at its place any time
+        const at = x.f.place && w.places.some(p => p.id === x.f.place) ? x.f.place : '';
+        out.push({ from: start, allDay: true, kind: 'festival', icon: 'sparkles', emoji: x.f.icon || '🎊', title: x.f.name, titleData: true,
+            sub: at ? where(g, w, at) : '', note: x.f.desc ?? '',
+            btn: at && d === g.day && g.player.loc !== at ? `<button class="mu-primary" data-act="go" data-loc="${esc(at)}">${esc(tr('Go now'))}</button>` : '' });
+    }
     if (systemOn(w, 'romance'))
         for (const x of weddingsAhead(g, w).filter(x => x.day === d && (g.cast[x.a]?.met || g.cast[x.b]?.met)))
             out.push({ from: start, allDay: true, kind: 'wedding', icon: 'heart', title: fmt('{0} and {1} get married', g.cast[x.a]?.name ?? '', g.cast[x.b]?.name ?? ''), sub: '', who: g.cast[x.a]?.met ? x.a : x.b });
@@ -123,7 +128,7 @@ function itemHtml(g, it) {
     const face = it.who ? `<img src="${esc(thumb(it.who))}" alt="">` : it.emoji ? `<i class="mu-ag-ic is-emoji" aria-hidden="true">${esc(it.emoji)}</i>` : `<i class="mu-ag-ic">${icon(it.icon)}</i>`;
     const title = it.titleData ? `<span data-notr>${esc(it.title)}</span>` : esc(it.title);
     const who = it.who && it.kind === 'plan' ? `<small class="mu-ag-who" data-notr>${esc(g.cast[it.who]?.name ?? '')}</small>` : '';
-    const body = `${face}<span><b>${title}</b>${who}${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>`;
+    const body = `${face}<span><b>${title}</b>${who}${it.sub ? `<small>${esc(it.sub)}</small>` : ''}${it.note ? `<small class="mu-ag-note" data-notr>${esc(it.note)}</small>` : ''}</span>`;
     return `<li class="mu-ag-item is-${it.kind} ${it.done ? 'is-done' : ''} ${it.allDay ? 'is-allday' : ''}">${it.tap ? `<button class="mu-ag-open" ${it.tap}>${body}</button>` : `<div class="mu-ag-open">${body}</div>`}${it.btn ?? ''}</li>`;
 }
 /** The strip of days (each with how many things it holds) and the chosen day's agenda. */

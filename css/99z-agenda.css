@@ -54,3 +54,4 @@
 #mundi-root .mu-wg-miss { margin: -4px 0 4px; padding-left: 18px; font-size: 12.5px; color: var(--bad, #ff7b82); }
 #mundi-root .mu-wg-clock { display: grid; gap: 2px; }
 #mundi-root .mu-wg-clock p { margin: 0; }
+#mundi-root .mu-ag-open small.mu-ag-note { white-space: normal; overflow: visible; line-height: 1.35; }
