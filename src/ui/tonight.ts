@@ -6,13 +6,20 @@
 // The engine owns every number: the view is `nightApi.tonight` (sim/patrons.ts fills it in, session A), the night's
 // lines `nightApi.nightDone` (A), and the answers to a request go through `tonightActs` (sim/barnights.ts's take and
 // refuse, session B). This file only draws and calls; until those come, it draws nothing and the buttons do nothing.
+// Session U2 adds what life outside the bars brings to it (sim/nightlife.ts, session R): the law's last word at your bar
+// (the last inspection or raid), "Closed this week" while a raid or a suspended licence shuts it, and the bars' talk
+// card (ui/nighttalk.ts) when someone wants to talk about your night work.
 import { esc, game, toast, notify, saveGame, SAVE, type Save } from '../core/store.js';
 import { worldFile, getWorld, type WorldDef } from '../core/world.js';
 import { num, safeUrl } from '../core/safe.js';
 import { nightPeopleOf } from '../core/nightwork.js';
 import { nightApi, myNight, peekNight, type TonightView } from '../sim/nightwork.js';
 import { takeRequest, refuseRequest } from '../sim/barnights.js';
+import { weekday } from '../sim/time.js';
+import { peekLife } from '../sim/stance.js';
+import type { LifeSave } from '../sim/nightlife.js';   // (a type only: the module isn't loaded from here, see ui/nighttalk.ts)
 import { thumb } from '../st/bridge.js';
+import { nightTalkInApp } from './nighttalk.js';
 import { ACT } from './reg.js';
 
 /* ---------- the calls the merge fills in ---------- */
@@ -64,6 +71,32 @@ function faceOf(g: Save, w: WorldDef, job: string, who: string): string {
     return u ? `<img class="mu-tn-face" src="${esc(u)}" alt="" loading="lazy">` : '<span class="mu-tn-face is-blank" aria-hidden="true">🍸</span>';
 }
 
+/* ---------- the law (session U2) ---------- */
+
+/** Is the bar shut now, and until when (sim/nightlife.ts's `barClosed`: the day it opens again, or null). The same two
+ *  lines rather than an import, so sim/nightlife.ts keeps loading where src/index.ts puts it (see ui/nighttalk.ts). */
+export function barClosedUntil(g: Save, bar: string): number | null {
+    const c = peekNight(g)?.closed;
+    return c && c.bar === bar && g.day < num(c.until) ? num(c.until) : null;
+}
+const ago = (g: Save, d: number) => (d >= g.day ? 'today' : d === g.day - 1 ? 'yesterday' : `${Math.round(g.day - d)} days ago`);
+const LAW: Record<string, (when: string) => string> = {
+    clean: when => `Inspectors came through ${when}: nothing was found.`,
+    letter: when => `Inspectors left a warning letter ${when}.`,
+    suspended: when => `A second warning letter ${when}: the licence was suspended.`,
+    raid: when => `The police raided the bar ${when}.`,
+};
+/** The law's last word at this bar (`peekLife(g).law`, briefly) and "Closed this week" while it's shut ('' for none). */
+function lawHtml(g: Save, job: string): string {
+    const out: string[] = [];
+    const until = barClosedUntil(g, job);
+    if (until !== null) out.push(`<p class="mu-tn-closed"><b>${esc('Closed this week')}</b> <small>${esc(until === g.day + 1 ? 'Opens again tomorrow' : `Opens again ${weekday(until)}, day ${Math.round(until)}`)}</small></p>`);
+    const law = (peekLife(g) as LifeSave | undefined)?.law;
+    const say = law && law.bar === job ? LAW[law.what] : undefined;
+    if (law && say) out.push(`<p class="mu-tn-law is-${esc(law.what)}">${esc(say(ago(g, num(law.day))) + (law.what === 'raid' && law.cell ? ' You spent the night in a cell.' : ''))}</p>`);
+    return out.join('');
+}
+
 /* ---------- the panel ---------- */
 
 /** The panel's view now, or null (the bars off, adult off, no job with a night, or nothing filled in yet). */
@@ -109,7 +142,7 @@ export function tonightHtml(g: Save, w: WorldDef): string {
     if (!t) return '';
     const { job, v } = t;
     return `<section class="mu-ph-card mu-tn" data-keep="tonight"><h4><span data-notr>${esc(v.name)}</span><em class="mu-tn-open${v.open ? ' is-open' : ''}">${esc(v.open ? 'Open tonight' : 'Closed tonight')}</em></h4>
-        ${cardHtml(g, job)}${patronsHtml(g, w, job, v)}${boardHtml(v)}${requestsHtml(v)}</section>`;
+        ${lawHtml(g, job)}${nightTalkInApp(g, w)}${cardHtml(g, job)}${patronsHtml(g, w, job, v)}${boardHtml(v)}${requestsHtml(v)}</section>`;
 }
 
 /* ---------- the badge ---------- */
