@@ -73,7 +73,7 @@ export function dayItems(g: Save, w: WorldDef, d: number): Item[] {
     if (industryOn(g, w)) industryItems(g, w, d, out);
     // (night bars) an event night on your shift at the bar, the requests booked for the day (both open the Work app)
     for (const x of nightAgenda(g, w, d)) out.push({ from: x.from, ...(x.to ? { to: x.to } : {}), ...(x.allDay ? { allDay: true } : {}), kind: x.kind, icon: x.kind === 'barnight' ? 'star' : 'calendar', emoji: x.kind === 'barnight' ? '🍸' : '🌙',
-        title: x.title, titleData: true, sub: x.allDay ? x.sub : `${span(x.from, x.to)} · ${x.sub}`, done: x.done, tap: 'data-act="ph-go" data-app="jobs"' });
+        title: x.title, sub: x.allDay ? x.sub : `${span(x.from, x.to)} · ${x.sub}`, done: x.done, tap: 'data-act="ph-go" data-app="jobs"' });
     // festivals, weddings, bills and briefs: all day (an adult festival, such as the industry's expo, only with adult content on)
     for (const x of festivalsAhead(g, w, DAYS).filter(x => x.day <= d && d < x.day + (x.f.days ?? 1) && (!x.f.adult || adultOn(g))))
         out.push({ from: start, allDay: true, kind: 'festival', icon: 'sparkles', emoji: x.f.icon || '🎊', title: x.f.name, titleData: true, sub: x.f.desc ?? '' });
