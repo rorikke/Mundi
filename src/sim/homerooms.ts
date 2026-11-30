@@ -133,6 +133,13 @@ export function bedroomDoor(g: Save, r: Resident, inside: boolean, asleep: boole
     if (bondOf(g, r.avatar) >= 15) return { ok: true, text: `You knock on ${r.name}'s door and they let you in.` };
     return { ok: false, text: `You knock on ${r.name}'s door. They talk to you through it, but don't let you in.` };
 }
+/** At your home with rooms, in a room that isn't yours (the kitchen, a housemate's): what belongs to your own room
+ *  (sleeping, a nap, studying, an action tagged `bedroom`) isn't offered here. */
+export function outOfYourRoom(g: Save, w: WorldDef): boolean {
+    if (g.player.loc !== playerHomeId) return false;
+    const r = roomNow(g, w);
+    return !!r && r.bed !== 'you';
+}
 /** Before sleeping at home: you go to your own room (and wake up there, since the room stays set). */
 export function sleepRoom(g: Save, w: WorldDef): void {
     if (g.player.loc !== playerHomeId) return;

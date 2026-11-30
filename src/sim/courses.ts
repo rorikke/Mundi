@@ -22,6 +22,7 @@ import { money } from './needs.js';
 import { lex } from '../core/lexicon.js';
 import { workRules, jobDef, shiftOn } from './work.js';
 import { trackOf } from './tracks.js';
+import { outOfYourRoom } from './homerooms.js';
 
 export const coursesOf = (w: WorldDef): Course[] => (systemOn(w, 'courses') ? (w.catalogs as any).courses ?? [] : []) as Course[];
 /** What a world offers now: its courses except the retired ones (a save taking a retired one can still finish it). With
@@ -99,7 +100,8 @@ export const takingNow = (g: Save, w: WorldDef): Course[] => learning(g).taking.
 export const ownCourses = (g: Save, w: WorldDef): Course[] => takingNow(g, w).filter(c => !c.degree);
 /** How many courses of your own you take (what "two at once" counts). */
 export const ownCount = (g: Save, w: WorldDef) => learning(g).taking.filter(id => !courseOf(w, id)?.degree).length;
-export const canStudyHere = (g: Save, w: WorldDef) => isScenario(w) || g.player.loc === playerHomeId || (placeOf(g, w, g.player.loc)?.tags ?? []).includes('study');
+// (homerooms) at home, studying is done in your own room, not the kitchen
+export const canStudyHere = (g: Save, w: WorldDef) => isScenario(w) || (g.player.loc === playerHomeId && !outOfYourRoom(g, w)) || (placeOf(g, w, g.player.loc)?.tags ?? []).includes('study');
 export const studiedToday = (g: Save, id: string) => learning(g).lastDay[id] === g.day;
 
 /* ---------- how long a course is, and its classes ---------- */
@@ -191,7 +193,7 @@ export function studyBlock(g: Save, w: WorldDef, c: Course): string {
     if (dueOf(l, c.id) > 0) return `The fee for ${c.name} is unpaid (${money(w, dueOf(l, c.id))}): the course is on hold.`;
     if (c.degree && moduleLink.held(g, w, c.id)) return moduleLink.held(g, w, c.id);
     if (adultHeld(g, c)) return `${c.name} is on hold while adult content is off.`;
-    if (c.at ? g.player.loc !== c.at : !canStudyHere(g, w)) return c.at ? `${c.name} is taught at ${placeOf(g, w, c.at)?.name ?? 'its own place'}.` : 'You can study at home or at a place for it.';
+    if (c.at ? g.player.loc !== c.at : !canStudyHere(g, w)) return c.at ? `${c.name} is taught at ${placeOf(g, w, c.at)?.name ?? 'its own place'}.` : outOfYourRoom(g, w) ? 'You study in your own room.' : 'You can study at home or at a place for it.';
     // a class ends before midnight: one that ran into the next day would count for tomorrow (taking tomorrow's class) after
     // today had been counted without it
     if (g.minutes + CLASS_MINUTES >= 1440) return 'Too late for a class today: a class takes two hours and must end before midnight.';

@@ -207,7 +207,7 @@ export function actionsHere(g: Save, w: WorldDef): ActionDef[] {
         .filter(a => !a.when || whenHolds(g, w, a.when, { id: a.id, key: a.id })).filter(a => !a.together?.needed || withYou(g, w).length > 0).filter(a => !actionGates.length || canDo(g, w, a))
         .map(a => (a.cost ? { ...a, cost: free.includes(a.id) && a.cost > 0 ? 0 : priceOf(g, a.cost) } : a));
     return [...priced.filter(a => (room.actions ?? []).includes(a.id) || (!elsewhere.has(a.id) && fitsRoom(a, kinds) && (!kinds.wet || !a.anywhere)
-        && (!theirs || a.anywhere || !!a.together) && (!(a.tags ?? []).includes('solo') || mine))), ...extraHere];
+        && (!theirs || a.anywhere || !!a.together) && (mine || !(a.tags ?? []).some(t => t === 'solo' || t === 'bedroom')))), ...extraHere];
 }
 
 /** Why this action can't be done here now ('' when it can): what the `actionGates` hooks say (a place that won't serve

@@ -4688,6 +4688,7 @@ const DICT = {
     "The fee for {0} is unpaid ({1}): the course is on hold.": "La cuota de {0} está sin pagar ({1}): el curso está en pausa.",
     "{0} is taught at {1}.": "{0} se imparte en {1}.",
     "You can study at home or at a place for it.": "Puedes estudiar en casa o en un lugar para ello.",
+    "You study in your own room.": "Estudias en tu propio dormitorio.",
     "Too late for a class today: a class takes two hours and must end before midnight.": "Demasiado tarde para una clase hoy: una clase dura dos horas y debe terminar antes de medianoche.",
     "There is no class today.": "Hoy no hay clase.",
     "Class is {0}.": "La clase es {0}.",

@@ -2148,6 +2148,9 @@
    "cost": -7000,
    "minutes": 180,
    "home": true,
+   "tags": [
+    "bedroom"
+   ],
    "needsItem": "pc",
    "effects": {
     "energy": -15,
@@ -2163,6 +2166,9 @@
    "cost": 0,
    "minutes": 120,
    "home": true,
+   "tags": [
+    "bedroom"
+   ],
    "needsItem": "easel",
    "effects": {
     "energy": -10,
@@ -16096,6 +16102,9 @@
    "cost": 300,
    "minutes": 60,
    "home": true,
+   "tags": [
+    "bedroom"
+   ],
    "effects": {
     "mood": 5,
     "desire": 10

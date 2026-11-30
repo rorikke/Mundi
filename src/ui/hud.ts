@@ -77,7 +77,7 @@ import { rpgOf } from '../core/rpgdef.js';
 import { afterglow, DESIRE } from '../sim/drive.js';
 import { toastLogHtml } from './toastlog.js';
 import { roomsCard } from './homesui.js';
-import { roomNow, sceneHere, elsewhereHere } from '../sim/homerooms.js';
+import { roomNow, sceneHere, elsewhereHere, outOfYourRoom } from '../sim/homerooms.js';
 import { SECOND_HOME_ID } from '../sim/housing.js';
 import { itemIco } from './itempic.js';
 import { takeAskHtml } from './takeui.js';
@@ -247,6 +247,7 @@ function actsColumn(g: Save, w: WorldDef) {
     const jobsOn = featureOn(w, 'jobs');
     const jobs = jobsOn && !g.player.job && !offScreenWork(w) ? openJobs(g, w).filter(o => o.place === g.player.loc).map(o => trackOf(g, o)) : [];   // a scenario: apply on the phone; on your track
     const atHome = g.player.loc === playerHomeId;
+    const bed = !outOfYourRoom(g, w);   // (homerooms) you sleep and nap in your own room, not the kitchen
     const ban = banHere(g);   // (adult) caught here: what's private, risky or paid for is left out, and this says why
     const rows = [
         ...(ban ? [`<div class="mh-act mh-glass is-warn mh-ban" role="note"><i>${icon('lock')}</i><b>${esc(ban.text)}</b><small>${esc(ban.days === 1 ? '1 more day' : `${ban.days} more days`)}</small></div>`] : []),
@@ -264,8 +265,8 @@ function actsColumn(g: Save, w: WorldDef) {
         ...(jobsOn ? [workButton(g, w)] : []),
         ...jobs.map(o => `<button class="mh-act mh-glass" data-act="apply" data-id="${esc(o.id)}" ${missingCourses(g, w, o).length || triedToday(g, o.id, o, traitsOf(g)) || !interviewChance(g, o, traitsOf(g)) ? 'aria-disabled="true"' : ''}><i>${icon('briefcase')}</i><b>Apply: ${esc(o.name)}</b><small>${missingCourses(g, w, o).length ? `${lex(w, 'needsCourse')}: ${esc(missingCourses(g, w, o).join(', '))}` : `${money(w, payOf(g, o.ranks[0].pay))}/h · ${interviewChance(g, o, traitsOf(g)) ? `interview 🎲 ${interviewChance(g, o, traitsOf(g))}%` : 'out of your reach for now'}${(() => { const s = interviewSkill(g, o); return s ? ` · ${esc(skillName(w, s.id))} ${s.level} helps` : ''; })()}`}</small></button>`),
         ...(atHome && lockedOut(g) ? [`<button class="mh-act mh-glass is-warn" data-act="ph-open-bills"><i>${icon('home')}</i><b>${lex(w, 'lockedOutShort')}</b><small>${lex(w, 'lockedOutHint', appRef(w, 'homes'), money(w, toGetBackIn(g, w, 'rent')))}</small></button>`] : []),
-        ...((atHome && !lockedOut(g)) || g.player.loc === SECOND_HOME_ID || stayHere(g) ? [`<button class="mh-act mh-glass" data-act="sleep"><i>${icon('moon')}</i><b>${sleepTitle(g, w, null)}</b><small>${atHome || g.player.loc === SECOND_HOME_ID ? 'Rest' : 'Staying the night here'} · ${wakeText(g, w, null)}</small></button>`] : []),
-        ...(((atHome && !lockedOut(g)) || g.player.loc === SECOND_HOME_ID) && napOffered(g, w) ? [napRow(g, w)] : []),
+        ...(bed && ((atHome && !lockedOut(g)) || g.player.loc === SECOND_HOME_ID || stayHere(g)) ? [`<button class="mh-act mh-glass" data-act="sleep"><i>${icon('moon')}</i><b>${sleepTitle(g, w, null)}</b><small>${atHome || g.player.loc === SECOND_HOME_ID ? 'Rest' : 'Staying the night here'} · ${wakeText(g, w, null)}</small></button>`] : []),
+        ...(bed && ((atHome && !lockedOut(g)) || g.player.loc === SECOND_HOME_ID) && napOffered(g, w) ? [napRow(g, w)] : []),
         ...innRows(g, w, atHome),
         ...acts.map(a => `<button class="mh-act mh-glass ${a.outing ? 'is-outing' : ''}" data-act="do" data-id="${esc(a.id)}" ${canAfford(g, a) ? '' : 'aria-disabled="true" title="Not enough money"'}><i>${a.icon ?? ''}</i><b>${esc(a.label)}</b><small>${isScenario(w) ? '' : `${a.cost < 0 ? `+${money(w, -a.cost)}` : a.cost ? money(w, a.cost) : 'Free'} · `}${a.minutes} min${a.roll && !isScenario(w) ? ` · 🎲 ${chanceOf(g, a)}% chance` : ''}${trainedSkill(w, a)}${a.together && mates.length ? ` · with <span data-notr>${esc(mates.map(m => g.cast[m]?.name ?? '').join(', '))}</span>` : ''}</small></button>`),
         ...shopHereRows(g, w),

@@ -21,6 +21,7 @@ import { money } from './needs.js';
 import { lex } from '../core/lexicon.js';
 import { workRules, jobDef, shiftOn } from './work.js';
 import { trackOf } from './tracks.js';
+import { outOfYourRoom } from './homerooms.js';
 export const coursesOf = (w) => (systemOn(w, 'courses') ? w.catalogs.courses ?? [] : []);
 /** What a world offers now: its courses except the retired ones (a save taking a retired one can still finish it). With
  *  a game (`g`), adult courses only when its adult content is on. */
@@ -83,7 +84,8 @@ export const takingNow = (g, w) => learning(g).taking.map(id => courseOf(w, id))
 export const ownCourses = (g, w) => takingNow(g, w).filter(c => !c.degree);
 /** How many courses of your own you take (what "two at once" counts). */
 export const ownCount = (g, w) => learning(g).taking.filter(id => !courseOf(w, id)?.degree).length;
-export const canStudyHere = (g, w) => isScenario(w) || g.player.loc === playerHomeId || (placeOf(g, w, g.player.loc)?.tags ?? []).includes('study');
+// (homerooms) at home, studying is done in your own room, not the kitchen
+export const canStudyHere = (g, w) => isScenario(w) || (g.player.loc === playerHomeId && !outOfYourRoom(g, w)) || (placeOf(g, w, g.player.loc)?.tags ?? []).includes('study');
 export const studiedToday = (g, id) => learning(g).lastDay[id] === g.day;
 /* ---------- how long a course is, and its classes ---------- */
 /** The days a course lasts in this game: a share of the game year (so it follows the season length) at the work preset's
@@ -199,7 +201,7 @@ export function studyBlock(g, w, c) {
     if (adultHeld(g, c))
         return `${c.name} is on hold while adult content is off.`;
     if (c.at ? g.player.loc !== c.at : !canStudyHere(g, w))
-        return c.at ? `${c.name} is taught at ${placeOf(g, w, c.at)?.name ?? 'its own place'}.` : 'You can study at home or at a place for it.';
+        return c.at ? `${c.name} is taught at ${placeOf(g, w, c.at)?.name ?? 'its own place'}.` : outOfYourRoom(g, w) ? 'You study in your own room.' : 'You can study at home or at a place for it.';
     // a class ends before midnight: one that ran into the next day would count for tomorrow (taking tomorrow's class) after
     // today had been counted without it
     if (g.minutes + CLASS_MINUTES >= 1440)
