@@ -93,7 +93,9 @@ function goalPart(g, w) {
     if (!goals.length)
         return goalsBadge(g, w) ? `<button class="mu-pt-part mu-pt-goal is-empty" ${open}><h5>${esc('Your life goal')}</h5>
         <b>Pick a life goal <em class="mu-gl-badge">!</em></b><small>${esc('It guides your days, and finishing it gives you a perk.')}</small></button>` : '';
-    return goals.map(goal => oneGoalPart(g, w, goal, open)).join('');
+    const parts = goals.map(goal => oneGoalPart(g, w, goal, open)).join('');
+    // two goals share the one goal column of the unfolded overview, one under the other, instead of on top of each other
+    return goals.length > 1 ? `<div class="mu-pt-part mu-pt-goals">${parts}</div>` : parts;
 }
 function oneGoalPart(g, w, goal, open) {
     const p = goalProgress(g, w, goal.id), i = Math.min(p.done, goal.steps.length - 1), sp = stepProgress(g, w, goal.id);

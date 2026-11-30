@@ -5700,7 +5700,7 @@ body.mundi-open #completion_prompt_manager_popup {
     #mundi-root .mu-ph-today .mu-pt-part { gap: 6px; padding: 10px 0; }
     #mundi-root .mu-pt-title { margin: 10px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; opacity: .65; }
     #mundi-root .mu-pt-title + .mu-pt-part, #mundi-root .mu-pt-title + .mu-pt-wdays { padding-top: 6px; }
-    #mundi-root .mu-pt-page.is-overview :is(.mu-pt-soon, .mu-pt-goal, .mu-pt-status) { display: none; }
+    #mundi-root .mu-pt-page.is-overview :is(.mu-pt-soon, .mu-pt-goal, .mu-pt-goals, .mu-pt-status) { display: none; }
     #mundi-root .mu-pt-page.is-overview .mu-pt-now { grid-template-columns: auto minmax(0, 1fr); align-items: center !important; column-gap: 14px; }
     #mundi-root .mu-pt-page.is-overview .mu-pt-clock { flex-direction: column; align-items: flex-start; gap: 2px; }
     #mundi-root .mu-pt-page.is-overview .mu-pt-clock b { font-size: 30px; }
@@ -5757,7 +5757,11 @@ body.mundi-open #completion_prompt_manager_popup {
     #mundi-root .mu-ph-today .mu-pt-soon { grid-area: soon; padding-top: 6px; }
     #mundi-root .mu-ph-today .mu-pt-goal { grid-area: goal; }
     #mundi-root .mu-ph-today .mu-pt-status { grid-area: status; align-content: end; }
-    #mundi-root .mu-ph-today .mu-pt-goal + .mu-pt-status { border-top-width: 1px; }
+    #mundi-root .mu-ph-today :is(.mu-pt-goal, .mu-pt-goals) + .mu-pt-status { border-top-width: 1px; }
+    /* two goals: one column, one under the other, a line between them */
+    #mundi-root .mu-ph-today .mu-pt-goals { grid-area: goal; gap: 0; padding: 0; }
+    #mundi-root .mu-ph-today .mu-pt-goals > .mu-pt-goal { grid-area: auto; }
+    #mundi-root .mu-ph-today .mu-pt-goals > .mu-pt-goal + .mu-pt-goal { border-left-width: 0; border-top-width: 1px; }
     #mundi-root .mu-pt-list > :nth-child(n + 4) { display: grid; }
     #mundi-root .mu-pt-clock b { font-size: 40px; }
     #mundi-root .mu-pt-clock { flex-wrap: wrap; }
