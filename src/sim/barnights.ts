@@ -17,7 +17,7 @@ import { nowAbs, adultOn, type Save, type Resident } from '../core/store.js';
 import { WEEKDAY_IDS, exampleTag, type WorldDef, type NightPerson, type RosterPerson, type ActionDef, type BarEventDef, type BarSceneDef, type RequestDef, type NightDef, type Occupation } from '../core/world.js';
 import { nightOn, myNight, nightOf, peekNight, barOf, NIGHT_KEEP, nightScores, nightRolls, type NightOffer } from './nightwork.js';
 import { nightLink, engineActions, sceneLines, onLook, onHour, onDay, onRoll } from './hooks.js';
-import { dressRules, kindOf } from './dress.js';
+import { dressRules, kindOf, keptOutfit } from './dress.js';
 import { myJob, shiftOn, jobPlace, addPerf, hourlyPay, rankOf, shiftCredit, shiftStarts, type ShiftTime } from './work.js';
 import { trackOf } from './tracks.js';
 import { presentAt } from './people.js';
@@ -650,8 +650,9 @@ onDay.push((g, w) => {
 });
 
 // (dress) On an event night the people at the bar wear its outfit kind (staff, regulars, the people who come only to
-// the bar), from the shift's start (the staff are in an hour early) to its end; a request being played puts its
-// asker in its own kind for the hour the AI plays it. One person per picture: each wears their own outfit's sprites.
+// the bar), from the shift's start (the staff are in an hour early) to its end, and after it until they leave the bar;
+// a request being played puts its asker in its own kind for the hour the AI plays it. One person per picture: each
+// wears their own outfit's sprites.
 dressRules.push((g, w, avatar) => {
     if (!nightOn(g, w)) return null;
     const s = peekBarNights(g), now = nowAbs(g);
@@ -659,8 +660,14 @@ dressRules.push((g, w, avatar) => {
     const b = myBar(g, w); if (!b || g.player.loc !== b.place) return null;
     for (const d of [g.day, g.day - 1]) {
         const x = eventOn(g, w, d);
-        if (!x?.ev.wear || now < x.shift.start - 60 || now > x.shift.end) continue;
-        return { kind: kindOf(x.ev.wear), explicit: adultOn(g) };
+        if (!x?.ev.wear || now < x.shift.start - 60) continue;
+        const kind = kindOf(x.ev.wear);
+        if (now <= x.shift.end) return { kind, explicit: adultOn(g), day: d };
+        // after the shift, whoever is still at the bar in one of the night's outfits keeps that very one on until they
+        // leave (the game forgets what it put on someone once they're gone from the scene); as the outfit itself, not
+        // the kind, so a change the story makes now (sim/storydress.ts) holds
+        const o = keptOutfit(g, w, avatar, kind);
+        if (o) return { outfit: o };
     }
     return null;
 });

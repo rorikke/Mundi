@@ -10,7 +10,7 @@
 // earlier in the scene: they took it off here), and lingerie (worn under their clothes, or under the outfits its `from`
 // names); in public too, a `from` that
 // isn't adult and stays within how bold they go in public (a beach shirt taken off); any other outfit only where they
-// can change (their own home, or anywhere in a Home). Nothing here changes
+// can change (their own home, or anywhere in a Home), and at work any of their job's work outfits. Nothing here changes
 // a number; asked only when someone in the reply has a real choice, and never with "Outfits follow the story" off.
 import { game, cfg, adultOn, notify, TUT, type Save, type Resident } from '../core/store.js';
 import { getWorld, isScenario, systemOn, type WorldDef, type WearDef } from '../core/world.js';
@@ -20,7 +20,7 @@ import { sceneHere, scenePlace } from './homerooms.js';
 import { privateScene } from './scenepeople.js';
 import { placeOf } from './places.js';
 import { tierLink } from './hooks.js';
-import { UNDRESSED, codeFor, wearOf, outfitLevel, kindOf, adultWear, levelOf, comfortFor } from './dress.js';
+import { UNDRESSED, codeFor, wearOf, outfitLevel, kindOf, adultWear, levelOf, comfortFor, workKindsHere } from './dress.js';
 
 /** Their own clothes (no outfit folder). */
 export const OWN = '';
@@ -107,6 +107,8 @@ export function optionsFor(g: Save, w: WorldDef, r: Resident, current: string, h
     const privateHere = adult && privateScene(g, w, scenePlace(g, w));
     // where they can change: their own home (wherever they live), or anywhere in a Home, with outfits switched on
     const canChange = isScenario(w) || (systemOn(w, 'dress') && placeOf(g, w, `home:${a}`)?.id === g.player.loc);
+    // and at work, into any of the outfits their job dresses its staff in (a girls' bar's bunny suit, after the shift too)
+    const work = workKindsHere(g, w, a);
     const world = new Map(wearOf(g, w, a));
     const cur = world.get(current), curKind = current === UNDRESSED ? 'naked' : cur ? kindOf(cur.kind) : current && LINGERIE.test(current) ? 'lingerie' : '';
     // naked, half-undressed or in underwear: dressing again partly is possible from there too
@@ -143,7 +145,7 @@ export function optionsFor(g: Save, w: WorldDef, r: Resident, current: string, h
         const mild = !ad && (d ? levelOf(d) : outfitLevel(g, w, a, o)) <= publicLevel;
         const ok = kind === 'undressed' ? privateHere && fromOf(d).some(f => same(f, current) || (bare && f === OWN))
             : kind === 'lingerie' ? privateHere && (current === OWN || bare || !!fromSet(d)?.some(f => same(f, current)))
-            : canChange || ((privateHere || mild) && !!fromSet(d)?.some(f => same(f, current)));
+            : canChange || (!!d && work.includes(kind)) || ((privateHere || mild) && !!fromSet(d)?.some(f => same(f, current)));
         if (!ok && (privateHere || !ad) && back.some(f => f && same(f, o))) { add(o, String(d?.look ?? '').trim(), ad); continue; }
         if (ok) add(o, String(d?.look ?? '').trim(), ad);
     }

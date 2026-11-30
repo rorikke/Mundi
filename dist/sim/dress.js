@@ -16,7 +16,7 @@ import { isScenario, systemOn } from '../core/world.js';
 import { outfitOf, wearOutfit, charOf } from '../st/bridge.js';
 import { tierLink } from './hooks.js';
 import { sceneHere } from './homerooms.js';
-import { exampleOf, slotAt } from './dayplan.js';
+import { exampleOf, slotAt, jobOf, workPlace } from './dayplan.js';
 import { festivalsOn } from './festivals.js';
 import { placeOf, isHome } from './places.js';
 import { whenHolds, personNamed, parseWhen, levelHolds } from './when.js';
@@ -59,6 +59,22 @@ export function outfitLevel(g, w, avatar, outfit) {
 export function wearOf(g, w, avatar) {
     const ex = exOf(g, w, avatar);
     return Object.entries(ex?.wear ?? {}).filter(([o, d]) => d && typeof d.kind === 'string' && typeof ex?.outfits?.[o] === 'string');
+}
+/** The outfit of that kind the game put on someone (a code or the story) and they still have on (empty: none). */
+export function keptOutfit(g, w, avatar, kind) {
+    const o = dressed(g)[avatar], d = o ? wearOf(g, w, avatar).find(([n]) => n === o)?.[1] : undefined;
+    return d && kindOf(d.kind) === kind && outfitOf(avatar).toLowerCase() === o.toLowerCase() ? o : '';
+}
+/** (night bars) The outfit kinds someone's job dresses its staff in (its event nights' and requests' `wear`), while
+ *  they're at their workplace: there they can change into any of them as they could at home (sim/storydress.ts). */
+export function workKindsHere(g, w, avatar) {
+    const r = g.cast[avatar];
+    if (!r || !systemOn(w, 'dress') || !systemOn(w, 'nightwork') || !adultOn(g))
+        return [];
+    const o = jobOf(g, w, r), n = o?.night;
+    if (!o || !n || workPlace(g, w, r, o) !== g.player.loc)
+        return [];
+    return [...new Set([...(n.events ?? []), ...(n.requests ?? [])].map(x => (x.wear ? kindOf(x.wear) : '')).filter(Boolean))];
 }
 /** Codes other parts of the game set for someone in the scene, before any other (outside a Home): (adult industry) the
  *  performers of a shoot (sim/onset.ts: undressed for the scene just shot, a robe between takes). Null: no say. */
@@ -163,7 +179,7 @@ const H = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) {
 } return (h >>> 0) / 4294967296; };
 /** Which of their outfits of that kind they put on: a scripted level (the nearest below it they have, else the
  *  nearest above), else the boldest their comfort allows here (explicit only in a private or adult scene), picked
- *  among the boldest three times as often as one level below, the same all day. Adult outfits only with adult content
+ *  among the boldest three times as often as one level below, the same all day (`day`: the code's own day). Adult outfits only with adult content
  *  on; a tier's outfit only from that tier (unless scripted). Undefined: none fits. */
 export function chooseWear(g, w, avatar, need) {
     if (!need.kind)
@@ -187,7 +203,7 @@ export function chooseWear(g, w, avatar, need) {
         pool = fit.map(([o, d]) => [o, levelOf(d) === top ? 3 : levelOf(d) === top - 1 ? 1 : 0]).filter(([, n]) => n > 0);
     }
     const sum = pool.reduce((a, [, n]) => a + n, 0);
-    let x = H(`${g.world}|${g.day}|${avatar}|${need.kind}`) * sum;
+    let x = H(`${g.world}|${need.day ?? g.day}|${avatar}|${need.kind}`) * sum;
     for (const [o, n] of pool) {
         x -= n;
         if (x < 0)
