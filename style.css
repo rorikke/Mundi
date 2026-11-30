@@ -3043,7 +3043,7 @@ body.mundi-open #toast-container { display: none !important; }
 /* patrons and the book */
 #mundi-root .mu-tn-people { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 #mundi-root .mu-tn-patron { display: flex; gap: 10px; align-items: center; padding: 5px 8px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
-#mundi-root .mu-tn-patron > span { display: grid; gap: 2px; flex: 1; min-width: 0; }
+#mundi-root .mu-tn-patron > span:not(.mu-tn-face) { display: grid; gap: 2px; flex: 1; min-width: 0; }   /* (a blank face is a span too) */
 #mundi-root .mu-tn-patron small { opacity: .8; }
 #mundi-root .mu-tn-face { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 50%; object-fit: cover; object-position: top; background: var(--bg2); }
 #mundi-root .mu-tn-face.is-blank { display: grid; place-content: center; font-size: 18px; }

@@ -508,6 +508,10 @@ function fits(g, w, r, day) {
     const b = myBar(g, w);
     if (!b || day < g.day)
         return false;
+    // one booked request of each kind a day: a shift holds one request (Work plays it), one after closing, one day off
+    const k0 = takesOf(r);
+    if ((peekNight(g)?.requests.booked ?? []).some(o => o.bar === b.job && o.day === day && o.id !== r.id && (x => !!x && takesOf(x) === k0)(reqDef(w, o))))
+        return false;
     const now = nowAbs(g), s = shiftOn(g, w, b.o, day), off = g.player.job?.off?.[day], worked = (g.player.job?.worked ?? []).includes(day);
     switch (takesOf(r)) {
         case 'night': return !!s && !off && !worked && now < s.end - REQUESTS.minutes.night;
