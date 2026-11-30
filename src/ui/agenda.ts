@@ -11,6 +11,8 @@ import { tr } from '../core/tr.js';
 import { fmtClock as hm } from '../core/fmt.js';
 import { weekday } from '../sim/time.js';
 import { placeOf } from '../sim/places.js';
+import { openAt } from '../sim/daynight.js';
+import { gated } from '../sim/closing.js';
 import type { Appointment } from '../sim/social.js';
 import { upcoming } from '../sim/plans.js';
 import { myJob, shiftOn, isFreelance } from '../sim/work.js';
@@ -36,6 +38,18 @@ export type AgendaItem = Item;
 const fmt = (t: string, ...a: string[]) => tr(t).replace(/\{(\d)\}/g, (_, n) => a[Number(n)] ?? '');
 const where = (g: Save, w: WorldDef, id: string) => (id.startsWith('home:') ? tr('Your home') : placeOf(g, w, id)?.name ?? '');
 const span = (from: number, to?: number) => (to ? `${hm(from % 1440)}–${hm(to % 1440)}` : hm(from % 1440));
+// A festival's hours on a day: its place's opening hours (a place that doesn't close: all day; one closed that day says
+// so). The day's first opening after a closed spell, run on past midnight when it does (a bar open 18–5).
+function hoursOn(g: Save, w: WorldDef, id: string, d: number): string {
+    if (!gated(w, id)) return tr('All day');
+    const start = d * 1440, step = 15, open = (t: number) => openAt(g, w, id, t);
+    const slots = Array.from({ length: 1440 / step }, (_, k) => open(start + k * step));
+    if (slots.every(Boolean)) return tr('All day');
+    if (!slots.some(Boolean)) return tr('Closed that day');
+    const k = slots.findIndex((o, i) => o && i > 0 && !slots[i - 1]), from = start + (k < 0 ? 0 : k) * step;
+    let to = from; while (to < start + 2 * 1440 && open(to)) to += step;
+    return span(from, to);
+}
 const KIND_NAME: Record<string, string> = { date: 'Date', party: 'Party', shoot: 'Photo shoot', hangout: 'Hang out' };
 
 /** Everything on a day (an absolute day number), all-day things first, then by time. */
@@ -79,7 +93,7 @@ export function dayItems(g: Save, w: WorldDef, d: number): Item[] {
         // where it's held (one without a place is all over town), and on the day a way to get there: you join it at its place any time
         const at = x.f.place && w.places.some(p => p.id === x.f.place) ? x.f.place : '';
         out.push({ from: start, allDay: true, kind: 'festival', icon: 'sparkles', emoji: x.f.icon || '🎊', title: x.f.name, titleData: true,
-            sub: at ? where(g, w, at) : '', note: x.f.desc ?? '',
+            sub: at ? `${hoursOn(g, w, at, d)} · ${where(g, w, at)}` : '', note: x.f.desc ?? '',
             btn: at && d === g.day && g.player.loc !== at ? `<button class="mu-primary" data-act="go" data-loc="${esc(at)}">${esc(tr('Go now'))}</button>` : '' });
     }
     if (systemOn(w, 'romance')) for (const x of weddingsAhead(g, w).filter(x => x.day === d && (g.cast[x.a]?.met || g.cast[x.b]?.met)))

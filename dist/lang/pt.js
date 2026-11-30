@@ -491,6 +491,8 @@ const DICT = {
     "Wait for your guests ({4}) · {5} min": "Esperar seus convidados ({4}) · {5} min",
     "{2} with {3} at {4}": "{2} com {3} em {4}",
     "Wait for {5} · {6} min": "Esperar {5} · {6} min",
+    "All day": "Dia todo",
+    "Closed that day": "Fechado neste dia",
     "Go now": "Ir agora",
     "You are late!": "Você está atrasado!",
     "at {1}, {2} · {3} guests.{4}": "em {1}, {2} · {3} convidados.{4}",

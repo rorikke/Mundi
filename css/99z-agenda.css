@@ -55,3 +55,7 @@
 #mundi-root .mu-wg-clock { display: grid; gap: 2px; }
 #mundi-root .mu-wg-clock p { margin: 0; }
 #mundi-root .mu-ag-open small.mu-ag-note { white-space: normal; overflow: visible; line-height: 1.35; }
+/* a festival has a time and place line like the timed rows, so it keeps their size and lines up with them */
+#mundi-root .mu-ag-item.is-allday.is-festival { padding-block: 6px; }
+#mundi-root .mu-ag-item.is-allday.is-festival .mu-ag-ic { width: 34px; height: 34px; }
+#mundi-root .mu-ag-item.is-allday.is-festival .mu-ag-ic.is-emoji { font-size: 18px; }

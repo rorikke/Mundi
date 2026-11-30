@@ -492,6 +492,8 @@ const DICT: Record<string, string> = {
  "Wait for your guests ({4}) · {5} min": "Esperar a tus invitados ({4}) · {5} min",
  "{2} with {3} at {4}": "{2} con {3} en {4}",
  "Wait for {5} · {6} min": "Esperar a {5} · {6} min",
+ "All day": "Todo el día",
+ "Closed that day": "Cerrado ese día",
  "Go now": "Ir ahora",
  "You are late!": "¡Llegas tarde!",
  "at {1}, {2} · {3} guests.{4}": "en {1}, {2} · {3} invitados.{4}",
