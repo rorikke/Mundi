@@ -13095,5 +13095,6 @@ const DICT = {
     "book: \"{0}\" should be a number of regulars, or a bar job's id and a number, like smbar 5": "book: \"{0}\" deveria ser um número de clientes fixos, ou o id do emprego de um bar e um número, como smbar 5",
     "Their skills": "As habilidades",
     "Storylines in {0}": "Tramas em {0}",
+    "Your life goals": "Suas metas de vida",
 };
 export default DICT;

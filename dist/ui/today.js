@@ -87,15 +87,16 @@ function soonPart(g, days) {
     return `<div class="mu-pt-part mu-pt-soon"><h5>${esc('Coming up')}</h5>${rows.length ? `<div class="mu-pt-list">${rows.join('')}</div>` : `<p>${esc('Nothing planned this week.')}</p>`}</div>`;
 }
 // The life goals you follow (one, or two with A second life goal): each one's step, pips, and the first objective
-// still to do (with how far you are).
-function goalPart(g, w) {
+// still to do (with how far you are). With two, `tail` (work and studies) goes in the same column under them, so the
+// column holds all three and scrolls with the card instead of running under the next part.
+function goalPart(g, w, tail = '') {
     const goals = activeGoals(g, w), open = 'data-act="ph-go" data-app="goals" data-nav="root"';
     if (!goals.length)
         return goalsBadge(g, w) ? `<button class="mu-pt-part mu-pt-goal is-empty" ${open}><h5>${esc('Your life goal')}</h5>
         <b>Pick a life goal <em class="mu-gl-badge">!</em></b><small>${esc('It guides your days, and finishing it gives you a perk.')}</small></button>` : '';
     const parts = goals.map(goal => oneGoalPart(g, w, goal, open)).join('');
-    // two goals share the one goal column of the unfolded overview, one under the other, instead of on top of each other
-    return goals.length > 1 ? `<div class="mu-pt-part mu-pt-goals">${parts}</div>` : parts;
+    // two goals share the one goal column of the unfolded overview, one under the other under a single heading
+    return goals.length > 1 ? `<div class="mu-pt-part mu-pt-goals"><h5>${esc('Your life goals')}</h5>${parts}${tail}</div>` : parts;
 }
 function oneGoalPart(g, w, goal, open) {
     const p = goalProgress(g, w, goal.id), i = Math.min(p.done, goal.steps.length - 1), sp = stepProgress(g, w, goal.id);
@@ -236,9 +237,10 @@ export function todayCard(g, w, cal, goals) {
     const days = cal && (page === 'overview' || page === 'week' || page === 'soon') ? Array.from({ length: DAYS }, (_, i) => dayItems(g, w, g.day + i)) : [];
     let body = '', cls = '';
     if (page === 'overview') {
-        const goal = goals ? goalPart(g, w) : '', status = statusPart(g, w, s);
-        body = [nowPart(g, w, cal), cal ? weekPart(g, w, days) : '', cal ? soonPart(g, days) : '', goal, status].filter(Boolean).join('');
-        cls = `${cal ? 'has-cal' : ''} ${goal || status ? 'has-goal' : ''} ${goal ? '' : 'no-goal'} ${status ? '' : 'no-status'}`;
+        const status = statusPart(g, w, s), two = goals && activeGoals(g, w).length > 1;
+        const goal = goals ? goalPart(g, w, two ? status : '') : '', apart = two ? '' : status;
+        body = [nowPart(g, w, cal), cal ? weekPart(g, w, days) : '', cal ? soonPart(g, days) : '', goal, apart].filter(Boolean).join('');
+        cls = `${cal ? 'has-cal' : ''} ${goal || status ? 'has-goal' : ''} ${goal ? '' : 'no-goal'} ${apart ? '' : 'no-status'}`;
     }
     else
         body = page === 'soon' ? soonPart(g, days) : page === 'week' ? weekPage(g, days) : page === 'goal' ? goalPage(g, w) : page === 'skills' ? skillsPage(g, w) : page === 'work' || page === 'study' ? careerPage(g, w, s, page) : careerPage(g, w, s);

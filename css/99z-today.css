@@ -225,10 +225,19 @@
     #mundi-root .mu-ph-today .mu-pt-goal { grid-area: goal; }
     #mundi-root .mu-ph-today .mu-pt-status { grid-area: status; align-content: end; }
     #mundi-root .mu-ph-today :is(.mu-pt-goal, .mu-pt-goals) + .mu-pt-status { border-top-width: 1px; }
-    /* two goals: one column, one under the other, a line between them */
-    #mundi-root .mu-ph-today .mu-pt-goals { grid-area: goal; gap: 0; padding: 0; }
-    #mundi-root .mu-ph-today .mu-pt-goals > .mu-pt-goal { grid-area: auto; }
-    #mundi-root .mu-ph-today .mu-pt-goals > .mu-pt-goal + .mu-pt-goal { border-left-width: 0; border-top-width: 1px; }
+    /* two goals: one column with one heading, the goals one under the other and work and studies at the bottom, a line
+       between each. The column spans the page's flexible row, which grid never grows for it: its own min-height keeps
+       it as tall as what it holds, so a long one scrolls with the page instead of running under the parts below */
+    #mundi-root .mu-ph-today .mu-pt-goals { grid-area: goal; display: flex; flex-direction: column; gap: 0; padding: 0; min-height: min-content; }
+    #mundi-root .mu-ph-today .mu-pt-goals > h5 { padding: 10px 16px 0; }
+    #mundi-root .mu-ph-today .mu-pt-goals > .mu-pt-goal { grid-area: auto; padding-top: 8px; }
+    #mundi-root .mu-ph-today .mu-pt-goals > .mu-pt-goal > h5 { display: none; }
+    #mundi-root .mu-ph-today .mu-pt-goals > .mu-pt-part + .mu-pt-part { border-left-width: 0; border-top-width: 1px; padding-top: 12px; }
+    #mundi-root .mu-ph-today .mu-pt-goals > .mu-pt-status { grid-area: auto; margin-top: auto; padding-bottom: 10px; }
+    /* (two goals: each one's step and next objective on a line, cut short, so the column needs less scrolling) */
+    #mundi-root .mu-ph-today .mu-pt-goals > .mu-pt-goal { gap: 6px; padding-bottom: 10px; }
+    #mundi-root .mu-ph-today .mu-pt-goals > .mu-pt-goal > small:not(.mu-pt-next), #mundi-root .mu-ph-today .mu-pt-goals .mu-pt-next > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #mundi-root .mu-ph-today .mu-pt-goals .mu-pt-next > .mu-pt-num { flex: none; }
     #mundi-root .mu-pt-list > :nth-child(n + 4) { display: grid; }
     #mundi-root .mu-pt-clock b { font-size: 40px; }
     #mundi-root .mu-pt-clock { flex-wrap: wrap; }

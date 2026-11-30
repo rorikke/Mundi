@@ -13109,5 +13109,6 @@ const DICT: Record<string, string> = {
  "book: \"{0}\" should be a number of regulars, or a bar job's id and a number, like smbar 5": "book: \"{0}\" debería ser un número de clientes habituales, o el id del empleo de un bar y un número, como smbar 5",
  "Their skills": "Sus habilidades",
  "Storylines in {0}": "Tramas en {0}",
+ "Your life goals": "Tus metas de vida",
 };
 export default DICT;
