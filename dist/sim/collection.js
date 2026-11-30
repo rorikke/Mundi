@@ -404,7 +404,7 @@ export function recordView(g, w) {
                     id: s.id, name: s.name, icon: s.icon, who: s.who, pic: s.pic, got,
                     plaque: got ? plaqueOf(g, w, s, got) : undefined, gold: !!got?.good, away: got?.by === 'nudges', title: titleNow(g, w, s),
                     fresh: !counted.has(s.id), hint: got ? '' : s.hint ?? (s.when ? missingWords(g, w, s.when, undefined, { more: true }).join('; ') : ''),
-                    count: got ? undefined : countOf(g, w, s), people: peopleOf(g, w, s),
+                    count: got ? undefined : countOf(g, w, s), people: peopleOf(g, w, s), ...(storyOfSlot(s) ? { story: true } : {}),
                     ...(got ? {} : beginsOf(g, w, s)),
                     ...(!h.record && (s.sources?.length || begun !== null) ? { piece: museumHooks.tile(g, w, s.id) } : {}),
                 };

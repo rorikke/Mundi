@@ -384,6 +384,31 @@ export function openCollection(g, w) {
     CL.since = collectionOf(g)?.seen ?? -1;
     markSeen(g);
 }
+/** (the person's page) Where someone's storylines are in the record: the Storylines group if it has slots about
+ *  them, else the first group that does (the night world's mementos), with how many are filled. Only someone you've met,
+ *  as the Person filter offers no one else. */
+export function storylinesAbout(g, w, a) {
+    if (!g.cast[a]?.met)
+        return undefined;
+    const found = recordView(g, w).flatMap(h => h.groups.map(gr => ({ key: `${h.id}/${gr.id}`, id: gr.id, mine: gr.tiles.filter(t => t.story && t.people?.includes(a)) })))
+        .filter(x => x.mine.length);
+    const x = found.find(f => f.id === 'storylines') ?? found[0];
+    return x && { key: x.key, got: x.mine.filter(t => t.got).length, of: x.mine.length };
+}
+/** Shows a group narrowed to one person (their page's link): that group open, folded or unfolded, nothing else
+ *  narrowing it. The app itself is opened by the phone. */
+export function showPersonIn(key, a) {
+    CL.hall = key.split('/')[0];
+    CL.seeded = CL.hall;
+    CL.open = new Set([key]);
+    CL.group = key;
+    CL.slot = '';
+    CL.back = null;
+    CL.who = a;
+    CL.whoOpen = false;
+    CL.under = false;
+    CL.missing = false;
+}
 Object.assign(ACT, {
     'cl-hall': (el) => { CL.hall = el.dataset.v ?? ''; CL.whoOpen = false; CL.open = new Set(); CL.seeded = ''; CL.group = ''; CL.slot = ''; notify(); },
     'cl-fold': (el) => { const k = el.dataset.v ?? ''; if (CL.open.has(k))

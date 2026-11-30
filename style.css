@@ -5334,6 +5334,14 @@ body.mundi-open #completion_prompt_manager_popup {
     #mundi-root .mu-pp-body:has(> .mu-pp-now) { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
     #mundi-root .mu-pp-body:has(> .mu-pp-now) > :is(.mu-th-story, button, .mu-pp-sec:has(.mu-ph-plan)) { grid-column: 1 / -1; }
 }
+/* About's link to their storylines in the Collection: a row under Their story, the same tint, the count and a chevron on the right */
+#mundi-root .mu-pp-cllink { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0; padding: 9px 12px; border-radius: 14px; text-align: left;
+    background: rgba(127, 211, 255, .07); border: 1px solid rgba(127, 211, 255, .22); box-shadow: none; color: inherit; font-weight: 600; }
+#mundi-root .mu-pp-cllink:hover { background: rgba(127, 211, 255, .14); }
+#mundi-root .mu-pp-cllink .mu-ic { width: 15px; height: 15px; flex: none; color: #7fd3ff; }
+#mundi-root .mu-pp-cllink span { flex: 1; min-width: 0; }
+#mundi-root .mu-pp-cllink small { opacity: .7; font-variant-numeric: tabular-nums; }
+#mundi-root .mu-pp-cllink .mu-pp-chev { font-style: normal; font-size: 18px; line-height: 1; opacity: .6; }
 /* The phone without a frame: the status bar carries Unfold and Close, a bar at the bottom goes to the home screen,
    and unfolded (twice as wide) a list and what it opens sit side by side. Sizes are in 50-phone.css (--ph-w). */
 #mundi-root .mu-ph-status { gap: 10px; min-height: 36px; color: #eef3fb; background: rgba(14, 18, 27, .85); }

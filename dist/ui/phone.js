@@ -9,7 +9,7 @@ import { billList, billAmount, billName, owed, isCut, daysLeft, payBill, payOf, 
 import { shopApp } from './lifeui.js';
 import { SH } from './shopui.js';
 import { goalsApp, goalsBadge, closeGoal } from './goalsui.js';
-import { collectionApp, openCollection, closeSlot, CL } from './collection.js';
+import { collectionApp, openCollection, closeSlot, CL, storylinesAbout, showPersonIn } from './collection.js';
 import { tierHtml } from './museumui.js';
 import { campusApp, campusBadge } from './campus.js';
 import { businessApp, businessBadge } from './business.js';
@@ -566,7 +566,7 @@ function personApp(g, w) {
     const now = `<section class="mu-pp-sec mu-pp-now"><h5>${icon('pin')}<span>Now</span></h5><b data-notr>${esc(placeOf(g, w, here)?.name ?? '')}</b>${br && here === br.place ? `<small>${esc(br.why.replace(/^is /, ''))}</small>` : ''}</section>`;
     const plans = featureOn(w, 'plans') ? `<section class="mu-pp-sec">${planForm(g, w, a)}${visitRow(g, w, a)}</section>` : '';
     const body = PP.tab === 'memories' ? memoriesHtml(g, w, a) : PP.tab === 'circle' ? circleHtml(g, w, a) : PP.tab === 'notes' ? notesHtml(g, w, a, knownHtml(g, w, a))
-        : aboutHtml(g, w, a, now, `${plans}${theirStoryHtml(g, w, a)}${referBtn(g, w, a)}`);
+        : aboutHtml(g, w, a, now, `${plans}${theirStoryHtml(g, w, a)}${storylinesLink(g, w, a)}${referBtn(g, w, a)}`);
     return `${head(esc(contactName(g, r)), 'people')}<div class="mu-ph-body mu-pp">
         <div class="mu-ph-profile"><img src="${esc(thumb(a))}" alt=""><b data-notr>${esc(r.name)}</b>${nicks(g)[a] ? `<small data-notr>${esc(T('inYourDevice', nicks(g)[a]))}</small>` : ''}<small>${relSubtitle(g, a)}</small>${relBar(a)}${tierHtml(g, w, a)}<small>${approvalWord(approvalOf(g, a))}</small>${feelingsNow(g, a)}</div>
         <div class="mu-pp-acts"><button class="mu-primary" data-act="ph-thread" data-who="${esc(a)}">${icon(LETTERS ? 'send' : 'chat')}<span>${T('writeMessage')}</span></button>
@@ -585,6 +585,17 @@ function strangerApp(g, w, r) {
         <div class="mu-ph-profile"><img src="${esc(thumb(r.avatar))}" alt=""><b>Someone</b><small>You don't know them yet.</small></div>
         ${seen ? `<section class="mu-pp-sec mu-pp-now"><h5>${icon('pin')}<span>Now</span></h5><b data-notr>${esc(placeOf(g, w, here)?.name ?? '')}</b>${job ? `<small><span>At work</span>: <span data-notr>${esc(job)}</span></small>` : ''}</section>` : ''}
     </div>`;
+}
+// Their storylines in the Collection (its Storylines narrowed to them), under Their story: every one of theirs,
+// with how many have ended, where Their story shows only the one known now.
+function storylinesLink(g, w, a) {
+    const app = shownApps(w).find(x => x.id === 'collection');
+    if (!app)
+        return '';
+    const s = storylinesAbout(g, w, a);
+    if (!s)
+        return '';
+    return `<button class="mu-pp-cllink" data-act="ph-storylines" data-who="${esc(a)}" data-v="${esc(s.key)}">${icon('book')}<span>${esc(`Storylines in ${app.name}`)}</span><small>${esc(`${s.got}/${s.of}`)}</small><i class="mu-pp-chev" aria-hidden="true">›</i></button>`;
 }
 // Someone high up at their job can recommend you there.
 function referBtn(g, w, avatar) {
@@ -878,6 +889,7 @@ Object.assign(ACT, {
     'ph-open-campus': () => { P.open = true; P.app = 'campus'; notify(); },
     'ph-open-business': () => { P.open = true; P.app = 'business'; notify(); },
     'ph-open-shop': () => { P.open = true; P.app = 'shop'; SH.tab = 'here'; notify(); }, // (the HUD's "Shop here")
+    'ph-storylines': (el) => { const a = el.dataset.who ?? ''; openApp('collection'); showPersonIn(el.dataset.v ?? '', a); notify(); },
     'ph-open-collection': (el) => {
         const g = game();
         const w = g && getWorld(g.world);

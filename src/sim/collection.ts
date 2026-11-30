@@ -266,6 +266,8 @@ export interface Tile {
     begins?: { meet?: string; ways: string[][] }; begun?: Progress;
     /** The people the slot is about (by avatar): its person, those its condition names, a storyline's owner. */
     people?: string[];
+    /** A storyline's slot (about one storyline or its endings), for the person's page link to them. */
+    story?: true;
     /** (museum) a display piece's own: on show, where, its price and rung, what it waits for (sim/museum.ts `PieceTile`) */
     piece?: Record<string, unknown>;
 }
@@ -333,7 +335,7 @@ export function recordView(g: Save, w: WorldDef): HallView[] {
                     id: s.id, name: s.name, icon: s.icon, who: s.who, pic: s.pic, got,
                     plaque: got ? plaqueOf(g, w, s, got) : undefined, gold: !!got?.good, away: got?.by === 'nudges', title: titleNow(g, w, s),
                     fresh: !counted.has(s.id), hint: got ? '' : s.hint ?? (s.when ? missingWords(g, w, s.when, undefined, { more: true }).join('; ') : ''),
-                    count: got ? undefined : countOf(g, w, s), people: peopleOf(g, w, s),
+                    count: got ? undefined : countOf(g, w, s), people: peopleOf(g, w, s), ...(storyOfSlot(s) ? { story: true as const } : {}),
                     ...(got ? {} : beginsOf(g, w, s)),
                     ...(!h.record && (s.sources?.length || begun !== null) ? { piece: museumHooks.tile(g, w, s.id) } : {}),
                 };

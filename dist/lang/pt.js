@@ -13094,5 +13094,6 @@ const DICT = {
     "request: \"{0}\" should be a request's id": "request: \"{0}\" deveria ser o id de um pedido",
     "book: \"{0}\" should be a number of regulars, or a bar job's id and a number, like smbar 5": "book: \"{0}\" deveria ser um número de clientes fixos, ou o id do emprego de um bar e um número, como smbar 5",
     "Their skills": "As habilidades",
+    "Storylines in {0}": "Tramas em {0}",
 };
 export default DICT;
