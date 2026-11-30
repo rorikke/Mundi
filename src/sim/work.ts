@@ -707,6 +707,9 @@ const OVERTIME_PAY = 0.25;
 /** (night bars) What else a shift's end brings, after its pay and performance (`(g, w, job, hours)` → lines): a bar
  *  shift's night (sim/nightwork.ts, only for a job with a night). Filled in by them so this file needn't load them. */
 export const shiftEnds: ((g: Save, w: WorldDef, o: Occupation, hours: number) => string[])[] = [];
+/** What happens as a shift begins to be worked, inside its hours (sim/barnights.ts plays a request booked for it);
+ *  lines. A hook list, so work.ts imports nothing of the bars. */
+export const shiftStarts: ((g: Save, w: WorldDef, o: Occupation, s: ShiftTime) => string[])[] = [];
 /** Minutes of a shift's day already worked inside it some other way (the night bars' event-night parts,
  *  sim/barnights.ts), taken off the time a late start is measured by. */
 export const shiftCredit: ((g: Save, day: number) => number)[] = [];
@@ -727,6 +730,8 @@ export function workShift(g: Save, w: WorldDef, mode: WorkMode = 'normal', hours
     let perf = 0;
     if (s && can.late) { const lateBy = Math.round(nowAbs(g) - s.latest); perf -= rules.missed ? Math.max(2, Math.round(rules.missed / 2)) : 3; out.push(`You came in ${lateBy} minutes late.`); }
     if (s) { j.worked = [...(j.worked ?? []).filter(d => d > g.day - 15), s.day]; }   // before the time passes: a night shift goes past midnight
+    // what plays inside the shift as it's worked (the night bars' booked shift request: sim/barnights.ts)
+    if (s) for (const f of shiftStarts) out.push(...f(g, w, o, s));
     if (overtime) j.extraDay = g.day;
     const start = nowAbs(g);
     const mates = onShiftWith(g, w, o);

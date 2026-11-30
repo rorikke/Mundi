@@ -18,7 +18,7 @@ import { WEEKDAY_IDS, exampleTag, type WorldDef, type NightPerson, type RosterPe
 import { nightOn, myNight, nightOf, peekNight, barOf, NIGHT_KEEP, nightScores, nightRolls, type NightOffer } from './nightwork.js';
 import { nightLink, engineActions, sceneLines, onLook, onHour, onDay, onRoll } from './hooks.js';
 import { dressRules, kindOf } from './dress.js';
-import { myJob, shiftOn, jobPlace, addPerf, hourlyPay, rankOf, shiftCredit, type ShiftTime } from './work.js';
+import { myJob, shiftOn, jobPlace, addPerf, hourlyPay, rankOf, shiftCredit, shiftStarts, type ShiftTime } from './work.js';
 import { trackOf } from './tracks.js';
 import { presentAt } from './people.js';
 import { rollBonus, rollD20 } from './dice.js';
@@ -311,7 +311,8 @@ function addScore(g: Save, bar: string, n: number) {
 function inShift(g: Save, w: WorldDef, day: number, minutes: number): string[] {
     const b = myBar(g, w); if (!b) return [];
     const s = shiftOn(g, w, b.o, day); if (!s) return [];
-    const now = nowAbs(g), from = Math.max(now, s.start), to = Math.min(now + minutes, s.end), m = Math.max(0, to - from);
+    // (called once the action's time has passed, sim/actions.ts: the minutes just spent, only those inside the shift)
+    const now = nowAbs(g), from = Math.max(now - minutes, s.start), to = Math.min(now, s.end), m = Math.max(0, to - from);
     if (!m) return [];
     const st = barNightsOf(g); st.played[day] = (st.played[day] ?? 0) + m;
     for (const k of Object.keys(st.played)) if (Number(k) < g.day - 7) delete st.played[k];
@@ -562,12 +563,35 @@ function requestNow(g: Save, w: WorldDef): { r: RequestDef; o: NightOffer } | nu
         const s = shiftOn(g, w, b.o, o.day);
         if (k === 'day') { if (o.day === g.day && now % 1440 >= 9 * 60 && now % 1440 < 22 * 60) return { r, o }; continue; }
         if (!s || g.player.loc !== b.place) continue;
-        if (k === 'night' && now >= s.start && now <= s.end - REQUESTS.minutes.night) return { r, o };
+        if (k === 'night' && now >= s.start - 60 && now <= s.end + 60 - REQUESTS.minutes.night) return { r, o };
         if (k === 'after' && now >= s.end - 30 && now <= s.end + 120) return { r, o };
     }
     return null;
 }
 /** Plays the booked request you can play now: rolled and paid. Lines and what the AI is told. */
+// The last minute a booked request can still be played: a day's at 22:00, a shift's an hour after the shift ends, an
+// after-closing one two hours after; with no shift that day, the day's end.
+function windowEnd(g: Save, w: WorldDef, o: NightOffer): number {
+    const b = myBar(g, w), r = reqDef(w, o), k = r ? takesOf(r) : 'night';
+    const s = b ? shiftOn(g, w, b.o, o.day) : null;
+    if (k === 'day' || !s) return o.day * 1440 + 22 * 60;
+    return s.end + (k === 'after' ? 120 : 60);
+}
+// Working a shift with a request booked for it: the request plays as part of the shift (the shift's own pay covers its
+// hour, so nothing more is paid by the hour), rolled and paid as playing it would. An event night's request plays with
+// the event night instead; an after-closing or a day-off one stays an action of its own.
+shiftStarts.push((g, w, o, s) => {
+    const b = myBar(g, w), n = peekNight(g);
+    if (!b || !n || b.job !== o.id) return [];
+    const x = n.requests.booked.find(q => q.bar === b.job && q.day === s.day && reqDef(w, q) && takesOf(reqDef(w, q)!) === 'night');
+    if (!x) return [];
+    const r = reqDef(w, x)!, ask = askerOf(g, w, b.job, b.night, r.who);
+    const roll = rollRequest(g, w, r);
+    const lines = [`During the shift, ${r.name}${tellParts(roll.parts) ? ` (${tellParts(roll.parts)})` : ''}:`, ...settleRequest(g, w, r.id, roll.grade)];
+    lines.push(...trainSkill(g, w, barSkill(w, r.skill), roll.grade === 'great' ? 4 : roll.grade === 'good' ? 3 : 1));
+    if (r.wear || ask.avatar) barNightsOf(g).take = { who: ask.avatar ? [ask.avatar] : [], ...(r.wear ? { wear: r.wear } : {}), until: nowAbs(g) + 60 };
+    return lines;
+});
 export function playRequest(g: Save, w: WorldDef, rnd: () => number = Math.random): { lines: string[]; ai: string } {
     const x = requestNow(g, w); if (!x) return { lines: [], ai: '' };
     const b = myBar(g, w)!, { r, o } = x, ask = askerOf(g, w, b.job, b.night, r.who);
@@ -585,9 +609,10 @@ export function playRequest(g: Save, w: WorldDef, rnd: () => number = Math.rando
 function requestsDay(g: Save, w: WorldDef): string[] {
     const n = peekNight(g), b = myBar(g, w), out: string[] = [];
     if (n && b) {
-        const missed = n.requests.booked.filter(o => o.bar === b.job && o.day < g.day);
+        const past = (o: NightOffer) => o.day < g.day && nowAbs(g) > windowEnd(g, w, o);
+        const missed = n.requests.booked.filter(o => o.bar === b.job && past(o));
         for (const o of missed) { const r = reqDef(w, o); if (!r) continue; loyalty(g, w, b.job, b.night, askerOf(g, w, b.job, b.night, r.who), -REQUESTS.missed); out.push(`You missed a request: ${r.name}.`); }
-        n.requests.booked = n.requests.booked.filter(o => o.bar === b.job && o.day >= g.day);
+        n.requests.booked = n.requests.booked.filter(o => o.bar === b.job && !past(o));
         n.requests.offered = n.requests.offered.filter(o => o.bar === b.job && g.day - o.day < REQUESTS.week);
     }
     if (b) out.push(...fillOffers(g, w));
