@@ -63,6 +63,10 @@ const TOOLS = {
     'industry.roster.*.gender': 'Industry › the roster: the person panel, Gender', 'industry.roster.*.attraction': 'Industry › the roster: the person panel, Who they are drawn to',
     'industry.roster.*.pace': 'Industry › the roster: the person panel, Their ways', 'industry.roster.*.style': 'Industry › the roster: the person panel, Their ways', 'industry.roster.*.intimacy': 'Industry › the roster: the person panel, Their ways',
     'industry.roster.*.intimate': 'Industry › the roster: the person panel, the intimate profile, In bed and Drive',
+    // a bar's drawn people too (Jobs › a bar's job › Its people)
+    'occupations.*.night.people.*.gender': 'Jobs › a bar\'s people: the person panel, Gender', 'occupations.*.night.people.*.attraction': 'Jobs › a bar\'s people: the person panel, Who they are drawn to',
+    'occupations.*.night.people.*.pace': 'Jobs › a bar\'s people: the person panel, Their ways', 'occupations.*.night.people.*.style': 'Jobs › a bar\'s people: the person panel, Their ways', 'occupations.*.night.people.*.intimacy': 'Jobs › a bar\'s people: the person panel, Their ways',
+    'occupations.*.night.people.*.intimate': 'Jobs › a bar\'s people: the person panel, the intimate profile, In bed and Drive',
     // ids a private overlay rewrites by: shown, never typed (a new one gets one when the others have them)
     'actions.*.outcomes.*.id': 'set by the creator', 'stories.*.choices.*.id': 'set by the creator', 'ventures.*.events.*.choices.*.id': 'set by the creator',
     'occupations.*.events.*.choices.*.id': 'set by the creator', 'occupations.*.tracks.*.events.*.id': 'set by the creator', 'occupations.*.tracks.*.events.*.choices.*.id': 'set by the creator',
