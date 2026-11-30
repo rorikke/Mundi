@@ -4443,6 +4443,8 @@ const DICT = {
     "{u} quit the job ({0}).": "{u} dejó el empleo ({0}).",
     "{u} had a job interview for {0}, but did not get it.": "{u} tuvo una entrevista de empleo para {0}, pero no consiguió el puesto.",
     "{0} started a new job: {1}.": "{0} empezó un empleo nuevo: {1}.",
+    "During the shift, {0} ({1}):": "Durante el turno, {0} ({1}):",
+    "During the shift, {0}:": "Durante el turno, {0}:",
     "{0} quit the job to follow a dream.": "{0} dejó el empleo para perseguir un sueño.",
     "{0} went back to work as {1}: the dream needed savings first.": "{0} volvió a trabajar como {1}: el sueño necesitaba ahorros primero.",
     "{0} went back to work as {1}: the other job didn't work out.": "{0} volvió a trabajar como {1}: el otro empleo no salió bien.",

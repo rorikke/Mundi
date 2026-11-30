@@ -800,6 +800,9 @@ const OVERTIME_PAY = 0.25;
 /** (night bars) What else a shift's end brings, after its pay and performance (`(g, w, job, hours)` → lines): a bar
  *  shift's night (sim/nightwork.ts, only for a job with a night). Filled in by them so this file needn't load them. */
 export const shiftEnds = [];
+/** What happens as a shift begins to be worked, inside its hours (sim/barnights.ts plays a request booked for it);
+ *  lines. A hook list, so work.ts imports nothing of the bars. */
+export const shiftStarts = [];
 /** Minutes of a shift's day already worked inside it some other way (the night bars' event-night parts,
  *  sim/barnights.ts), taken off the time a late start is measured by. */
 export const shiftCredit = [];
@@ -829,6 +832,10 @@ export function workShift(g, w, mode = 'normal', hours) {
     if (s) {
         j.worked = [...(j.worked ?? []).filter(d => d > g.day - 15), s.day];
     } // before the time passes: a night shift goes past midnight
+    // what plays inside the shift as it's worked (the night bars' booked shift request: sim/barnights.ts)
+    if (s)
+        for (const f of shiftStarts)
+            out.push(...f(g, w, o, s));
     if (overtime)
         j.extraDay = g.day;
     const start = nowAbs(g);
