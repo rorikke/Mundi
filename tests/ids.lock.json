@@ -1164,7 +1164,13 @@
    "rp_nightpool",
    "hk_spapark",
    "ws_kurobara",
-   "ws_rental_house"
+   "ws_rental_house",
+   "sj_girlsbar",
+   "sj_smbar",
+   "rp_happening",
+   "sj_own_counter",
+   "sj_own_club",
+   "rp_own_salon"
   ],
   "zones": [
    "hz_sharehouse",
@@ -1885,7 +1891,18 @@
    "priv_shiori_dry_run",
    "priv_shiori_duo_stream",
    "priv_shiori_tea",
-   "priv_shiori_swimsuit"
+   "priv_shiori_swimsuit",
+   "sj_girlsbar_set",
+   "sj_girlsbar_drink",
+   "sj_girlsbar_darts",
+   "sj_smbar_drink",
+   "sj_smbar_rope",
+   "sj_smbar_show",
+   "rp_happening_entry",
+   "sj_smbar_tea",
+   "priv_kurenai_partial",
+   "priv_kurenai_wrists",
+   "priv_kurenai_lead"
   ],
   "occupations": [
    "rider",
@@ -1939,7 +1956,10 @@
    "kura",
    "photographer",
    "mizu_owner",
-   "kurobara_director"
+   "kurobara_director",
+   "girlsbar",
+   "smbar",
+   "happening"
   ],
   "courses": [
    "japanese",
@@ -2001,7 +2021,8 @@
    "m_arts_textiles",
    "m_arts_portfolio",
    "m_arts_curating",
-   "exec_program"
+   "exec_program",
+   "shibari"
   ],
   "origins": [],
   "routines": [
@@ -2049,7 +2070,10 @@
    "Ayame",
    "Kaede",
    "Erika",
-   "Naomi"
+   "Naomi",
+   "Emi",
+   "Kurenai",
+   "Saki"
   ],
   "apps": [],
   "ranks": {
@@ -2104,7 +2128,10 @@
    "kura": 1,
    "photographer": 3,
    "mizu_owner": 1,
-   "kurobara_director": 1
+   "kurobara_director": 1,
+   "girlsbar": 5,
+   "smbar": 1,
+   "happening": 4
   },
   "goals": [
    "tk_makeit",
@@ -2578,7 +2605,15 @@
    "mem_fe_av_expo",
    "mem_fe_av_awards",
    "mem_sl_naomi_story",
-   "mem_sl_kanon_script"
+   "mem_sl_kanon_script",
+   "mem_sl_kurenai_rope",
+   "mem_sl_emi_papa",
+   "mem_sl_saki_rules",
+   "mem_sl_priv_kurenai_other_side",
+   "mem_sl_priv_kurenai_berlin",
+   "mem_sl_emi_counter",
+   "mem_sl_kurenai_frame",
+   "mem_sl_saki_door"
   ],
   "homeRooms": [
    "zone:hz_sharehouse/common",

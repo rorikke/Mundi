@@ -792,7 +792,7 @@ function waysEditor(w: WorldDef, p: string, v: VentureDef) {
         ${l ? `<div class="mu-cw-path"><div class="mu-row mu-cw-inline"><span class="mu-cw-sub">A lease: one of these units, chosen (mark each place as a unit of this venture in Maps &amp; places)</span><span class="mu-cw-spacer"></span>
                 <button class="mu-ghost mu-danger-text" data-act="cw-del" data-path="${esc(r)}">${icon('x')}<span>No lease</span></button></div>
             ${unitRows(w, `${r}.units`, l.units ?? [], 'No units yet.')}
-            ${tierPick('It starts at tier', `${r}.tier`, v, '(the first)')}
+            <div class="mu-row2">${tierPick('It starts at tier', `${r}.tier`, v, '(the first)')}${sel('A job it ends (you run your own now, not shifts at the old one)', `${r}.endsJob`, withCur([['', '(none)'], ...jobOpts(w)], l.endsJob), 'opt')}</div>
             <span class="mu-cw-sub">Its numbers when it becomes yours (empty: a third of the tier's ceiling)</span>${statRow(v, `${r}.start`, 0)}</div>`
         : addBtn('vlease', r, 'A lease')}
         <span class="mu-cw-sub">Units a later tier (one that runs at more than one place) can open at (none: the lease's units)</span>
@@ -938,6 +938,7 @@ function ventureForm(w: WorldDef, i: number) {
         <div class="mu-row2"><label class="mu-field"><span>What kind of its track (one of each kind at a time; empty: the track)</span><input data-input="cw" data-type="opt" data-path="${esc(`${p}.kind`)}" data-focus="${esc(`${p}.kind`)}" value="${val(`${p}.kind`)}" list="mu-cw-vkinds" placeholder="capsule"><datalist id="mu-cw-vkinds"><option value="capsule">Capsule hotel</option><option value="ryokan">Ryokan</option><option value="lovehotel">Love hotel</option></datalist></label>
             ${chk('Friends come here in their free time', `${p}.hangout`, 'Off: nobody spends their free time here (a love hotel).', true)}</div>
         <div class="mu-row2">${optTxt('Its button for running it yourself (empty: the café\'s)', `${p}.run.label`, 'Work the front desk')}${optTxt('The button\'s icon (an emoji)', `${p}.run.icon`, '🛎')}</div>
+        ${v.kind === 'bar' || v.theme ? sel('Which kind of bar (its own takings: bottles, workshop fees or memberships)', `${p}.theme`, withCur([['', 'A girls\' bar (the default)'], ['girlsbar', 'A girls\' bar'], ['smbar', 'An SM bar'], ['happening', 'A happening bar']], v.theme), 'opt') : ''}
         ${area('What it is (told to the AI)', `${p}.desc`, 2)}
         <div class="mu-row2">${sel('Where it runs (exec: the company\'s office)', `${p}.place`, withCur(placeOpts(w, '(the unit chosen for a lease)'), v.place), 'opt')}${exec ? sel('The job whose ranks it rides on (exec)', `${p}.job`, withCur([['', '(none)'], ...jobOpts(w)], v.job), 'opt') : flag('Only with adult content on', `${p}.adult`, '', true)}</div>
         ${exec ? flag('Only with adult content on', `${p}.adult`, '', true) : ''}
