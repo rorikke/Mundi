@@ -19,7 +19,7 @@ import { onHour, onDay, onLook, tierLink } from './hooks.js';
 import { residents, routineAt, workingAt } from './people.js';
 import { placeOf, playerHomeId } from './places.js';
 import { hm } from './time.js';
-import { social, bondOf, textFrom, isPartner, mayInvite, sendInvite } from './social.js';
+import { social, bondOf, textFrom, isPartner, mayInvite, sendInvite, freeToMeet } from './social.js';
 import { personaName } from '../st/bridge.js';
 import { FRIEND_TIERS, ROMANCE_TIERS, friendTier, romOf, romValue, coolingDown, askScore, canAsk, tierNo, shutOut, HATES, DISLIKES, ASKS, type AskKind } from './romance.js';
 import { romanceBlocked } from './family.js';
@@ -223,7 +223,9 @@ export function textAsks(g: Save, w: WorldDef): string[] {
     while (i < list.length - 1 && (x -= ws[i]) >= 0) i++;
     const [r, t] = list[i];
     const now = nowAbs(g);
-    const base = t.kind === 'casual' ? Math.max(now + 60, g.day * 1440 + 21 * 60) : now + 120, from = base - (base % 30);
+    const base = t.kind === 'casual' ? Math.max(now + 60, g.day * 1440 + 21 * 60) : now + 120;
+    const from = freeToMeet(g, w, r.avatar, base, t.kind === 'casual' ? Math.floor(base / 1440) * 1440 + 23 * 60 : undefined);
+    if (from === null) return [];   // (you or they work the rest of the day)
     const place = t.kind === 'casual' ? homeOf(g, r.avatar) : r.leisure[Math.floor(rnd(g, 'textaskwhere') * r.leisure.length)];
     sendInvite(g, { avatar: r.avatar, place, from, kind: 'date', initiative: t.kind });
     spend(g, r.avatar);
@@ -425,7 +427,8 @@ export function sendBoughtInvites(g: Save, w: WorldDef): string[] {
         const ok = (p: string) => !!p && !p.startsWith('home:') && w.places.some(x => x.id === p && (!x.adult || adultOn(g)));
         const spots = [...r.leisure, w.occupations.find(o => o.id === r.occupation)?.place ?? ''].filter(ok);
         if (!spots.length) continue;
-        const place = spots[Math.floor(rnd(g, `boughtwhere|${a}`) * spots.length)], now = nowAbs(g), from = now + 120 - (now % 30);
+        const place = spots[Math.floor(rnd(g, `boughtwhere|${a}`) * spots.length)], from = freeToMeet(g, w, a, nowAbs(g) + 120);
+        if (from === null) continue;   // (you or they work the rest of the day: another day)
         const where = placeOf(g, w, place)?.name ?? 'somewhere';
         if (textInvite(g, w, r, place, from, `${r.name} would like to meet up at ${where}, ${whenText(g, from)}.`, `Want to meet up? ${where}, ${hm(from % 1440)}?`)) { delete list[a]; return []; }
     }
@@ -482,9 +485,10 @@ export function festivalCustoms(g: Save, w: WorldDef): string[] {
                 : people.filter(r => bondOf(g, r.avatar) >= FRIEND_TIERS[F.friend].lo);
             const asks = c.kind === 'family' ? `asks {{user}} to come along for ${name}` : `invites {{user}} to join them for ${name}`;
             const now = nowAbs(g), hour = c.at !== undefined ? g.day * 1440 + Math.round(c.at * 60) : 0;
-            const from = hour >= now + 60 ? hour : now + 120 - (now % 30);
             const [first, ...rest] = close;
-            const texted = !!first && !!f.place && Math.floor(from / 1440) === g.day
+            // (a festival's set hour, when one of you works then: no text, they ask you in a scene instead)
+            const from = !first ? null : hour >= now + 60 ? freeToMeet(g, w, first.avatar, hour, hour) : freeToMeet(g, w, first.avatar, now + 120);
+            const texted = !!first && !!f.place && from !== null && Math.floor(from / 1440) === g.day
                 && textInvite(g, w, first, f.place, from, `${c.kind === 'family' ? 'come along' : 'come and join us'} for ${name} at ${placeOf(g, w, f.place)?.name ?? 'the festival'}, ${whenText(g, from)}.`, `Come along for ${name}? ${placeOf(g, w, f.place)?.name ?? ''}, ${hm(from % 1440)}.`);
             for (const r of texted ? rest : close) add(r, f.id, `It's ${name}: ${r.name} ${asks}, in this scene.`);
         }
@@ -501,7 +505,7 @@ const closeTo = (g: Save, a: string, b: string) => fr(g, a, b) >= FRIEND_TIERS[F
  *  else a public place their day takes them to in the next two, at a time the friend isn't working. */
 export function meetSpot(g: Save, w: WorldDef, a: Resident, b: Resident): { place: string; from: number; why: string } | null {
     const start = nowAbs(g) + 120 - (nowAbs(g) % 30);
-    const free = (at: number) => !workingAt(g, w, a, at);
+    const free = (at: number) => freeToMeet(g, w, a.avatar, at, at) !== null;   // (neither you nor the friend at work)
     const ok = (p: string) => !!p && !p.startsWith('home:') && w.places.some(x => x.id === p && (!x.adult || adultOn(g)));
     for (let at = start; at < start + 3 * 1440; at += 30) {
         const s = slotAt(g, w, b, at);

@@ -21,6 +21,7 @@ import { tallyEvent } from './tally.js';
 import { usualPay } from './needs.js';
 import { onKeepsake } from './hooks.js';
 import { sceneHere } from './homerooms.js';
+import { jobDef, shiftOn } from './work.js';
 export function social(g) {
     const s = (g.social ??= {});
     s.threads ??= {};
@@ -50,6 +51,21 @@ const askedOf = (g) => (social(g).asked ??= {});
 export function mayInvite(g, avatar) {
     const s = social(g), now = nowAbs(g);
     return (askedOf(g)[avatar] ?? 0) <= g.day && !s.appts.some(a => a.avatar === avatar && a.state === 'set' && a.to > now);
+}
+const MEET_LENGTH = 120; // a plan's two hours (sim/plans.ts)
+/** The time to invite you for: the first half hour from `from` (to `latest`, 22:00 that day by default) when neither
+ *  you nor they are at work during the two hours of the plan (your shift; their shift or work hours). Null: none. */
+export function freeToMeet(g, w, avatar, from, latest = Math.floor(from / 1440) * 1440 + 22 * 60) {
+    const r = g.cast[avatar], j = g.player.job, o = systemOn(w, 'jobs') ? jobDef(w, j?.id) : null;
+    const youWork = (a, b) => !!o && [Math.floor(a / 1440) - 1, Math.floor(a / 1440)].some(d => {
+        const s = shiftOn(g, w, o, d);
+        return !!s && !j.off?.[d] && !(j.worked ?? []).includes(d) && s.start < b && s.end > a;
+    });
+    const theyWork = (a, b) => !!r && Array.from({ length: (b - a) / 30 }, (_, k) => a + k * 30).some(t => workingAt(g, w, r, t));
+    for (let at = from - (from % 30); at <= latest; at += 30)
+        if (!youWork(at, at + MEET_LENGTH) && !theyWork(at, at + MEET_LENGTH))
+            return at;
+    return null;
 }
 const restUntil = (g, avatar, day) => { const a = askedOf(g); a[avatar] = Math.max(a[avatar] ?? 0, day); };
 /** Their invitation waits on the card (one at a time); the next one from them, tomorrow at the earliest. */

@@ -21,6 +21,7 @@ import { tallyEvent } from './tally.js';
 import { usualPay } from './needs.js';
 import { onKeepsake } from './hooks.js';
 import { sceneHere } from './homerooms.js';
+import { jobDef, shiftOn } from './work.js';
 
 export interface Text { me: boolean; text: string; at: number; heart?: boolean; liked?: boolean; tone?: 'ok' | 'wrong' }   // heart: you hearted their message (liked: what it did was done; tone: how a heart lands on it, sim/texting.ts)
 // A plan with you: she goes to `place` from `from` to `to`. "come" plans are "come over to where I am now".
@@ -68,6 +69,19 @@ const askedOf = (g: Save) => (social(g).asked ??= {});
 export function mayInvite(g: Save, avatar: string): boolean {
     const s = social(g), now = nowAbs(g);
     return (askedOf(g)[avatar] ?? 0) <= g.day && !s.appts.some(a => a.avatar === avatar && a.state === 'set' && a.to > now);
+}
+const MEET_LENGTH = 120;   // a plan's two hours (sim/plans.ts)
+/** The time to invite you for: the first half hour from `from` (to `latest`, 22:00 that day by default) when neither
+ *  you nor they are at work during the two hours of the plan (your shift; their shift or work hours). Null: none. */
+export function freeToMeet(g: Save, w: WorldDef, avatar: string, from: number, latest = Math.floor(from / 1440) * 1440 + 22 * 60): number | null {
+    const r = g.cast[avatar], j = g.player.job as any, o = systemOn(w, 'jobs') ? jobDef(w, j?.id) : null;
+    const youWork = (a: number, b: number) => !!o && [Math.floor(a / 1440) - 1, Math.floor(a / 1440)].some(d => {
+        const s = shiftOn(g, w, o, d);
+        return !!s && !j.off?.[d] && !(j.worked ?? []).includes(d) && s.start < b && s.end > a;
+    });
+    const theyWork = (a: number, b: number) => !!r && Array.from({ length: (b - a) / 30 }, (_, k) => a + k * 30).some(t => workingAt(g, w, r, t));
+    for (let at = from - (from % 30); at <= latest; at += 30) if (!youWork(at, at + MEET_LENGTH) && !theyWork(at, at + MEET_LENGTH)) return at;
+    return null;
 }
 const restUntil = (g: Save, avatar: string, day: number) => { const a = askedOf(g); a[avatar] = Math.max(a[avatar] ?? 0, day); };
 /** Their invitation waits on the card (one at a time); the next one from them, tomorrow at the earliest. */

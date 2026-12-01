@@ -11,7 +11,7 @@ import { lex } from '../core/lexicon.js';
 import { onDay, onHour, tierLink, engineActions } from './hooks.js';
 import { money } from './needs.js';
 import type { Breakable } from '../core/presets.js';
-import { social, bondOf, isPartner, mayInvite, sendInvite, type PlanKind } from './social.js';
+import { social, bondOf, isPartner, mayInvite, sendInvite, freeToMeet, type PlanKind } from './social.js';
 import { note } from './facts.js';
 import { placeOf, playerHomeId } from './places.js';
 import { whereNow, residents } from './people.js';
@@ -183,7 +183,8 @@ function maybeInvite(g: Save, w: WorldDef): string[] {
     let pickAt = rnd(g, 'who') * total, i = 0;
     while (i < pool.length - 1 && (pickAt -= ws[i]) >= 0) i++;
     const r = pool[i];
-    const from = nowAbs(g) + 120 - (nowAbs(g) % 30);
+    const from = freeToMeet(g, w, r.avatar, nowAbs(g) + 120);
+    if (from === null) return [];   // (you or they work the rest of the day)
     const place = r.leisure[Math.floor(rnd(g, 'where') * r.leisure.length)];
     const inv: Invite = { avatar: r.avatar, place, from, kind: isPartner(g, r.avatar) && systemOn(w, 'romance') ? 'date' : 'hangout' };
     sendInvite(g, inv);
