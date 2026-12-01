@@ -569,14 +569,13 @@ export function decideCard(g, w) {
 }
 // Help, Wait or Meet: the count of last chances starts over, the next one a season later.
 function answered(g, st) { st.missed = 0; delete st.asked; delete st.talk; st.next = g.day + seasonDays(g); }
-// Pays a help: the money, and the hours together pass.
+// Pays a help: the money, and the hours together pass. Returns what those hours brought (a goal step, a bill…), or
+// null when it can't be paid.
 function payHelp(g, w, h) {
     if (!h.ok)
-        return false;
+        return null;
     g.player.money -= h.h.money ?? 0;
-    if (h.h.hours)
-        advance(g, w, h.h.hours * 60);
-    return true;
+    return h.h.hours ? advance(g, w, h.h.hours * 60) : [];
 }
 /** The player's answer on the deciding card. Returns what to show (`ok` false: nothing changed). The caller refreshes
  *  the AI's prompt (the scene changes at once). */
@@ -594,9 +593,10 @@ export function answerDecide(g, w, id, choice) {
         return { ok: true, lines: endThread(g, w, x.t, x.r, d.kind === 'pending' ? wouldEnd(g, w, x.t) : d.ending, 'let') };
     if (choice === 'now')
         return { ok: true, lines: endThread(g, w, x.t, x.r, d.now, 'scene') };
-    if (!d.help || !payHelp(g, w, d.help))
+    const passed = d.help && payHelp(g, w, d.help);
+    if (!d.help || !passed)
         return { ok: false, lines: d.help ? [`You don't have ${money(w, d.help.h.money ?? 0)}.`] : [] };
-    return { ok: true, lines: endThread(g, w, x.t, x.r, d.help.e, 'help') };
+    return { ok: true, lines: [...endThread(g, w, x.t, x.r, d.help.e, 'help'), ...passed] };
 }
 /** Talk about it (the person's page): brings the card back in this scene, while it waits for you or on another
  *  storyline. */
@@ -726,9 +726,10 @@ export function answerNudge(g, w, id, choice) {
         return { ok: true, lines: [`${first(x.r)} will tell you when and where.`] };
     }
     const h = helpOf(g, w, x.t, x.t.endings ?? [], true);
-    if (!h || !payHelp(g, w, h))
+    const passed = h && payHelp(g, w, h);
+    if (!h || !passed)
         return { ok: false, lines: h ? [`You don't have ${money(w, h.h.money ?? 0)}.`] : [] };
-    return { ok: true, lines: endThread(g, w, x.t, x.r, h.e, 'help') };
+    return { ok: true, lines: [...endThread(g, w, x.t, x.r, h.e, 'help'), ...passed] };
 }
 export function storylineOf(g, w, who) {
     if (!systemOn(w, 'living'))

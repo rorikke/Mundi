@@ -19,6 +19,8 @@ import { isRpg, sheetOf } from '../sim/rpg.js';
 const UIA = { name: '' };
 const bar = (v, cls = '') => `<span class="mu-lp-bar ${cls}"><i style="width:${Math.max(0, Math.min(100, v))}%"></i></span>`;
 const body = (head, inner) => `${head}<div class="mu-ph-body mu-lp">${inner}</div>`;
+// How long these take (the buttons say it, the actions pass it).
+const ASK_MIN = 30, TRACK_MIN = 60, CRAFT_MIN = 60, RITUAL_MIN = 60;
 const S = () => { const g = game(); const w = g && getWorld(g.world); return g && w ? { g, w } : null; };
 export function towerApp(g, w, head) {
     const list = w.towers ?? [];
@@ -34,7 +36,7 @@ export function contractsApp(g, w, head) {
     const list = contractsOf(g).filter(c => c.state !== 'failed');
     const board = isBoard(g, w);
     return body(head, `${board ? '' : '<p class="mu-muted">New contracts are taken at the contracts board (see the map: a place marked as one).</p>'}${list.map(c => `<article class="mu-fac ${c.state === 'active' ? 'is-member' : ''}"><header><b>${c.legendary ? '⭐ ' : ''}${esc(c.name)}</b><small>${c.reward} · ${c.state}</small></header>
-        ${c.state === 'active' ? `<small>Clues ${c.clues}/${CLUES}</small>${bar((c.clues / CLUES) * 100)}<div class="mu-row"><button class="mu-ghost" data-act="av-ask" data-id="${esc(c.id)}">${esc(lex(w, 'askTavern'))}</button><button class="mu-primary" data-act="av-track" data-id="${esc(c.id)}" ${c.clues < CLUES ? 'aria-disabled="true"' : ''}>Track it down</button></div>` : c.state === 'offered' ? `<button class="mu-primary" data-act="av-take" data-id="${esc(c.id)}" ${board ? '' : 'aria-disabled="true"'}>Take the contract</button>` : '<em class="mu-good">✓ Done</em>'}</article>`).join('') || '<p class="mu-muted">No contracts on the board yet.</p>'}`);
+        ${c.state === 'active' ? `<small>Clues ${c.clues}/${CLUES}</small>${bar((c.clues / CLUES) * 100)}<div class="mu-row"><button class="mu-ghost" data-act="av-ask" data-id="${esc(c.id)}">${esc(lex(w, 'askTavern'))} · ${ASK_MIN} min</button><button class="mu-primary" data-act="av-track" data-id="${esc(c.id)}" ${c.clues < CLUES ? 'aria-disabled="true"' : ''}>Track it down · ${TRACK_MIN} min</button></div>` : c.state === 'offered' ? `<button class="mu-primary" data-act="av-take" data-id="${esc(c.id)}" ${board ? '' : 'aria-disabled="true"'}>Take the contract</button>` : '<em class="mu-good">✓ Done</em>'}</article>`).join('') || '<p class="mu-muted">No contracts on the board yet.</p>'}`);
 }
 export function workshopApp(g, w, head) {
     const recipes = craftable(g, w);
@@ -43,7 +45,7 @@ export function workshopApp(g, w, head) {
     const gems = Object.keys(bagOf(g).items).map(id => goodDef(w, id)).filter(x => x?.socket);
     const need = (r) => Object.entries(r.needs).map(([id, n]) => `${n} ${goodDef(w, id)?.name.toLowerCase() ?? id} (${bagOf(g).items[id] ?? 0})`).join(', ');
     return body(head, `<section><h4>Make here</h4>${recipes.length ? recipes.map(r => `<div class="mu-lp-row"><b>${esc(goodDef(w, r.makes)?.icon ?? '')} ${esc(r.name)}${r.legendary ? ' ⭐' : ''}</b><small>${esc(need(r))}${r.skill && isRpg(w) ? ` · ${esc(r.skill)} DC ${r.dc ?? 12}` : ''}${r.risky ? ' · risky' : ''}</small>
-            ${r.legendary ? `<input type="text" maxlength="40" placeholder="Name your artifact" data-input="av-name" value="${esc(UIA.name)}">` : ''}<button class="mu-primary" data-act="av-craft" data-id="${esc(r.id)}" ${haveFor(g, r) ? '' : 'aria-disabled="true"'}>Make</button></div>`).join('') : '<p class="mu-muted">Nothing can be made here. Forges, alchemists\' benches and workshops each have their recipes.</p>'}
+            ${r.legendary ? `<input type="text" maxlength="40" placeholder="Name your artifact" data-input="av-name" value="${esc(UIA.name)}">` : ''}<button class="mu-primary" data-act="av-craft" data-id="${esc(r.id)}" ${haveFor(g, r) ? '' : 'aria-disabled="true"'}>Make · ${CRAFT_MIN} min</button></div>`).join('') : '<p class="mu-muted">Nothing can be made here. Forges, alchemists\' benches and workshops each have their recipes.</p>'}
         ${all.length > recipes.length ? `<small class="mu-muted">Elsewhere: ${all.filter(r => !recipes.includes(r)).map(r => esc(r.name)).join(', ')}</small>` : ''}</section>
         <section><h4>Gems and runes</h4>${['weapon', 'armor'].map(slot => `<div class="mu-lp-row"><b>${slot === 'weapon' ? 'Weapon' : 'Armor'}</b><small>${sock[slot].map(id => esc(goodDef(w, id)?.name ?? id)).join(', ') || 'empty'} (${sock[slot].length}/2)</small>${sock[slot].length ? `<button class="mu-ghost" data-act="av-unset" data-v="${esc(slot)}">Pry them out</button>` : ''}</div>`).join('')}
         ${gems.map(x => `<button class="mu-ghost" data-act="av-set" data-id="${esc(x.id)}">Set ${esc(x.icon)} ${esc(x.name)} (+${x.socket.amount} ${x.socket.kind})</button>`).join('')}</section>`);
@@ -82,7 +84,7 @@ export function healthApp(g, w, head) {
         <section><h4>Afflictions</h4>${a.debuffs.map(d => `<div class="mu-lp-row"><b>${esc(DEBUFF_WORD[d.kind] ?? d.kind)}</b><small>${d.until - g.day} days left</small></div>`).join('') || '<p class="mu-muted">None.</p>'}</section>
         ${isRpg(w) && sheetOf(g) && systemOn(w, 'fatigue') ? `<section><h4>Arcane fatigue</h4><small>${a.stress}/100</small>${bar(a.stress, 'is-sus')}</section>` : ''}
         ${usable(g, w).length ? `<section><h4>In your bag</h4>${usable(g, w).map(u => `<div class="mu-lp-row"><b>${esc(u.def.icon)} ${esc(u.def.name)} ×${u.n}</b><small>${u.def.kind === 'potion' ? 'heals' : ''}${u.def.kind === 'potion' && u.def.cures ? ' · ' : ''}${u.def.cures ? 'cures afflictions' : ''}</small><button class="mu-ghost" data-act="av-use" data-id="${esc(u.def.id)}">Use</button></div>`).join('')}</section>` : ''}
-        <div class="mu-row"><button class="mu-primary" data-act="av-treat" ${atHealer(g, w) ? '' : `aria-disabled="true" title="${esc(lex(w, 'atHealer'))}"`}>${esc(lex(w, 'seeHealer'))} (${HEALER_COST})</button><button class="mu-ghost" data-act="av-ritual">Cleansing ritual (at a shrine)</button></div>`);
+        <div class="mu-row"><button class="mu-primary" data-act="av-treat" ${atHealer(g, w) ? '' : `aria-disabled="true" title="${esc(lex(w, 'atHealer'))}"`}>${esc(lex(w, 'seeHealer'))} (${HEALER_COST})</button><button class="mu-ghost" data-act="av-ritual">Cleansing ritual (at a shrine) · ${RITUAL_MIN} min</button></div>`);
 }
 // HUD: the tower here, contracts to work on here, pickpocketing in a crowd.
 export function adventureActs(g, w) {
@@ -122,14 +124,14 @@ Object.assign(ACT, {
         done(takeContract(c.g, c.w, el.dataset.id)); },
     'av-ask': (el) => { const c = S(); if (!c)
         return; const m = askAround(c.g, c.w, el.dataset.id); if (/clue|talk/.test(m))
-        advance(c.g, c.w, 30); done(m, /A clue/.test(m) ? 'success' : 'info'); },
+        advance(c.g, c.w, ASK_MIN).forEach(m => toast(m, 'info')); done(m, /A clue/.test(m) ? 'success' : 'info'); },
     'av-track': (el) => { const c = S(); if (!c)
         return; const m = track(c.g, c.w, el.dataset.id); if (/trail/.test(m))
-        advance(c.g, c.w, 60); done(m, /found/.test(m) ? 'success' : 'info'); },
+        advance(c.g, c.w, TRACK_MIN).forEach(m => toast(m, 'info')); done(m, /found/.test(m) ? 'success' : 'info'); },
     'av-craft': (el) => { const c = S(); if (!c)
         return; const r = craft(c.g, c.w, el.dataset.id, UIA.name); if (r.ok) {
         UIA.name = '';
-        advance(c.g, c.w, 60);
+        advance(c.g, c.w, CRAFT_MIN).forEach(m => toast(m, 'info'));
         setPrompt('mundi_roll', `[Rules — {{user}} crafted something: ${r.text}]`, 0);
     } done(r.text, r.ok ? 'success' : 'warn'); },
     'av-set': (el) => { const c = S(); if (c)
@@ -145,7 +147,7 @@ Object.assign(ACT, {
         done(treat(c.g, c.w), 'info'); },
     'av-ritual': () => { const c = S(); if (!c)
         return; const m = ritual(c.g, c.w); if (/washes/.test(m))
-        advance(c.g, c.w, 60); done(m, /washes/.test(m) ? 'success' : 'warn'); },
+        advance(c.g, c.w, RITUAL_MIN).forEach(m => toast(m, 'info')); done(m, /washes/.test(m) ? 'success' : 'warn'); },
     'av-steal': () => { const c = S(); if (!c)
         return; const out = pickpocket(c.g, c.w); if (out.length)
         setPrompt('mundi_roll', `[Rules — {{user}} tried to pick a pocket: ${out.join(' ')}]`, 0); many(out); },

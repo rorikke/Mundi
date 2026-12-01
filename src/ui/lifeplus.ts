@@ -13,7 +13,7 @@ import { helpAsked, sendHelp } from '../sim/letters.js';
 import { canCelebrate, celebrate, festivalOn } from '../sim/festivals.js';
 import { eventChip } from './cityui.js';
 import { campusActs } from './campus.js';
-import { schoolOf, instDef, instAt, enroll, drop, attend, examDue, sitExam, joinClub, clubMeeting, faculty } from '../sim/institutions.js';
+import { schoolOf, instDef, instAt, enroll, drop, attend, examDue, sitExam, joinClub, clubMeeting, faculty, LESSON_MINUTES, CLUB_MINUTES } from '../sim/institutions.js';
 import { setPrompt } from '../st/bridge.js';
 
 const UIS = { alias: '', petName: '' };
@@ -58,7 +58,7 @@ export function petsApp(g: Save, w: WorldDef, head: string): string {
     return `${head}<div class="mu-ph-body mu-lp">
         <section><h4>Your animals</h4>${mine.length ? mine.map(p => { const d = petDef(w, p.kind); return `<article class="mu-lp-pet"><i>${esc(d?.icon ?? '🐾')}</i><div><b data-notr>${esc(p.name)}</b><small>${esc(d?.name ?? '')} · ${esc(petWord(p))}${p.bound ? ' · soul-bound' : ''}${d?.skill ? ` · +${d.bonus ?? 1} ${esc(d.skill)}` : ''}</small>
             <small>Fed</small>${bar(p.hunger, 'is-food')}<small>Affection</small>${bar(p.love, 'is-love')}
-            <div class="mu-row"><button class="mu-primary" data-act="lp-feed" data-id="${esc(p.id)}">Feed (${esc(money(w, 2))})</button><button class="mu-ghost" data-act="lp-play" data-id="${esc(p.id)}">Play</button><button class="mu-ghost mu-danger-text" data-act="lp-release" data-id="${esc(p.id)}">Let go</button></div></div></article>`; }).join('')
+            <div class="mu-row"><button class="mu-primary" data-act="lp-feed" data-id="${esc(p.id)}">Feed (${esc(money(w, 2))})</button><button class="mu-ghost" data-act="lp-play" data-id="${esc(p.id)}">Play · ${PLAY_MIN} min</button><button class="mu-ghost mu-danger-text" data-act="lp-release" data-id="${esc(p.id)}">Let go</button></div></div></article>`; }).join('')
             : '<p class="mu-muted">No animals yet. Markets and exotic dealers sell them.</p>'}</section>
         ${sold.length ? `<section><h4>For sale here</h4><input type="text" maxlength="24" placeholder="A name for it" data-input="lp-petname" data-focus="lp-petname" value="${esc(UIS.petName)}">
             ${sold.map(p => `<div class="mu-ph-job"><i class="mu-lp-icon">${esc(p.icon)}</i><span><b>${esc(p.name)}</b><small>${esc(money(w, p.price))} · ${esc(p.desc ?? '')}</small></span><button class="mu-primary" data-act="lp-buy" data-id="${esc(p.id)}" ${mine.length >= MAX_PETS || g.player.money < p.price ? 'aria-disabled="true"' : ''}>Buy</button></div>`).join('')}</section>` : ''}
@@ -71,10 +71,12 @@ export function helpBtn(g: Save, w: WorldDef, avatar: string): string {
     const l = helpAsked(g, avatar);
     return l ? `<button data-act="lp-help" data-who="${esc(avatar)}">${esc(`Send ${money(w, l.ask ?? 0)}`)}</button>` : '';
 }
+// How long these take (the buttons say it, the actions pass it).
+const FEST_MIN = 60, PLAY_MIN = 15, EXAM_MIN = 60;
 export function lifeActs(g: Save, w: WorldDef): string {
     const out: string[] = [];
     const f = canCelebrate(g, w);
-    if (f) out.push(`<button class="mh-act mh-glass is-quest" data-act="lp-celebrate"><i>🎉</i><b>Celebrate</b><small>${esc(f.name)}</small></button>`);
+    if (f) out.push(`<button class="mh-act mh-glass is-quest" data-act="lp-celebrate"><i>🎉</i><b>Celebrate</b><small>${esc(f.name)} · Free · ${FEST_MIN} min</small></button>`);
     return out.join('');
 }
 export function schoolActs(g: Save, w: WorldDef): string {
@@ -83,9 +85,9 @@ export function schoolActs(g: Save, w: WorldDef): string {
         // a school with degrees: the Campus app (no ladder to enroll in)
         if (!e && (d.degrees ?? []).length) return campusActs(g, w) + `<button class="mh-act mh-glass" data-act="ph-open-campus"><i>🎓</i><b>${esc(appsOf(w).find(a => a.id === 'campus')?.name ?? 'Campus')}</b><small>${esc(d.name)} · degrees</small></button>`;
         if (!e) return `<button class="mh-act mh-glass" data-act="lp-enroll" data-id="${esc(d.id)}"><i>🎓</i><b>Enroll</b><small>${esc(d.name)}${d.tuition ? ` · ${esc(money(w, d.tuition))}/week` : ''}</small></button>`;
-        return [e.last !== g.day ? `<button class="mh-act mh-glass" data-act="lp-attend" data-id="${esc(d.id)}"><i>📚</i><b>Attend class</b><small>${esc(d.name)} · 2h</small></button>` : '',
-            examDue(g, w, d.id) ? `<button class="mh-act mh-glass is-quest" data-act="lp-exam" data-id="${esc(d.id)}"><i>📝</i><b>Sit the exam</b><small>${esc(d.ranks[e.rank] ?? '')}</small></button>` : '',
-            e.club ? `<button class="mh-act mh-glass" data-act="lp-meet" data-id="${esc(d.id)}"><i>🎭</i><b>Club meeting</b><small>${esc(e.club)} · 1h</small></button>` : ''].join('');
+        return [e.last !== g.day ? `<button class="mh-act mh-glass" data-act="lp-attend" data-id="${esc(d.id)}"><i>📚</i><b>Attend class</b><small>${esc(d.name)} · ${LESSON_MINUTES} min</small></button>` : '',
+            examDue(g, w, d.id) ? `<button class="mh-act mh-glass is-quest" data-act="lp-exam" data-id="${esc(d.id)}"><i>📝</i><b>Sit the exam</b><small>${esc(d.ranks[e.rank] ?? '')} · ${EXAM_MIN} min</small></button>` : '',
+            e.club ? `<button class="mh-act mh-glass" data-act="lp-meet" data-id="${esc(d.id)}"><i>🎭</i><b>Club meeting</b><small>${esc(e.club)} · ${CLUB_MINUTES} min</small></button>` : ''].join('');
     }).join('');
 }
 export const festivalChip = (g: Save, w: WorldDef) => { const f = festivalOn(g, w); return (f ? `<small class="mh-crowd mh-fest" title="${esc(f.desc ?? '')}">🎉<span>${esc(f.name)}</span></small>` : '') + eventChip(g, w); };
@@ -97,16 +99,16 @@ Object.assign(ACT, {
     'lp-disguise': () => { const c = S(); if (c) { const m = toggleDisguise(c.g, c.w); done(m, /Not in|first/.test(m) ? 'warn' : 'info'); } },
     'lp-buy': (el) => { const c = S(); if (!c) return; const m = buyPet(c.g, c.w, el.dataset.id!, UIS.petName); if (/yours/.test(m)) UIS.petName = ''; done(m, /yours/.test(m) ? 'success' : 'warn'); },
     'lp-feed': (el) => { const c = S(); if (c) done(feedPet(c.g, c.w, el.dataset.id!), 'info'); },
-    'lp-play': (el) => { const c = S(); if (!c) return; const m = playWithPet(c.g, c.w, el.dataset.id!); if (/You play/.test(m)) advance(c.g, c.w, 15); done(m, 'info'); },
+    'lp-play': (el) => { const c = S(); if (!c) return; const m = playWithPet(c.g, c.w, el.dataset.id!); if (/You play/.test(m)) advance(c.g, c.w, PLAY_MIN).forEach(m => toast(m, 'info')); done(m, 'info'); },
     'lp-release': (el) => { const c = S(); if (c) { releasePet(c.g, el.dataset.id!); done('You let it go.', 'info'); } },
     'lp-help': (el) => { const c = S(); if (c) { const m = sendHelp(c.g, c.w, el.dataset.who!); done(m, /sent/.test(m) ? 'success' : 'warn'); } },
     'lp-enroll': (el) => { const c = S(); if (c) { const m = enroll(c.g, c.w, el.dataset.id!); done(m, /now/.test(m) ? 'success' : 'warn'); } },
     'lp-attend': (el) => { const c = S(); if (!c) return; const r = attend(c.g, c.w, el.dataset.id!); if (r.minutes) advance(c.g, c.w, r.minutes).forEach(m => toast(m, 'info')); r.msgs.forEach(m => toast(m, 'success')); done(r.text, r.minutes ? 'success' : 'warn'); },
-    'lp-exam': (el) => { const c = S(); if (!c) return; const r = sitExam(c.g, c.w, el.dataset.id!); if (r.text) setPrompt('mundi_roll', `[Rules — {{user}} sat an exam at ${instDef(c.w, el.dataset.id!)?.name}: ${r.text} Narrate it.]`, 0); advance(c.g, c.w, 60); r.msgs.forEach(m => toast(m, 'success')); done(r.text, r.passed ? 'success' : 'warn'); },
-    'lp-meet': (el) => { const c = S(); if (!c) return; const r = clubMeeting(c.g, c.w, el.dataset.id!); if (r.minutes) advance(c.g, c.w, r.minutes); done(r.text, r.minutes ? 'success' : 'info'); },
+    'lp-exam': (el) => { const c = S(); if (!c) return; const r = sitExam(c.g, c.w, el.dataset.id!); if (r.text) setPrompt('mundi_roll', `[Rules — {{user}} sat an exam at ${instDef(c.w, el.dataset.id!)?.name}: ${r.text} Narrate it.]`, 0); advance(c.g, c.w, EXAM_MIN).forEach(m => toast(m, 'info')); r.msgs.forEach(m => toast(m, 'success')); done(r.text, r.passed ? 'success' : 'warn'); },
+    'lp-meet': (el) => { const c = S(); if (!c) return; const r = clubMeeting(c.g, c.w, el.dataset.id!); if (r.minutes) advance(c.g, c.w, r.minutes).forEach(m => toast(m, 'info')); done(r.text, r.minutes ? 'success' : 'info'); },
     'lp-club': (el) => { const c = S(); if (c) done(joinClub(c.g, c.w, el.dataset.id!, el.dataset.v!)); },
     'lp-drop-school': (el) => { const c = S(); if (c) { drop(c.g, el.dataset.id!); done('You left the school.', 'info'); } },
-    'lp-celebrate': () => { const c = S(); if (!c) return; const m = celebrate(c.g, c.w, d => { const x = addRep(c.g, c.w, d, 'festival'); if (x) toast(x, 'success'); }); if (m) advance(c.g, c.w, 60); done(m); },
+    'lp-celebrate': () => { const c = S(); if (!c) return; const m = celebrate(c.g, c.w, d => { const x = addRep(c.g, c.w, d, 'festival'); if (x) toast(x, 'success'); }); const later = m ? advance(c.g, c.w, FEST_MIN) : []; done(m); later.forEach(x => toast(x, 'info')); },
 });
 // text fields
 document.addEventListener('input', (e) => {

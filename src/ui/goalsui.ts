@@ -433,7 +433,7 @@ function pointsHtml(g: Save, w: WorldDef, items: ShopItem[]): string {
     const log = [...(((g as any).points?.log ?? []) as { day: number; n: number; why: string }[])].reverse().slice(0, 5);
     return `<section class="mu-ph-card mu-rw-points"><small>Life points</small><b>${n(pointsOf(g))}</b>
         <small class="mu-muted">Earned from your life goal's steps (+${n(GOAL_POINTS.step)}) and finishing it (+${n(GOAL_POINTS.goal)}), and a little from festivals, stories and secrets.</small>
-        ${log.length ? `<ul class="mu-rw-log">${log.map(x => `<li><b class="${x.n < 0 ? 'is-spent' : ''}">${x.n > 0 ? '+' : ''}${n(x.n)}</b><span>${esc(logWords(g, w, x.why, items))}</span><small>Day ${n(x.day + 1)}</small></li>`).join('')}</ul>` : ''}</section>`;
+        ${log.length ? `<ul class="mu-rw-log">${log.map(x => `<li><b class="${x.n < 0 ? 'is-spent' : ''}">${x.n > 0 ? '+' : ''}${n(x.n)}</b><span>${esc(logWords(g, w, x.why, items))}</span><small>Day ${n(x.day)}</small></li>`).join('')}</ul>` : ''}</section>`;
 }
 // The choices an item needs before it's bought (a person, a meter, a question, a storyline, a trait, a rumor), and the
 // buy button.

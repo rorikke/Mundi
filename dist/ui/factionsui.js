@@ -68,7 +68,7 @@ function realmHtml(g, w) {
     return `${head}<h4>The gods</h4>${r.pantheon.map(x => `<div class="mu-lp-row ${god?.id === x.id ? 'is-has' : ''}"><b>${esc(x.symbol ?? '')} ${esc(x.name)}</b><small>${esc(x.domain)}</small>
             ${systemOn(w, 'faith') && god?.id !== x.id ? `<button class="mu-ghost" data-act="fc-patron" data-id="${esc(x.id)}">Choose as patron</button>` : ''}</div>`).join('')}
         ${god && systemOn(w, 'faith') ? `<small>Devotion to ${esc(god.name)}: ${f.devotion}/${need}</small>${bar((f.devotion / need) * 100, 'is-faith')}
-            <div class="mu-row"><button class="mu-primary" data-act="fc-pray" ${shrine ? '' : 'aria-disabled="true" title="At a temple or shrine"'}>Pray</button><button class="mu-ghost" data-act="fc-offer" ${shrine ? '' : 'aria-disabled="true"'}>Offer 10</button></div>
+            <div class="mu-row"><button class="mu-primary" data-act="fc-pray" ${shrine ? '' : 'aria-disabled="true" title="At a temple or shrine"'}>Pray · ${PRAY_MIN} min</button><button class="mu-ghost" data-act="fc-offer" ${shrine ? '' : 'aria-disabled="true"'}>Offer 10</button></div>
             ${f.devotion >= need ? `<div class="mu-row">${['heal', 'ward', 'fortune'].map(k => `<button class="mu-primary" data-act="fc-miracle" data-v="${esc(k)}">${k === 'heal' ? '✨ Healing' : k === 'ward' ? '🛡️ A ward' : '💰 Fortune'}</button>`).join('')}</div>` : ''}${f.ward ? '<small class="mu-good">A divine ward protects you.</small>' : ''}` : ''}</section>`;
 }
 // The leader's audience: a petition, and your choice.
@@ -81,13 +81,15 @@ export function audienceHtml() {
     return `<div class="mu-recap-veil"><section class="mu-recap mh-glass mu-audience" role="dialog" aria-label="Audience">
         <header><small>Audience</small><h3>${esc(factionsOf(g, w).find(f => f.id === a.faction)?.name ?? '')}</h3></header>
         <p>${esc(a.text)}</p>
-        <div class="mu-work-modes">${a.choices.map(c => `<button class="mu-work-mode" data-act="fc-decide" data-v="${esc(c.id)}"><b>${esc(c.label)}</b>${c.cost ? `<small>${esc(c.cost)}</small>` : ''}</button>`).join('')}</div></section></div>`;
+        <div class="mu-work-modes">${a.choices.map(c => `<button class="mu-work-mode" data-act="fc-decide" data-v="${esc(c.id)}"><b>${esc(c.label)}</b><small>${c.cost ? `${esc(c.cost)} · ` : ''}${AUDIENCE_MIN} min</small></button>`).join('')}</div></section></div>`;
 }
 // The HUD: your duty, when you are at your faction's headquarters.
 export function factionActs(g, w) {
     return factionsOf(g, w).filter(f => f.hq === g.player.loc && memberOf(g, f.id) && !isLeader(g, w, f.id))
         .map(f => `<button class="mh-act mh-glass" data-act="fc-duty" data-id="${esc(f.id)}"><i>⚜️</i><b>Duty</b><small>${esc(f.name)} · 2h</small></button>`).join('');
 }
+// How long these take (the buttons say it, the actions pass it).
+const PRAY_MIN = 30, AUDIENCE_MIN = 60;
 const S = () => { const g = game(); const w = g && getWorld(g.world); return g && w ? { g, w } : null; };
 const done = (m, kind = 'success') => { if (m)
     toast(m, kind); saveGame(); notify(); };
@@ -112,8 +114,9 @@ Object.assign(ACT, {
         const m = decideAudience(c.g, c.w, el.dataset.v);
         if (a)
             setPrompt('mundi_roll', `[Rules — {{user}} held an audience as a leader. ${a.text} {{user}} decided: ${a.choices.find(x => x.id === el.dataset.v)?.label}. Outcome: ${m} Narrate it briefly.]`, 0);
-        advance(c.g, c.w, 60);
+        const later = advance(c.g, c.w, AUDIENCE_MIN);
         done(m);
+        later.forEach(x => toast(x, 'info'));
     },
     'fc-skip': (el) => { const c = S(); if (c)
         done(skipShift(c.g, c.w, el.dataset.id), 'info'); },
@@ -136,7 +139,7 @@ Object.assign(ACT, {
         done(choosePatron(c.g, c.w, el.dataset.id)); },
     'fc-pray': () => { const c = S(); if (!c)
         return; const m = pray(c.g, c.w); if (/You pray/.test(m))
-        advance(c.g, c.w, 30); done(m, 'info'); },
+        advance(c.g, c.w, PRAY_MIN).forEach(m => toast(m, 'info')); done(m, 'info'); },
     'fc-offer': () => { const c = S(); if (c)
         done(offer(c.g, c.w), 'info'); },
     'fc-miracle': (el) => { const c = S(); if (!c)

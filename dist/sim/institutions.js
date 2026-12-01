@@ -22,7 +22,7 @@ export const schoolOf = (g) => (g.school ??= {});
 export const instDef = (w, id) => w.institutions?.find(i => i.id === id) ?? null;
 export const instAt = (w, place) => (on(w) ? w.institutions.filter(i => i.place === place) : []);
 const week = (g) => Math.floor((g.day - 1) / 7);
-export const LESSON_MINUTES = 120;
+export const LESSON_MINUTES = 120, CLUB_MINUTES = 60;
 /** Experience a lesson gives in the school's skill (a study session of a course gives about 12). */
 export const LESSON_XP = 8;
 // The ladder for students: passed exams needed for each rank (the top ones, professor and head, come later).
@@ -151,7 +151,7 @@ export function clubMeeting(g, w, id) {
     addStatus(g, w, 'mood', 10);
     for (const r of presentAt(g, w, d.place).filter(r => r.met))
         addBond(g, r.avatar, 3);
-    return { text: `A good meeting of the ${e.club}.`, minutes: 60 };
+    return { text: `A good meeting of the ${e.club}.`, minutes: CLUB_MINUTES };
 }
 // Weekly tuition: unpaid, you are out.
 onDay.push((g, w) => {

@@ -900,7 +900,7 @@ function bookHtml(g: Save, w: WorldDef, body: string): string {
     const leaf = t < TURN_MS ? `<i class="mu-bk-leaf ${turn.back ? 'is-back' : ''}" style="animation-delay:-${t}ms"></i>` : '';
     const badge = (id: string, key = id) => tileBadge(g, w, id, key);
     const left = `<header class="mu-bk-title"><small>${esc(w.features?.device ?? 'Journal')}</small><b data-notr>${esc(personaName())}</b>
-            <span>${esc(weekday(g.day))} · Day ${g.day + 1} · ${hm(g.minutes % 1440)}</span><span class="mu-bk-purse">${icon('wallet')}${money(w, g.player.money)}</span></header>
+            <span>${esc(weekday(g.day))} · Day ${g.day} · ${hm(g.minutes % 1440)}</span><span class="mu-bk-purse">${icon('wallet')}${money(w, g.player.money)}</span></header>
         <h4 class="mu-bk-h">Contents</h4>
         <ol class="mu-bk-toc">${apps.map(([id, name, ic, , key]) => `<li><button class="${sec === key ? 'is-here' : ''}" data-act="ph-go" data-nav="root" data-app="${esc(id)}">${icon(ic)}<span>${esc(name)}</span><i></i>${badge(id, key)}</button></li>`).join('')}
             <li><button data-act="ph-help">${icon('help')}<span>${esc(T('help'))}</span><i></i></button></li></ol>`;
