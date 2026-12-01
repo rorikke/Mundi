@@ -3,7 +3,7 @@
    and studies; dots under it (labelled tabs unfolded). Folded the parts stack with a line between them; unfolded they
    sit in columns. The card itself (glass, rounded) is in 99z-phone.css. */
 #mundi-root .mu-ph-today { gap: 0; padding: 4px 16px 6px; touch-action: pan-y; overflow: hidden; }
-#mundi-root .mu-pt-page { display: grid; min-width: 0; }
+#mundi-root .mu-pt-page { display: grid; min-width: 0; overflow-x: hidden; }
 #mundi-root .mu-pt-page.from-right { animation: mu-pt-in-r .22s ease; }
 #mundi-root .mu-pt-page.from-left { animation: mu-pt-in-l .22s ease; }
 @keyframes mu-pt-in-r { from { transform: translateX(36px); opacity: 0; } }
@@ -57,7 +57,9 @@
 #mundi-root .mu-pt-marks i.is-fun { background: rgba(52, 199, 89, .18); color: #1d8a3c; }
 #mundi-root .mu-pt-days em { font-size: 9.5px; font-weight: 700; font-style: normal; opacity: .7; }
 
-/* the life goal */
+/* the life goal (its one column no wider than the part, or a long step's text, kept on one line, widens it and the
+   page scrolls sideways instead of cutting the text short) */
+#mundi-root .mu-ph-today .mu-pt-goal { grid-template-columns: minmax(0, 1fr); }
 #mundi-root .mu-pt-gtitle { display: flex; align-items: center; gap: 8px; min-width: 0; }
 #mundi-root .mu-pt-gtitle i { font-style: normal; font-size: 18px; }
 #mundi-root .mu-pt-gtitle b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
