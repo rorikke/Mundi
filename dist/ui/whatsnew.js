@@ -7,8 +7,8 @@ import { tutorialOn, startTutorial, TOUR_VERSION } from './tutorial.js';
 import { icon } from './icons.js';
 import { ACT } from './reg.js';
 const S = () => settings();
-const REMOTE = 'https://raw.githubusercontent.com/tjalis/Mundi/main/manifest.json';
-const REPO = 'https://github.com/tjalis/Mundi';
+const REMOTE = 'https://raw.githubusercontent.com/rorikke/Mundi/main/manifest.json';
+const REPO = 'https://github.com/rorikke/Mundi';
 /* ---------- the changelog, once after an update ---------- */
 // Someone who played before has seen the tour; someone new gets the welcome instead (and never this window).
 function seenVersion() {

@@ -1,5 +1,59 @@
 # Changelog
 
+## 1.4.0 · 2026-12-01
+
+Tokyo's night bars as careers, a way into photography without a job, and a few things that sit better: the Calendar's
+festivals, a person's storylines, rooms at home and the day after a night up. Your saves open as they are: no save
+format change.
+
+### The night bars (with adult content on)
+
+- **Three bars to work at,** now part of Tokyo itself with their people, stories and pictures: **Bar Honey Drop**, a
+  Kabukichō girls' bar (behind the counter, or the black suit from tout to store manager), **Bar Akai Ito**, an SM bar
+  with a rope stage and a Saturday workshop, and **Salon Eclipse**, a members-only bar behind an unmarked Roppongi door.
+  **Emi**, the loudest bartender in Kabukichō, **Kurenai**, Akai Ito's mistress and rope artist, and **Saki**, Eclipse's
+  door hostess, each have storylines of their own.
+- **Each shift is a night:** your patrons come in at their own hours with walk-ins besides, what the bar sells pays by
+  who came, your skills and how the night went, and the night ends on a card that sums it up.
+- **Your book of regulars:** every patron you serve is kept, grows more loyal with good nights and cools when left
+  alone, may ask for you by name, text you or bring a gift, and now and then turns obsessive or a complainer.
+- **Event nights and requests.** Cosplay nights, a darts tournament, a masquerade, show nights on the frame…: on the
+  Calendar, played part by part or skipped to the result. Patrons, the manager or a mentor ask for something with a
+  story, never over your limits or theirs; a request taken is booked on a night that fits and plays with that shift.
+- **The monthly ranking** against the bar's staff: plain nights put you mid-table, loyal regulars, events and requests
+  take you to the top.
+- **Jobs' new Tonight panel,** under your job: whether the bar opens tonight, the last night's card, who is in now,
+  your book, the month's ranking and the requests to take or refuse.
+- **Life outside the bar.** People have a stance on bar work, apart from one on adult video; someone uneasy or against
+  it may want to talk (keep working, stop or give it time), and a deal-breaker opens again a month after you stop. You
+  become a small name in the night districts, a day job may hear of it, inspectors and raids can shut the bar for a
+  week, and more than five nights in a row wear you down.
+- **A bar of your own** at the top of a bar's career: a girls' bar, a play club or a salon (or a partnership at Akai Ito
+  or Eclipse itself), where your regulars follow you and pay more the further you grow it.
+- **The World creator edits the bars** (a job's nights, patrons, event nights, requests, ranking, rules and risks, and
+  people's visits and stances), and Help has a topic for them.
+
+### Photography without a job
+
+- **Point and shoot,** a new life goal: a camera of your own and Photography 2, three gigs delivered, getting noticed,
+  and a Ginza gallerist who keeps your prints, for the perk *A good eye* (Photography trains 15% faster). *Through the
+  lens* opens after it and starts with the job at Studio MIZU.
+
+### Smaller things
+
+- **The Calendar's festivals** show their hours and place like other events, line up with them, show their whole
+  description and have *Go now* on the day.
+- **A person's page links to their storylines** in the Collection, with the Person filter set to them.
+- **In a home with rooms,** sleeping, naps, courses and desk things (a stream, freelancing, drawing) are only in your
+  own room.
+- **After a night at work** (or any night up past midnight), your next sleep ends the day you stayed up even in the
+  morning, with its diary entry; after a normal night, sleeping by day is still only rest.
+- **People who invite you out** pick a time when neither of you is at work.
+- **A festival, a club meeting, an exam or a prayer** no longer drops what its hours bring (a life goal step's notice),
+  and those buttons say how long they take.
+- With two life goals, the Today card's overview keeps both goals, work and studies in one column.
+- Everything new in Portuguese and Spanish.
+
 ## 1.3.0 · 2026-11-29
 
 Days that fit around your plans, a gentler first week, shopping that sends you to the stores, storylines that say

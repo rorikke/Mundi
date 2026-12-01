@@ -23,6 +23,7 @@ point of view, and grows as new ones arrive.
 - [A friend staying over](#a-friend-staying-over)
 - [A photographer's life](#a-photographers-life)
 - [The adult industry](#the-adult-industry)
+- [The night bars](#the-night-bars)
 - [Dressing for the place](#dressing-for-the-place)
 - [Your day: sleep, naps and waiting](#your-day-sleep-naps-and-waiting)
 - [The phone](#the-phone)
@@ -1059,7 +1060,7 @@ for each thing as it happens, and shows how much of the city you've seen: a firs
   which part it's at, how to learn what's going on until you know, what moves it on (time, a season, something of
   yours) or that it's decided next time you're with them, and once you know, what would help it end well. In the
   Storylines group, *Person* (a menu with everyone's portrait) narrows it to someone you've met, and *Under way only*
-  to the storylines that have begun.
+  to the storylines that have begun. A person's page in People links here with *Person* set to them.
 - **Festivals** and **city events** you were at, each with its emoji and when to go.
 - **Districts**: every street story of a district that can still happen, and every place in it. Stories tied to a
   business or a job belong to those, not here, and a story that can't happen any more (its person is gone, or it hung
@@ -1319,7 +1320,8 @@ housemates.
 - **Walking between rooms** takes no time and keeps the scene. Coming home you're in the common room; the HUD has a row
   for each other room, and the clock bar says which room you're in. Each room has its own picture (a bedroom without
   one shows the share house's), its own things to do (the TV in the common room, cooking in the kitchen, a shower in
-  the bathroom; private things in your own room) and its own words for the AI. Prices and the things that earn money
+  the bathroom; private things, sleeping, naps, courses and desk things such as a stream, freelancing or drawing in your
+  own room) and its own words for the AI. Prices and the things that earn money
   are as before. Going to sleep, you go to your room, and you wake up there.
 - **Your housemates are in the rooms**, not all in one scene: in their beds at night (the night workers sleep through
   the morning), in the kitchen at breakfast and dinner, in the common room in the evening, a bath before bed, their own
@@ -1383,6 +1385,10 @@ wedding planners, agencies and bands.
   small local event), each with its place, when it can be shot, a deadline and its pay.
 - Small gigs raise a **photo reputation** a little, up to 28. Past that only real briefs move it (the job's, or a
   contact's). *Sell your photos* at home still pays, and never touches reputation.
+- **Point and shoot,** a life goal, is the way in without a job: a camera of your own and Photography 2, three gigs
+  delivered, getting noticed (reputation 20 and Photography 4), and a Ginza gallerist who keeps your prints, for the
+  perk *A good eye* (Photography trains 15% faster). *Through the lens* opens after it and starts with the job at Studio
+  MIZU.
 
 ### A brief, start to finish
 
@@ -1592,6 +1598,79 @@ With photography on, Lens and the industry meet:
 - **Your existing games** move to save format 10 once, with a backup kept: a game holding the AV job keeps its job,
   track, rank and path and goes on bookings once the world has an industry.
 
+## The night bars
+
+With **adult content on**, Tokyo has three night bars to work at, each with its own people, stories and pictures:
+
+- **Bar Honey Drop**, a Kabukichō girls' bar. Women work *behind the counter* (trial shift to bar chief), men in *the
+  black suit* (tout to store manager). **Emi Kagawa**, the loudest bartender in Kabukichō, works the counter.
+- **Bar Akai Ito**, a Kabukichō SM bar with a rope stage and a Saturday shibari workshop, run by its mistress
+  **Kurenai**, who has four storylines of her own.
+- **Salon Eclipse**, a members-only bar behind an unmarked Roppongi door. **Saki Tōdō**, its door hostess, takes women
+  from guest to the door; men work the floor, from floor staff to night manager.
+
+With adult content off, or a world's **Night bars** system off (Features › Systems), none of this plays: the bars
+aren't there, or a bar's job is worked in shifts as written.
+
+### A night at the bar
+
+- **Each shift is a night.** Your patrons come in at their own hours, with walk-ins besides (more on Fridays and
+  Saturdays). Besides the hourly pay, what the bar sells (drinks, bottles, the workshop) pays by who came, your skills
+  and how the night went, and the shift ends on a card that sums it up.
+- **Your book.** Every patron you serve is kept in your book and grows more loyal with each good night: New, Curious,
+  Warm, Loyal, Devoted. A regular may ask for you by name, text you a few times a day or leave a gift; one left alone
+  more than a week cools off, and now and then one turns too attached, or a complainer who lowers your performance.
+  People drawn only for the bar, and the industry's performers out for a drink, come in while you're there and leave
+  after; some of Tokyo's own people are regulars.
+- **The Tonight panel,** under your job in Jobs: whether the bar opens tonight, the last night's card, who is in now,
+  your book, this month's ranking and the requests to take or refuse. Work's icon shows a badge for a request you
+  haven't seen.
+
+### Event nights, requests and the ranking
+
+- **Event nights** (cosplay nights, the darts tournament, a karaoke battle, show nights on the frame, the masquerade,
+  ladies' night…) are on the Calendar: a theme, an outfit for the staff and two to four parts, each played or skipped
+  to the result and rolled on your skill, your role and theirs and a mentor's notes. Leaving before it's over counts
+  against you; the staff keep the night's outfit until they leave the bar.
+- **Requests.** Patrons, the manager or a mentor ask for something with a story, two or three at a time, kept a week,
+  never over your limits or the asker's. Take one and it's booked on a night that fits (one of each kind a day): during
+  a shift it plays when you Work, and its actions open an hour before the shift and stay an hour after it. It's rolled
+  and paid, done well it may bring another, and a request done rests six months before it comes back. Refusing or
+  missing one costs a little loyalty.
+- **The monthly ranking** puts you against the bar's staff and made-up colleagues by the month's points (your nights,
+  event nights and requests). A fair plain night puts you mid-table; loyal regulars, events and requests take you to
+  the top three.
+- **Worn out.** More than five nights in a row and the nights roll worse and your mood drops, until a night off.
+
+### Life outside the bar
+
+- **What people think.** People have a stance on bar work, apart from any on adult video: fine, uneasy or a
+  deal-breaker. It matters once they know, and telling them yourself first makes it weigh less. Someone uneasy slows a
+  romance; someone uneasy or against it may want to talk, on a card under the top bar: *Keep working*, *Stop working the
+  bars* or *Give it time*. A partner for whom it's a deal-breaker ends it if you keep working, and is open again a month
+  after you stop.
+- **A small name.** Your nights make you known in the night districts, where someone may recognize you and tell the
+  people around; a day job that frowns on it may hear of it.
+- **The law.** Inspectors come through now and then: a warning letter lowers your performance (more for a manager), a
+  second within a year suspends the licence for a week, and a raid shuts the bar for a week, starts talk and costs a
+  manager a night in a cell. The Tonight panel says the law's last word and when the bar opens again.
+
+### A bar of your own
+
+At the top of a bar's career (Honey Drop's owner, Akai Ito's dungeon or Kurenai's successor, Eclipse's own salon or
+Saki's partner), Business offers a bar of your own: **a girls' bar, a play club or a salon**, or a partnership at Akai
+Ito or Eclipse itself. Opening it ends the bar job. Its nights pay walk-ins, the regulars from your book who follow you
+(mostly on nights you run it yourself), its event nights and its own line (bottles, the Saturday workshop,
+memberships), and it keeps more of what your regulars spend as it grows: below the job's top at its first tier, about
+the same at the second, well above it at the third. With business off, there's no bar of your own.
+
+### World makers
+
+The **World creator** edits the bars: a job's or a track's **Night** (earning lines, kinds of customer, people drawn
+for the bar, the performers who come in, event nights and their scenes, requests, the ranking's names, rules and
+risks), and each person's visits to each bar and stance on the work there. Help has a topic for the night bars while
+they play.
+
 ## Dressing for the place
 
 People now change for where they are. At a pool, on a beach in summer or for a swim, everyone puts on swimwear of their
@@ -1632,7 +1711,8 @@ place* can be turned off: then nobody changes. Older games and worlds without ou
 - **A nap at home**, once a day from 9:00 to 20:00 when you're tired: an hour and a half asleep in your room for 30
   energy, ending in time for a plan.
 - **A day ends at bedtime.** Going to bed after midnight ends the day you stayed up, with its diary entry and how it
-  went with everyone; each entry covers one bedtime to the next.
+  went with everyone; each entry covers one bedtime to the next. After a night at work (or any night up past
+  midnight), that holds even for a sleep in the morning; after a normal night, sleeping by day is only rest.
 - **Wait and go.** The clock's *Let time pass?* can wait until it's time to leave for your shift or a class (the trip
   taken off, or until it starts when you're there), and so can the Calendar's shifts and classes; a wait past one
   says you'd miss it.
@@ -1662,7 +1742,8 @@ the home screen.
   and how each landed, what you learned of them in bed).
 - **The Calendar is an agenda:** the next seven days in a strip, and the chosen day with everything in it in time
   order (shifts and classes, plans, photo shoots, what's on in town, festivals, weddings, bills, Lens briefs), each
-  opening where you act on it.
+  opening where you act on it. Festivals show their hours and place like other events, their whole description, and
+  *Go now* on the day.
 - **The Profile** is in tabs under its top card (You, Skills, Courses, Perks, Reputation), and the card's counts open
   them. **Jobs** has two views while you have a job: Your job and Openings.
 - **Money** pays the bills (Homes keeps one line with what your home costs), and Jobs, Campus and Business share one

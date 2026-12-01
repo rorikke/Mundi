@@ -1,8 +1,15 @@
 // The version of Mundi (the same as manifest.json: a test checks it) and what each version brought.
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 // Newest first. The first one is what the window shows after an update; a small release can have none of its own
 // (1.1.1), and then the window doesn't open for it.
 export const CHANGELOG = [
+    { v: '1.4.0', title: "Tokyo's night bars, and a first camera", items: [
+            ['moon', "With adult content on, three night bars to work at: Bar Honey Drop, a girls' bar, and Bar Akai Ito, an SM bar, in Kabukichō, and Salon Eclipse, a members' bar in Roppongi. Each shift is a night of patrons, event nights, requests and a monthly ranking, in Jobs' new Tonight panel."],
+            ['users', "Emi, Kurenai and Saki, with storylines of their own; a book of regulars, what people think of the work, the law's inspections, and at the top a bar of your own."],
+            ['camera', "Point and shoot, a new life goal: photography without a job, from a first camera to a gallerist who keeps your prints."],
+            ['calendar', "Festivals in the Calendar show their hours and place with Go now, a person's page links to their storylines, and in a home with rooms you sleep, nap and study in your own room."],
+            ['globe', "Everything new is in Portuguese and Spanish, the World creator edits the bars, and your games open as they were."],
+        ] },
     { v: '1.3.0', title: 'Days that fit your plans, and a first week in Tokyo', items: [
             ['clock', "You sleep until you're rested and wake in time for your shift or class, nap at home, and the clock or the Calendar can wait until it's time to go."],
             ['star', "Finding your feet, and in Tokyo First week in Tokyo: short goals that show how the game goes. Two new rewards: one more interest, and two life goals at once."],

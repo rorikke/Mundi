@@ -19,8 +19,8 @@
 </p>
 
 <p align="center">
-  <b>39</b> people · <b>122</b> places · <b>10</b> districts and getaways · <b>72</b> personal storylines ·
-  <b>50</b> careers · <b>34</b> festivals · <b>166</b> things to buy · <b>~100</b> museum pieces<br>
+  <b>42</b> people · <b>128</b> places · <b>10</b> districts and getaways · <b>80</b> personal storylines ·
+  <b>53</b> careers · <b>34</b> festivals · <b>166</b> things to buy · <b>~100</b> museum pieces<br>
   <sub>Counts include what the adult content switch adds.</sub>
 </p>
 
@@ -96,15 +96,15 @@ your own, and go from there.
   <img src="docs/readme/work-kissa.jpg" width="32%" alt="Seo-yeon at Kissa Shirakaba, an old coffee house">
   <img src="docs/readme/work-ryokan.jpg" width="32%" alt="Shizuka at Ryokan Kasumi-sō in Hakone">
 </p>
-<p align="center"><sub>Six of 50 careers, each with its own people: the photographer at Studio MIZU, the idol at Stage
+<p align="center"><sub>Six of 53 careers, each with its own people: the photographer at Studio MIZU, the idol at Stage
 Starlight, the office at Asahina Trading, the game developers at Mochi Byte Games, the kissaten and the ryokan in Hakone.</sub></p>
 
 | | |
 |---|---|
-| **Work** | 50 careers with ranks, shifts and days off. Interviews are earned with skills and the right traits. Ramen cook, nurse, animator, idol, rickshaw puller, streamer… |
+| **Work** | 53 careers with ranks, shifts and days off. Interviews are earned with skills and the right traits. Ramen cook, nurse, animator, idol, rickshaw puller, streamer… |
 | **Skills** | 16 skills that level up from practice, courses and the people around you. A friend can teach you, or you trade: your English for their Japanese. |
 | **Study** | Courses on a timetable, or Hijiri University: terms, coursework, grades, a GPA and a scholarship you can lose. |
-| **Goals** | 40 life goals, from your *first week in Tokyo* to *find love*, each with a perk for good, and life points for a small rewards shop. A storyline that ended badly can even get a second chance. |
+| **Goals** | 41 life goals, from your *first week in Tokyo* to *find love*, each with a perk for good, and life points for a small rewards shop. A storyline that ended badly can even get a second chance. |
 
 ## The long game
 
@@ -129,8 +129,8 @@ with storylines of their own.</sub></p>
 ## After dark
 
 One switch, off by default. Leave it off and none of this is in your game. Turn it on and Tokyo's night life opens
-up: more people, places, careers and storylines, private moments with their own rules, and a career in the adult
-film industry.
+up: more people, places, careers and storylines, private moments with their own rules, three night bars to work at,
+and a career in the adult film industry.
 
 <p align="center"><img src="docs/readme/industry.jpg" alt="Naomi Reid-Kagami, the director, and the industry's ten actresses and two actors"></p>
 
@@ -141,10 +141,14 @@ film industry.
   <img src="docs/readme/night-kabuki.jpg" width="32%" alt="Shiori and Kaoru under the Kabukichō gate at night">
   <img src="docs/readme/night-hostess.jpg" width="32%" alt="Sayuri and Tsubaki at Club Hibiscus, a hostess club in Yokohama">
   <img src="docs/readme/night-club.jpg" width="32%" alt="Lisa and Airi at Club Undertow in Roppongi">
+  <img src="docs/readme/night-honeydrop.jpg" width="32%" alt="Emi behind the counter at Bar Honey Drop, a girls' bar in Kabukichō">
+  <img src="docs/readme/night-akaiito.jpg" width="32%" alt="Kurenai, the mistress of Bar Akai Ito, by its rope stage">
+  <img src="docs/readme/night-eclipse.jpg" width="32%" alt="Saki, the door hostess of Salon Eclipse in Roppongi">
 </p>
 <p align="center"><sub>Naomi Reid-Kagami runs Kurobara Visual in Nakano: work title by title as a performer, become a
 name director, or start a label of your own, and meet the fans at the industry's expo. Around it, Kabukichō, a hostess
-club in Yokohama and Roppongi's clubs, each with people of their own.</sub></p>
+club in Yokohama, Roppongi's clubs, and three night bars where every shift is a night of regulars, event nights and a
+monthly ranking, each with people of their own.</sub></p>
 
 ## Under the hood
 
