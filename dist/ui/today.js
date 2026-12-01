@@ -12,7 +12,7 @@ import { activeGoals, goalProgress, stepProgress, suggestedGoals } from '../sim/
 import { skillsOf, skillXp, progressOf, titleOf } from '../sim/hobbies.js';
 import { myJob, rankOf, perfOf, promoNeeds, promoProgress, pendingBranch, isFreelance, bookedJob } from '../sim/work.js';
 import { takingNow, stateOf } from '../sim/courses.js';
-import { degreeOf, termEndOf, daysToNextTerm, gpaOf, studyShare, allDegrees } from '../sim/degrees.js';
+import { degreeOf, termEndOf, daysToNextTerm, gpaOf, studyShare, allDegrees, finalsStartOf, finalsWeek } from '../sim/degrees.js';
 import { perfWord } from './relui.js';
 import { PF } from './courses.js';
 import { dayItems, AG } from './agenda.js';
@@ -126,8 +126,8 @@ function statusPart(g, w, s) {
     if (s.job)
         rows.push(`<span><i>${icon('briefcase')}</i><span><span data-notr>${esc(rankOf(g, s.job).name)}</span> · ${esc(fmt('performance {0}', String(perfOf(g))))}</span></span>`);
     if (s.deg) {
-        const gpa = gpaOf(s.deg), left = termEndOf(g) - g.day;
-        const tail = !s.deg.termDay ? fmt('term 1 in {0} days', String(daysToNextTerm(g))) : left === 0 ? tr('finals today') : left <= 7 ? fmt('finals in {0} days', String(left)) : gpa !== null ? fmt('GPA {0}', gpa.toFixed(2)) : fmt('term {0}', String(s.deg.term));
+        const gpa = gpaOf(s.deg), left = finalsStartOf(g) - g.day;
+        const tail = !s.deg.termDay ? fmt('term 1 in {0} days', String(daysToNextTerm(g))) : s.deg.finals ? tr('finals done') : finalsWeek(g, s.deg) ? tr('finals now') : left <= 7 ? fmt('finals in {0} days', String(left)) : gpa !== null ? fmt('GPA {0}', gpa.toFixed(2)) : fmt('term {0}', String(s.deg.term));
         rows.push(`<span><i>${icon('cap')}</i><span><span data-notr>${esc(degName(w, s.deg.id)?.d.name ?? '')}</span> · ${esc(tail)}</span></span>`);
     }
     if (s.own.length) {
@@ -151,12 +151,12 @@ function careerPage(g, w, s, only) {
             ${byTitle ? '' : `<small class="mu-muted">${esc(fmt('{0} shifts in this rank', String(Math.floor(j.shifts ?? 0))))}</small>`}</button>`);
     }
     if (s.deg && only !== 'work') {
-        const deg = s.deg, x = degName(w, deg.id), gpa = gpaOf(deg), left = termEndOf(g) - g.day, taking = takingNow(g, w);
+        const deg = s.deg, x = degName(w, deg.id), gpa = gpaOf(deg), left = finalsStartOf(g) - g.day, taking = takingNow(g, w);
         const mods = deg.picks.map(id => taking.find(c => c.id === id)).filter((c) => !!c).map(c => {
             const st = stateOf(g, w, c), work = studyShare(g, deg, c);
             return `<li><span data-notr>${esc(c.name)}</span><small>${st ? `${esc(fmt('{0} of {1} classes', String(st.attended), String(st.n)))} · ` : ''}${esc(fmt('coursework {0}', pctText(work)))}</small>${bar(work * 100)}</li>`;
         });
-        const when = !deg.termDay ? fmt('Term 1 begins in {0} days', String(daysToNextTerm(g))) : left === 0 ? tr('Finals are today') : fmt('Finals in {0} days', String(left));
+        const when = !deg.termDay ? fmt('Term 1 begins in {0} days', String(daysToNextTerm(g))) : deg.finals ? tr('Finals done: grades at the end of term') : finalsWeek(g, deg) ? tr(termEndOf(g) === g.day ? 'Last day of finals' : 'Finals now: sit them at the school') : left === 1 ? tr('Finals tomorrow') : fmt('Finals in {0} days', String(left));
         out.push(`<button class="mu-pt-part mu-pt-uni" data-act="ph-go" data-app="campus" data-nav="root"><h5>${esc('University')}</h5>
             <b data-notr>${esc(x?.d.name ?? '')}</b><small><span data-notr>${esc(x?.inst.name ?? '')}</span>${deg.termDay ? ` · ${esc(fmt('term {0}', String(deg.term)))}` : ''}</small>
             <small class="mu-pt-kv"><span>${esc(when)}</span>${gpa !== null ? `<b>${esc(fmt('GPA {0}', gpa.toFixed(2)))}</b>` : ''}</small>

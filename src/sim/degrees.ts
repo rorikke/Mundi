@@ -1,6 +1,7 @@
 // Degrees at a university, in the style of The Sims' university: enroll in a degree, take its modules over terms (a
 // term is a season), a few each term from the degree's list (the required ones marked), do coursework besides the
-// classes, get a grade A–F per module when the term ends and a grade point average (GPA). An F is taken again; weak
+// classes, sit the finals in the term's last days (one 3-hour sitting at the school, a roll per module), get a grade
+// A–F per module and a grade point average (GPA). An F is taken again; weak
 // terms put you on probation and then out; a scholarship pays the tuition while your grades hold. Pass enough modules
 // (every required one among them) and you graduate: the degree's id becomes a credential (`course: <degree>`, a job's
 // `degree`), and a distinguished degree (GPA 3.5 or better) starts you a rank up in related jobs. While you study you're
@@ -12,13 +13,13 @@ import type { Save } from '../core/store.js';
 import { adultOn } from '../core/store.js';
 import { systemOn, type WorldDef, type InstitutionDef, type DegreeDef, type Course, type CourseAid, type ActionDef } from '../core/world.js';
 import { onDay, onAction, moduleLink, studentLink } from './hooks.js';
-import { coursesOf, courseOf, learning, startModule, endModule, moduleTally, classWindow, windowText, scheduleWords, canStudyHere } from './courses.js';
-import { seasonDays, WEEKDAYS } from './time.js';
+import { coursesOf, courseOf, learning, startModule, endModule, moduleTally, classWindow, windowText, scheduleWords, canStudyHere, finalsDays } from './courses.js';
+import { seasonDays, WEEKDAYS, hm } from './time.js';
 import { note } from './facts.js';
 import { book } from './ledger.js';
 import { money } from './needs.js';
 import { priceOf } from './bills.js';
-import { rollBonus, rollD20 } from './dice.js';
+import { rollBonus, rollD20, LOW_ROLL } from './dice.js';
 import { setSkillLevel, skillDef, trainSkill, levelOf, skillName } from './hobbies.js';
 import { whenHolds } from './when.js';
 import { schoolOf } from './institutions.js';
@@ -39,12 +40,24 @@ export interface ModuleTally { attended: number; n: number; missed: number; span
  *  the end); `aid`: the aid taken; `club`, `met`: a club of the school and its last meeting's week. */
 export interface DegreeState {
     inst: string; id: string; since: number; term: number; termDay: number; picks: string[]; next: string[];
-    grades: Record<string, Grade>; history: { term: number; day: number; gpa: number; grades: Record<string, Grade> }[];
+    grades: Record<string, Grade>; history: { term: number; day: number; gpa: number; grades: Record<string, Grade>; scores?: Record<string, number> }[];
     study: Record<string, number>; ended: Record<string, ModuleTally>; weak: number; probation: boolean;
     scholarship?: 'held' | 'lost'; due: number; paid: number; aid?: { id: string; name: string; share: number; pays: 'enroll' | 'finish' };
     /** The school's club you joined, and the week of its last meeting. */
     club?: string; met?: number;
+    /** This term's finals, once sat. */
+    finals?: Finals;
 }
+/** One module at the finals: its grade and score (0–100), the three parts as shares (attendance, coursework, the final),
+ *  the die and the bonus on it (0, 0 for a module failed for missed classes or a final not sat). */
+export interface FinalResult {
+    grade: Grade; score: number; parts: [number, number, number]; die: number; bonus: number; failed?: boolean;
+    /** For the results window: classes attended of those held, coursework minutes done of those asked, and the final's
+     *  skill, its level and whether you were tired or low when you sat it. */
+    classes?: [number, number]; study?: [number, number]; skill?: string; level?: number; tired?: boolean; low?: boolean;
+}
+/** The term's finals: the day they were sat, each module's result, and whether the results window was closed. */
+export interface Finals { day: number; results: Record<string, FinalResult>; seen?: boolean }
 /** A degree finished or left: how and when, with the GPA. */
 export interface DegreeRecord { inst: string; id: string; day: number; gpa: number; distinguished: boolean; how: 'graduated' | 'expelled' | 'left' }
 export type Grade = 'A' | 'B' | 'C' | 'D' | 'F';
@@ -231,7 +244,7 @@ export function enrollDegree(g: Save, w: WorldDef, id: string, opts: { scholarsh
 function startTerm(g: Save, w: WorldDef, s: DegreeState, out: string[]) {
     const term = s.term + 1;
     const picks = s.next.length && !picksBlock(g, w, s, s.next, term) ? s.next : defaultPicks(g, w, s, term);
-    s.term = term; s.termDay = termStartOf(g); s.picks = picks; s.next = []; s.study = {}; s.ended = {};
+    s.term = term; s.termDay = termStartOf(g); s.picks = picks; s.next = []; s.study = {}; s.ended = {}; delete s.finals;
     for (const id of picks) startModule(g, w, id);
     const name = degreeName(w, s.id);
     note(g, '{u} began term {0} of {1}.', [String(term), name], [], g.player.loc, 'study');
@@ -281,7 +294,7 @@ export const studyWanted = (g: Save, s: DegreeState, c: Course) => Math.round(st
 export const studyShare = (g: Save, s: DegreeState, c: Course) => { const want = studyWanted(g, s, c); return want ? Math.min(1, (s.study[c.id] ?? 0) / want) : 1; };
 /** The module coursework goes to: the one furthest behind (by share of what it asks for so far). */
 export function courseworkFor(g: Save, w: WorldDef, s: DegreeState): Course | null {
-    if (!s.termDay) return null;
+    if (!s.termDay || s.finals) return null;
     const list = s.picks.map(id => courseOf(w, id)).filter((c): c is Course => !!c && studyShare(g, s, c) < 1);
     return list.sort((a, b) => studyShare(g, s, a) - studyShare(g, s, b))[0] ?? null;
 }
@@ -330,35 +343,91 @@ export function settleModules(g: Save, w: WorldDef): string[] {
 }
 /** A grade from a score of 0–100: attendance (50), coursework (30) and the final (20). */
 export const gradeFor = (score: number): Grade => (score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F');
-/** A module's grade at the term's end: attendance share, coursework share and the final, a d20 with the one roll bonus
- *  on its skill. Failed for missed classes: F. */
-export function gradeModule(g: Save, w: WorldDef, s: DegreeState, c: Course, rnd: () => number = Math.random): { grade: Grade; score: number; parts: [number, number, number] } {
-    const t = s.ended[c.id] ?? moduleTally(g, w, c.id) ?? { attended: 0, n: 1, missed: 0 };
-    if ((t as ModuleTally).failed) return { grade: 'F', score: 0, parts: [0, 0, 0] };
-    const att = Math.min(1, t.attended / Math.max(1, t.n)), work = studyShare(g, s, c);
-    const skill = moduleSkill(w, c), bonus = rollBonus(g, w, { skill });
-    const exam = Math.max(0, Math.min(1, (rollD20(g, w, bonus, 15, rnd) + bonus) / 20));
-    const score = Math.round(50 * att + 30 * work + 20 * exam);
-    return { grade: gradeFor(score), score, parts: [att, work, exam] };
+/** The finals' difficulty: a failed die is rolled again (a reroll effect) when under this. */
+const FINAL_DC = 15;
+/** The bonus on a module's final and where it comes from: half the module's skill level, the rest (traits, perks) and
+ *  being tired or low (each −2, when energy or mood is at 20 or under). */
+export function finalBonus(g: Save, w: WorldDef, c: Course): { total: number; skill: string; level: number; tired: boolean; low: boolean } {
+    const skill = moduleSkill(w, c) ?? '';
+    const tired = (g.player.stats.energy ?? 100) <= LOW_ROLL, low = (g.player.stats.mood ?? 100) <= LOW_ROLL;
+    return { total: rollBonus(g, w, { skill: skill || undefined }), skill, level: skill ? levelOf(g, skill) : 0, tired, low };
 }
+/** A module's grade: attendance share, coursework share and the final, a d20 with the bonus on its skill (`sat`: the
+ *  finals are sat now, else the final counts nothing). At the sitting, classes still to come (a plan from before finals
+ *  week had its own days) don't count against you. Failed for missed classes: F. */
+export function gradeModule(g: Save, w: WorldDef, s: DegreeState, c: Course, rnd: () => number = Math.random, sat = true): FinalResult {
+    const ended = s.ended[c.id], live = moduleTally(g, w, c.id);
+    if (ended?.failed) return { grade: 'F', score: 0, parts: [0, 0, 0], die: 0, bonus: 0, failed: true };
+    const t = ended ?? live ?? { attended: 0, n: 1, missed: 0 };
+    const held = !ended && live && sat ? Math.min(t.n, t.attended + t.missed) : t.n;
+    const att = Math.min(1, t.attended / Math.max(1, held)), work = studyShare(g, s, c);
+    let die = 0, bonus = 0, exam = 0, why = {};
+    if (sat) {
+        const b = finalBonus(g, w, c);
+        bonus = b.total; why = { skill: b.skill, level: b.level, tired: b.tired, low: b.low };
+        die = rollD20(g, w, bonus, FINAL_DC, rnd);
+        exam = Math.max(0, Math.min(1, (die + bonus) / 20));
+    }
+    const score = Math.round(50 * att + 30 * work + 20 * exam);
+    return { grade: gradeFor(score), score, parts: [att, work, exam], die, bonus, classes: [t.attended, held], study: [s.study[c.id] ?? 0, studyWanted(g, s, c)], ...why };
+}
+
+/* ---------- the finals ---------- */
+
+/** The finals take this long, started between these times (minutes of the day). */
+export const FINALS_MINUTES = 180, FINALS_FROM = 9 * 60, FINALS_LAST = 17 * 60;
+/** The first day of this term's finals (the term's last `finalsDays`). */
+export const finalsStartOf = (g: Save, day = g.day) => termEndOf(g, day) - finalsDays(g) + 1;
+/** It's finals week of a term you study in. */
+export const finalsWeek = (g: Save, s: DegreeState) => s.termDay > 0 && g.day >= finalsStartOf(g) && s.picks.length > 0;
+/** Why the finals can't be sat now ('' when they can). */
+export function finalsBlock(g: Save, w: WorldDef): string {
+    const s = degreeOf(g, w); if (!s?.termDay || !s.picks.length) return 'No finals this term.';
+    if (s.finals) return 'You already sat this term\'s finals.';
+    const n = finalsDays(g);
+    if (!finalsWeek(g, s)) return n === 1 ? 'Finals are on the term\'s last day.' : `Finals are in the term's last ${n} days.`;
+    const inst = (w.institutions ?? []).find(i => i.id === s.inst);
+    if (g.player.loc !== inst?.place) return `Finals are sat at ${inst?.name ?? 'the school'}.`;
+    if (g.minutes < FINALS_FROM || g.minutes > FINALS_LAST) return `Finals start between ${hm(FINALS_FROM)} and ${hm(FINALS_LAST)}.`;
+    return '';
+}
+/** Sit the finals: every module of the term graded now, from its attendance, coursework and a die on its skill (the
+ *  grades are recorded when the term ends; coursework stops counting). Returns the minutes they take (the caller lets
+ *  them pass) and a line for the log. */
+export function sitFinals(g: Save, w: WorldDef, rnd: () => number = Math.random): { ok: boolean; text: string; minutes: number } {
+    const why = finalsBlock(g, w); if (why) return { ok: false, text: why, minutes: 0 };
+    const s = degreeOf(g, w)!;
+    const results: Record<string, FinalResult> = {};
+    for (const id of s.picks) { const c = courseOf(w, id); if (c) results[id] = gradeModule(g, w, s, c, rnd); }
+    s.finals = { day: g.day, results };
+    addStatus(g, w, 'energy', -18); addStatus(g, w, 'mood', -4); addStatus(g, w, 'hunger', -8);
+    note(g, '{u} sat the finals of term {0} of {1}.', [String(s.term), degreeName(w, s.id)], [], g.player.loc, 'study');
+    return { ok: true, text: `Finals done: ${Object.entries(results).map(([id, r]) => `${courseOf(w, id)?.name ?? id} ${r.grade}`).join(', ')}.`, minutes: FINALS_MINUTES };
+}
+/** Close the finals' results window. */
+export function finalsSeen(g: Save, w: WorldDef) { const s = degreeOf(g, w); if (s?.finals) s.finals.seen = true; }
+
 // The term is over: each module graded, the GPA, weak terms (probation, expelled), the scholarship, graduating.
 function endTerm(g: Save, w: WorldDef, s: DegreeState, out: string[]) {
     const x = findDegree(w, s.id); if (!x) return;
     const { d, inst } = x;
-    const grades: Record<string, Grade> = {};
+    const grades: Record<string, Grade> = {}, scores: Record<string, number> = {};
+    const missed = !s.finals && s.picks.some(id => courseOf(w, id) && !s.ended[id]?.failed);
     for (const id of s.picks) {
         const c = courseOf(w, id);
         if (!c) { endModule(g, id); continue; }
-        // (the grade reads the term's study before the module leaves the courses engine and its plan)
-        const r = gradeModule(g, w, s, c);
+        // the finals' result, else (not sat) the final counts nothing; the grade reads the term's study before the module
+        // leaves the courses engine and its plan
+        const r = s.finals?.results[id] ?? gradeModule(g, w, s, c, Math.random, false);
         endModule(g, id);
-        grades[id] = r.grade; s.grades[id] = r.grade;
+        grades[id] = r.grade; s.grades[id] = r.grade; scores[id] = r.score;
         if (r.grade !== 'F') for (const [sid, n] of Object.entries(c.skills ?? {})) setSkillLevel(g, sid, n);
     }
     const list = Object.values(grades);
     const gpa = list.length ? Math.round((list.reduce((a, gr) => a + GRADE_POINTS[gr], 0) / list.length) * 100) / 100 : 0;
-    s.history.push({ term: s.term, day: g.day, gpa, grades });
-    s.picks = []; s.study = {}; s.ended = {}; s.due = 0;
+    s.history.push({ term: s.term, day: g.day, gpa, grades, scores });
+    s.picks = []; s.study = {}; s.ended = {}; s.due = 0; delete s.finals;
+    if (missed) out.push(`You didn't sit term ${s.term}'s finals: each module's final counted nothing.`);
     out.push(`Term ${s.term} of ${d.name} is over: ${Object.entries(grades).map(([id, gr]) => `${courseOf(w, id)?.name ?? id} ${gr}`).join(', ') || 'no modules'} · GPA ${gpa.toFixed(2)}.`);
     note(g, '{u} finished term {0} of {1} with a GPA of {2}.', [String(s.term), d.name, gpa.toFixed(2)], [], g.player.loc, 'study');
     if (list.length && gpa < minGpaOf(d)) {
@@ -400,6 +469,11 @@ onDay.push((g, w) => {
     const cur = uniOf(g).cur;
     if (cur && (!cur.termDay || seasonNo(g, g.day) > seasonNo(g, cur.termDay)) && joinsNow(g) && creditsLeft(g, w, cur) > 0) startTerm(g, w, cur, out);
     if (cur?.due && g.player.money >= cur.due) out.push(payTuition(g, w));
+    if (cur && finalsWeek(g, cur) && !cur.finals) {
+        const inst = (w.institutions ?? []).find(i => i.id === cur.inst)?.name ?? 'the school';
+        if (g.day === finalsStartOf(g) && finalsDays(g) > 1) out.push(`Finals begin: sit them at ${inst} on any of the next ${finalsDays(g)} days, starting between ${hm(FINALS_FROM)} and ${hm(FINALS_LAST)} (3 hours). Coursework counts until you sit them.`);
+        else if (g.day === termEndOf(g)) out.push(`Last day for this term's finals: at ${inst}, start by ${hm(FINALS_LAST)} (3 hours). Not sat, each final counts nothing.`);
+    }
     if (cur?.termDay && termEndOf(g) - g.day === PICK_DAYS - 1 && !cur.next.length && creditsLeft(g, w, cur) > 0) out.push(`Choose next term's modules in the Campus app (term ${cur.term + 1} begins in ${PICK_DAYS} days).`);
     return out;
 });
@@ -464,7 +538,7 @@ export function degreeLine(g: Save, w: WorldDef): string {
     const parts = [`{{user}} is a university student at ${inst.name}, studying ${d.name} (year ${year}, term ${s.term} of ${Math.max(terms, s.term)})`,
         `This term: ${s.picks.map(id => courseOf(w, id)?.name ?? id).join(', ')}`,
         late.length ? `behind on coursework for ${late.map(c => c.name).join(' and ')}` : '',
-        left <= 3 ? (left === 0 ? 'finals are today' : `finals in ${left} day${left === 1 ? '' : 's'}`) : '',
+        s.finals ? 'finals sat, grades recorded at the end of term' : finalsWeek(g, s) ? (left === 0 ? 'last day of finals, not sat yet' : 'finals week, not sat yet') : g.day >= finalsStartOf(g) - 3 ? `finals in ${finalsStartOf(g) - g.day} day${finalsStartOf(g) - g.day === 1 ? '' : 's'}` : '',
         gpa !== null ? `GPA so far ${gpa.toFixed(1)}` : '',
         s.probation ? 'on academic probation' : '',
         s.due ? 'tuition unpaid' : ''].filter(Boolean);

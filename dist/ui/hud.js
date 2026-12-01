@@ -20,6 +20,7 @@ import { needWord } from '../sim/life.js';
 import { needEffects } from '../sim/needfx.js';
 import { tr } from '../core/tr.js';
 import { lifeOverlays, lifeAskHtml, soloOf, playAsOn } from './lifeui.js';
+import { finalsResultHtml } from './campus.js';
 import { swapOf } from '../sim/playas.js';
 import { clockWaitHtml, clockWaitBtn, waitGoHtml } from './waitgo.js';
 import { game, esc, state, UI, settings, saveSettings, notify, nowAbs, clockMode, onPhone, toast, saveGame, residentsOf } from '../core/store.js';
@@ -411,7 +412,7 @@ export function hudHtml() {
     if (!g || !w)
         return '';
     // Home: no card of your own (no money, no needs); your persona is in the menu, as in a chat
-    return `${isScenario(w) ? '' : personaCard(g, w)}${houseBar(g, w)}${clockCard(g, w)}${corner(g, w)}${(dialogUp() ? '' : moveCardHtml(g, w)) || eventPanelHtml(g, w)}${hereBar(g, w)}${peopleColumn(g, w)}${actsColumn(g, w)}${phoneButton(w)}${askCard(g, w)}${conflictHtml(g, w)}${facePlanHtml()}${customModalHtml()}${skipAskHtml(g, w)}${waitGoHtml()}${personaPickHtml()}${isScenario(w) ? `${outingHtml()}${residentsHtml()}${guestDialogsHtml()}` : ''}${doingHtml()}${lifeOverlays()}${toastLogHtml()}${uiBare() ? '<div class="mh-bare-veil" data-act="hud-bare" title="Show the interface"></div>' : ''}`;
+    return `${isScenario(w) ? '' : personaCard(g, w)}${houseBar(g, w)}${clockCard(g, w)}${corner(g, w)}${(dialogUp() ? '' : moveCardHtml(g, w)) || eventPanelHtml(g, w)}${hereBar(g, w)}${peopleColumn(g, w)}${actsColumn(g, w)}${phoneButton(w)}${askCard(g, w)}${conflictHtml(g, w)}${facePlanHtml()}${customModalHtml()}${finalsResultHtml(g, w)}${skipAskHtml(g, w)}${waitGoHtml()}${personaPickHtml()}${isScenario(w) ? `${outingHtml()}${residentsHtml()}${guestDialogsHtml()}` : ''}${doingHtml()}${lifeOverlays()}${toastLogHtml()}${uiBare() ? '<div class="mh-bare-veil" data-act="hud-bare" title="Show the interface"></div>' : ''}`;
 }
 Object.assign(ACT, {
     'quest-step': (el) => {

@@ -17,7 +17,7 @@ import type { Appointment } from '../sim/social.js';
 import { upcoming } from '../sim/plans.js';
 import { myJob, shiftOn, isFreelance } from '../sim/work.js';
 import { takingNow, classWindow } from '../sim/courses.js';
-import { degreeOf, termEndOf, daysToNextTerm } from '../sim/degrees.js';
+import { degreeOf, termEndOf, daysToNextTerm, finalsStartOf, FINALS_FROM, FINALS_LAST } from '../sim/degrees.js';
 import { comingEvents, isGoing } from '../sim/cityevents.js';
 import { upcoming as festivalsAhead } from '../sim/festivals.js';
 import { weddingsAhead } from '../sim/longlife.js';
@@ -103,9 +103,12 @@ export function dayItems(g: Save, w: WorldDef, d: number): Item[] {
         if (due.length) out.push({ from: start, allDay: true, kind: 'bill', icon: 'wallet', title: due.length === 1 ? fmt('{0} due', billName(w, due[0].id)) : tr('Bills due'),
             sub: due.length === 1 ? '' : due.map(b => billName(w, b.id)).join(' · '), tap: `data-act="ph-go" data-app="${billsApp(w)}"` });
     }
-    // a degree: the term's finals (its last day), or the first term beginning
+    // a degree: the term's finals (each of its days, until they're sat), or the first term beginning
     const deg = degreeOf(g, w);
-    if (deg?.termDay && termEndOf(g) === d) out.push({ from: start, allDay: true, kind: 'finals', icon: 'cap', title: tr('Finals'), sub: tr("The term's last day: each module is graded"), tap: 'data-act="ph-go" data-app="campus"' });
+    if (deg?.termDay && deg.picks.length && !deg.finals && d >= Math.max(g.day, finalsStartOf(g)) && d <= termEndOf(g)) {
+        const where = (w.institutions ?? []).find(i => i.id === deg.inst)?.name ?? '';
+        out.push({ from: start, allDay: true, kind: 'finals', icon: 'cap', title: tr(d === termEndOf(g) ? 'Finals: last day' : 'Finals'), sub: fmt('At {0}, start between {1} and {2} (3 h)', where, hm(FINALS_FROM), hm(FINALS_LAST)), tap: 'data-act="ph-go" data-app="campus"' });
+    }
     if (deg && !deg.termDay && g.day + daysToNextTerm(g) === d) out.push({ from: start, allDay: true, kind: 'term', icon: 'cap', title: tr('Your first term begins'), sub: '', tap: 'data-act="ph-go" data-app="campus"' });
     if (photoOn(w)) for (const t of peekPhoto(g).open.filter(t => t.due === d))
         out.push({ from: start, allDay: true, kind: 'brief', icon: 'camera', title: fmt('Brief due: {0}', briefOf(w, t.brief)?.name ?? ''), sub: '', tap: 'data-act="ph-go" data-app="photos"' });

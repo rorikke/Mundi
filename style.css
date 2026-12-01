@@ -2480,6 +2480,39 @@ body.mundi-open #toast-container { display: none !important; }
 #mundi-root .mu-campus-opt[aria-disabled="true"] { opacity: .5; }
 #mundi-root .mu-campus-term { display: grid; gap: 2px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 #mundi-root .mu-campus-leave { padding-top: 4px; }
+
+/* The finals: a grade letter on a module's card, and the results window after sitting them (ui/campus.ts) */
+#mundi-root .mu-fin-grade { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 10px; font-style: normal; font-weight: 900; font-size: 17px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); }
+#mundi-root .mu-campus-mod > .mu-fin-grade { float: right; }
+#mundi-root .mu-fin-grade.is-A { color: #7ee0a1; border-color: rgba(126, 224, 161, .5); background: rgba(126, 224, 161, .12); }
+#mundi-root .mu-fin-grade.is-B { color: #8cc8ff; border-color: rgba(140, 200, 255, .5); background: rgba(140, 200, 255, .12); }
+#mundi-root .mu-fin-grade.is-C { color: #ffd27a; border-color: rgba(255, 210, 122, .5); background: rgba(255, 210, 122, .12); }
+#mundi-root .mu-fin-grade.is-D { color: #ffab73; border-color: rgba(255, 171, 115, .5); background: rgba(255, 171, 115, .12); }
+#mundi-root .mu-fin-grade.is-F { color: #ff8a8a; border-color: rgba(255, 138, 138, .5); background: rgba(255, 138, 138, .12); }
+#mundi-root .mu-finals { width: min(620px, 100%); }
+#mundi-root .mu-fin-list { gap: 14px; }
+#mundi-root .mu-fin-mod { display: grid; gap: 8px; padding: 14px; border-radius: 18px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); opacity: 0; animation: mu-recap-in .5s ease forwards; animation-delay: calc(var(--d) * .18s); }
+#mundi-root .mu-fin-mod > header { display: grid; grid-template-columns: 48px 1fr auto; gap: 12px; align-items: center; }
+#mundi-root .mu-fin-mod > header > span:nth-child(2) { display: grid; gap: 2px; min-width: 0; }
+#mundi-root .mu-fin-mod > header small { color: var(--hud-muted); font-size: 12px; }
+#mundi-root .mu-fin-mod > header .mu-fin-grade { min-width: 44px; height: 44px; font-size: 26px; border-radius: 14px; opacity: 0; animation: mu-fin-stamp .45s cubic-bezier(.2, 1.6, .4, 1) forwards; animation-delay: calc(var(--d) * .18s + .1s); }
+#mundi-root .mu-fin-die { display: grid; place-items: center; width: 48px; height: 48px; font-weight: 900; font-size: 20px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: linear-gradient(160deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, .08)); animation: mu-fin-roll .7s ease-out both; animation-delay: calc(var(--d) * .18s); }
+#mundi-root .mu-fin-die.is-crit { background: linear-gradient(160deg, #7ee0a1, #2f8a55); color: #08150d; }
+#mundi-root .mu-fin-die.is-fumble { background: linear-gradient(160deg, #ff8a8a, #8a2f2f); color: #1a0808; }
+#mundi-root .mu-fin-part { display: grid; grid-template-columns: 96px 1fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: baseline; opacity: 0; animation: mu-recap-in .4s ease forwards; animation-delay: calc(var(--d) * .18s); }
+#mundi-root .mu-fin-part > span:first-child { font-weight: 700; font-size: 13px; }
+#mundi-root .mu-fin-part > small { color: var(--hud-muted); font-size: 12px; }
+#mundi-root .mu-fin-part > b { font-size: 15px; }
+#mundi-root .mu-fin-part > b i { font-style: normal; font-weight: 400; color: var(--hud-muted); font-size: 12px; }
+#mundi-root .mu-fin-part > .mu-bond { grid-column: 1 / -1; margin-top: 4px; }
+#mundi-root .mu-fin-mod > footer { display: flex; gap: 10px; align-items: baseline; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .1); }
+#mundi-root .mu-fin-mod > footer b { font-size: 20px; }
+#mundi-root .mu-fin-mod > footer small { margin-left: auto; }
+#mundi-root .mu-fin-foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; font-weight: 700; }
+@keyframes mu-fin-roll { 0% { transform: rotate(-200deg) scale(.4); opacity: 0; } 70% { transform: rotate(12deg) scale(1.08); opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes mu-fin-stamp { 0% { transform: scale(2.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #mundi-root :is(.mu-fin-mod, .mu-fin-part, .mu-fin-die, .mu-fin-mod > header .mu-fin-grade) { animation: none; opacity: 1; } }
+#mundi-root .mu-recap .mu-fin-mod > header small { text-transform: none; letter-spacing: 0; font-weight: 500; }
 /* The Business app (ui/business.ts): a venture's tier, numbers, week, style, next tier, upgrades, discoveries, staff;
    the ways in; an event or calendar card */
 #mundi-root .mu-biz { display: grid; gap: 10px; align-content: start; }

@@ -91,13 +91,15 @@ export const studiedToday = (g, id) => learning(g).lastDay[id] === g.day;
 /** The days a course lasts in this game: a share of the game year (so it follows the season length) at the work preset's
  *  speed, else its `days`. */
 export function spanOf(g, w, c) {
-    // a degree's module runs to the end of the term it's taken in (a term is a season)
+    // a degree's module runs to the term it's taken in (a term is a season), its classes over before finals week
     if (c.degree)
-        return seasonDays(g) - ((Math.max(1, g.day) - 1) % seasonDays(g));
+        return Math.max(1, seasonDays(g) - ((Math.max(1, g.day) - 1) % seasonDays(g)) - finalsDays(g));
     if (!c.length)
         return Math.max(1, Math.round(c.days));
     return Math.max(1, Math.round((4 * seasonDays(g) * c.length) / Math.max(0.05, workRules(g, w).speed)));
 }
+/** The last days of a term, when a degree's finals are sat (no classes then): 3 in a 14-day season, fewer in short ones. */
+export const finalsDays = (g) => Math.max(1, Math.min(3, Math.floor(seasonDays(g) / 4)));
 /** Without a schedule a course asks for five classes in every seven days, any days. */
 const PACE = 5 / 7;
 const STEP = 30;
@@ -499,7 +501,7 @@ function finish(g, w, c, out) {
     if (c.degree) {
         moduleLink.ended(g, w, c.id, 'done');
         clear(l, c.id);
-        out.push(`${c.name}: all classes done. Your grade comes at the end of the term.`);
+        out.push(`${c.name}: all classes done. Your grade comes with the finals.`);
         return;
     }
     const taken = l.aid[c.id], fees = l.fees[c.id] ?? 0;
