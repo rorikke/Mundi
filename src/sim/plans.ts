@@ -9,7 +9,7 @@ import { approve, approveAll } from './living.js';
 import { addStatus } from './needs.js';
 import { effectMul } from './effects.js';
 import { feel } from './life.js';
-import { note as remember } from './facts.js';
+import { note as remember, facts } from './facts.js';
 import { nowAbs, type Save, type Resident } from '../core/store.js';
 import { systemOn, isScenario, type WorldDef } from '../core/world.js';
 import { hm, weekday, WEEKDAYS } from './time.js';
@@ -195,8 +195,12 @@ export function timeNamed(g: Save, said: string): number {
 }
 
 export interface SceneAgree { name: string; place: string; when: string; kind: string; skip: boolean }
-// `made`: the plan stands (new); `known`: it was already set (the Plans app, or an earlier verdict of this scene).
-export async function agreeInScene(g: Save, w: WorldDef, avatar: string, l: SceneAgree): Promise<Answer & { made?: boolean; known?: boolean; where?: string; at?: number }> {
+/** What came of a plan agreed in a scene. `made`: the plan stands (new; `id` the appointment, `facts` what was noted,
+ *  `prevSkip` the skip it replaced, so a reply swiped away can take it all back: dropScenePlan); `known`: it was
+ *  already set (the Plans app, the chat after a reply, an earlier verdict); `reason`: why not, for the AI. */
+export type SceneAnswer = Answer & { made?: boolean; known?: boolean; where?: string; at?: number; id?: string; facts?: string[]; prevSkip?: number | null; reason?: string };
+// `text`: a refusal makes them text you to take it back (after the scene; during it, the scene is told instead).
+export async function agreeInScene(g: Save, w: WorldDef, avatar: string, l: SceneAgree, { text = true } = {}): Promise<SceneAnswer> {
     const r = g.cast[avatar];
     if (!r || !systemOn(w, 'plans')) return { ok: false, why: '' };
     const place = placeNamed(g, w, l.place), from = timeNamed(g, l.when), now = nowAbs(g);
@@ -209,16 +213,29 @@ export async function agreeInScene(g: Save, w: WorldDef, avatar: string, l: Scen
     if (!ans.ok && ans.why === 'They already have plans with you then.') return { ...ans, known: true, where, at: from };
     if (ans.ok) {
         const a = add(g, avatar, place, from, kind);
+        const prevSkip = skipped(g)[avatar] ?? null;
         if (ans.skip) { a.skip = true; skipped(g)[avatar] = from; }
-        remember(g, inviteFact(kind, ''), [r.name, where, `day ${Math.floor(from / 1440)} at ${hm(from % 1440)}`, ''], [avatar], g.player.loc, 'plan');
-        if (ans.skip) remember(g, '{0} skipped work to meet {u}.', [r.name], [avatar], g.player.loc, 'plan');
+        const noted = [remember(g, inviteFact(kind, ''), [r.name, where, `day ${Math.floor(from / 1440)} at ${hm(from % 1440)}`, ''], [avatar], g.player.loc, 'plan').id];
+        if (ans.skip) noted.push(remember(g, '{0} skipped work to meet {u}.', [r.name], [avatar], g.player.loc, 'plan').id);
         spendFavor(g, ans, r);
-        return { ...ans, made: true, where, at: from };
+        return { ...ans, made: true, where, at: from, id: a.id, facts: noted, prevSkip };
     }
     // agreed in the scene, but the engine says no: they write to take it back
     const what = kind === 'date' ? 'a date' : 'meeting up';
+    if (!text) return { ...ans, where, at: from, reason: reasonOf(r, ans) };
     await textFrom(g, w, avatar, `In person, ${r.name} agreed to ${what} with ${personaName()} at ${where}, ${when(g, from)}, but now realizes they can't make it after all. They apologize in one short, ${ans === NOT_YOU ? 'cool' : 'kind'} ${lex(w, 'msgNoun')} and may suggest another time. Reason: ${reasonOf(r, ans)}`, "I'm so sorry, I can't make it then after all.");
     return { ...ans, where, at: from };
+}
+// A plan made from a reply that is gone (swiped away, edited, deleted) before it started: taken back without a trace,
+// as if never agreed (no grudge, unlike calling it off). A favor it spent stays spent.
+export function dropScenePlan(g: Save, p: { appt: string; avatar: string; facts?: string[]; prevSkip?: number | null }): boolean {
+    const s = social(g), a = s.appts.find(x => x.id === p.appt);
+    if (!a || a.state !== 'set' || a.from <= nowAbs(g)) return false;
+    s.appts = s.appts.filter(x => x !== a);
+    if (a.skip) { if (p.prevSkip == null) delete skipped(g)[p.avatar]; else skipped(g)[p.avatar] = p.prevSkip; }
+    const gone = new Set(p.facts ?? []);
+    if (gone.size) { const list = facts(g); for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i].id)) list.splice(i, 1); }
+    return true;
 }
 
 // (photography) A photo shoot for a brief (sim/assignments.ts, the Lens app's Set the shoot): the subject already said
@@ -457,6 +474,12 @@ export function busyLine(g: Save, w: WorldDef, present: Resident[]): string {
     }).filter(Boolean);
     return parts.length ? `At work then, so they can't meet {{user}} at those hours unless they choose to skip work or take time off for it, if that fits them and the moment (then they say so); otherwise they say no, keeping any secret: ${parts.join('. ')}.` : '';
 }
+
+/** A plan the chat just agreed on that the engine refused (sim/talkplans.ts): `fp` the reply it came from; the scene
+ *  is told until that person's next reply, so they take it back in their own words. */
+export interface TalkFix { fp: string; avatar: string; line: string }
+export const talkFixes = (g: Save): TalkFix[] => ((social(g) as any).talkFix ??= []);
+export const fixLines = (g: Save, present: Resident[]) => talkFixes(g).filter(f => present.some(r => r.avatar === f.avatar)).map(f => f.line);
 
 // For the world prompt: who came with the player, who came to meet them.
 export function planLines(g: Save, present: Resident[], w?: WorldDef): string[] {

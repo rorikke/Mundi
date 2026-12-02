@@ -17,7 +17,7 @@ import { scenePlace, sceneHere, elsewhereLine, partyRoomsLine } from './homeroom
 import { whereNow, OUT } from './people.js';
 import { partyLine as houseLine } from './houseparty.js';
 import { feelings } from './needs.js';
-import { planLines, busyLine } from './plans.js';
+import { planLines, busyLine, fixLines } from './plans.js';
 import { visitorLine } from './visitors.js';
 import { memoryLines } from './facts.js';
 import { diaryLines } from './diary.js';
@@ -194,7 +194,7 @@ export function sceneBlocks() {
         world: [worldLine(g, w), festivalLine(g, w), realmLine(g, w), skiesLine(g, w), ...legendLines(g, w)],
         diary: diaryLines(g),
         memories: [...memoryLines(g, w, met, personaName()), ...placeMemoryLines(g, w, present)],
-        plans: [...planLines(g, present, w), busyLine(g, w, present), visitorLine(g, w, present)],
+        plans: [...fixLines(g, present), ...planLines(g, present, w), busyLine(g, w, present), visitorLine(g, w, present)],
         language: languageLines(g, w, present),
         focus: [eventLine(g, w), combatLine(g, w), prisonLine(g, w), ...towerLines(g, w), ...contractLines(g, w), ...institutionLines(g, w), focusLine(g, w, present, bg), ...whyHereLines(g, w, present), ...questLines(g), ...sceneLines.flatMap(f => f(g, w, present))],
         feelings: [feelingLine(g, met)],

@@ -9,7 +9,7 @@ import { approve, approveAll } from './living.js';
 import { addStatus } from './needs.js';
 import { effectMul } from './effects.js';
 import { feel } from './life.js';
-import { note as remember } from './facts.js';
+import { note as remember, facts } from './facts.js';
 import { nowAbs } from '../core/store.js';
 import { systemOn, isScenario } from '../core/world.js';
 import { hm, weekday, WEEKDAYS } from './time.js';
@@ -221,8 +221,8 @@ export function timeNamed(g, said) {
         h += 12;
     return d * 1440 + (h % 24) * 60 + min + (h === 24 ? 1440 : 0);
 }
-// `made`: the plan stands (new); `known`: it was already set (the Plans app, or an earlier verdict of this scene).
-export async function agreeInScene(g, w, avatar, l) {
+// `text`: a refusal makes them text you to take it back (after the scene; during it, the scene is told instead).
+export async function agreeInScene(g, w, avatar, l, { text = true } = {}) {
     const r = g.cast[avatar];
     if (!r || !systemOn(w, 'plans'))
         return { ok: false, why: '' };
@@ -239,20 +239,45 @@ export async function agreeInScene(g, w, avatar, l) {
         return { ...ans, known: true, where, at: from };
     if (ans.ok) {
         const a = add(g, avatar, place, from, kind);
+        const prevSkip = skipped(g)[avatar] ?? null;
         if (ans.skip) {
             a.skip = true;
             skipped(g)[avatar] = from;
         }
-        remember(g, inviteFact(kind, ''), [r.name, where, `day ${Math.floor(from / 1440)} at ${hm(from % 1440)}`, ''], [avatar], g.player.loc, 'plan');
+        const noted = [remember(g, inviteFact(kind, ''), [r.name, where, `day ${Math.floor(from / 1440)} at ${hm(from % 1440)}`, ''], [avatar], g.player.loc, 'plan').id];
         if (ans.skip)
-            remember(g, '{0} skipped work to meet {u}.', [r.name], [avatar], g.player.loc, 'plan');
+            noted.push(remember(g, '{0} skipped work to meet {u}.', [r.name], [avatar], g.player.loc, 'plan').id);
         spendFavor(g, ans, r);
-        return { ...ans, made: true, where, at: from };
+        return { ...ans, made: true, where, at: from, id: a.id, facts: noted, prevSkip };
     }
     // agreed in the scene, but the engine says no: they write to take it back
     const what = kind === 'date' ? 'a date' : 'meeting up';
+    if (!text)
+        return { ...ans, where, at: from, reason: reasonOf(r, ans) };
     await textFrom(g, w, avatar, `In person, ${r.name} agreed to ${what} with ${personaName()} at ${where}, ${when(g, from)}, but now realizes they can't make it after all. They apologize in one short, ${ans === NOT_YOU ? 'cool' : 'kind'} ${lex(w, 'msgNoun')} and may suggest another time. Reason: ${reasonOf(r, ans)}`, "I'm so sorry, I can't make it then after all.");
     return { ...ans, where, at: from };
+}
+// A plan made from a reply that is gone (swiped away, edited, deleted) before it started: taken back without a trace,
+// as if never agreed (no grudge, unlike calling it off). A favor it spent stays spent.
+export function dropScenePlan(g, p) {
+    const s = social(g), a = s.appts.find(x => x.id === p.appt);
+    if (!a || a.state !== 'set' || a.from <= nowAbs(g))
+        return false;
+    s.appts = s.appts.filter(x => x !== a);
+    if (a.skip) {
+        if (p.prevSkip == null)
+            delete skipped(g)[p.avatar];
+        else
+            skipped(g)[p.avatar] = p.prevSkip;
+    }
+    const gone = new Set(p.facts ?? []);
+    if (gone.size) {
+        const list = facts(g);
+        for (let i = list.length - 1; i >= 0; i--)
+            if (gone.has(list[i].id))
+                list.splice(i, 1);
+    }
+    return true;
 }
 // (photography) A photo shoot for a brief (sim/assignments.ts, the Lens app's Set the shoot): the subject already said
 // yes to the brief, so it doesn't ask how close you are; their day still does (work, sleep, other plans with you), and
@@ -554,6 +579,8 @@ export function busyLine(g, w, present) {
     }).filter(Boolean);
     return parts.length ? `At work then, so they can't meet {{user}} at those hours unless they choose to skip work or take time off for it, if that fits them and the moment (then they say so); otherwise they say no, keeping any secret: ${parts.join('. ')}.` : '';
 }
+export const talkFixes = (g) => (social(g).talkFix ??= []);
+export const fixLines = (g, present) => talkFixes(g).filter(f => present.some(r => r.avatar === f.avatar)).map(f => f.line);
 // For the world prompt: who came with the player, who came to meet them.
 export function planLines(g, present, w) {
     const s = social(g);

@@ -232,6 +232,8 @@ export function reconcile() {
     }
     // what people have on follows the story (imported lazily: it reads these messages back)
     void import('./storydress.js').then(s => s.afterReconcile()).catch(e => console.warn('[Mundi] story outfits', e));
+    // plans the chat just agreed on, and plans whose reply is gone (sim/talkplans.ts)
+    void import('./talkplans.js').then(t => t.afterReconcile(win)).catch(e => console.warn('[Mundi] plans in the chat', e));
 }
 const LONG_SCENE = 30;
 // Outside a game (a chat with characters): only the emotions of the last replies, for the sprites. A label from
@@ -260,6 +262,7 @@ export function settleNow(id) {
             delete log.settled;
         log.open = [];
         log.since = nowAbs(g);
+        log.seq = (log.seq ?? 0) + 1;
     }
     saveGame();
 }
@@ -280,6 +283,8 @@ export async function readyToSettle() {
 // The open messages (since the last settle point), and what their records changed toward you per person.
 export const openMessages = () => (game() && !TUT.save ? openWindow(chat()) : []);
 export const openSince = (g) => logOf(g)?.since ?? 0;
+// Which open window this is (the chat, and how many times it was settled): a time can repeat, this never does.
+export const openScene = (g) => { const l = logOf(g); return l ? `${l.chat}#${l.seq ?? 0}` : ''; };
 export function openTotals(g) {
     const out = {};
     for (const r of logOf(g)?.open ?? [])

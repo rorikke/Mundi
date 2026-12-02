@@ -24,7 +24,7 @@ interface Change { x: string; y?: string; m: Meter; d: number; fat: number }
  *  taken back by hand (the record stays, so the message isn't judged again). */
 export interface Rec { id?: number; fp: string; who: string; kind: 'line' | 'reply' | 'verdict'; at: number; why: string; label?: string; ch: Change[]; undone?: true }
 /** `since`: when the open window started (the last settle point), for the facts noted meanwhile. */
-interface Log { chat: string; open: Rec[]; settled?: Rec[]; n?: number; since?: number }
+interface Log { chat: string; open: Rec[]; settled?: Rec[]; n?: number; since?: number; seq?: number }
 /** The emotion read in a reply: k 'l' a label, 'f' the classifier failed, 'n' there is no classifier. */
 interface Ex { fp: string; k: 'l' | 'f' | 'n'; l?: string }
 
@@ -202,6 +202,8 @@ export function reconcile() {
     }
     // what people have on follows the story (imported lazily: it reads these messages back)
     void import('./storydress.js').then(s => s.afterReconcile()).catch(e => console.warn('[Mundi] story outfits', e));
+    // plans the chat just agreed on, and plans whose reply is gone (sim/talkplans.ts)
+    void import('./talkplans.js').then(t => t.afterReconcile(win)).catch(e => console.warn('[Mundi] plans in the chat', e));
 }
 const LONG_SCENE = 30;
 
@@ -229,6 +231,7 @@ export function settleNow(id: string) {
         else delete log.settled;
         log.open = [];
         log.since = nowAbs(g);
+        log.seq = (log.seq ?? 0) + 1;
     }
     saveGame();
 }
@@ -247,6 +250,8 @@ export async function readyToSettle() {
 // The open messages (since the last settle point), and what their records changed toward you per person.
 export const openMessages = (): any[] => (game() && !TUT.save ? openWindow(chat()) : []);
 export const openSince = (g: Save) => logOf(g)?.since ?? 0;
+// Which open window this is (the chat, and how many times it was settled): a time can repeat, this never does.
+export const openScene = (g: Save) => { const l = logOf(g); return l ? `${l.chat}#${l.seq ?? 0}` : ''; };
 export function openTotals(g: Save): Record<string, { f: number; r: number }> {
     const out: Record<string, { f: number; r: number }> = {};
     for (const r of logOf(g)?.open ?? []) for (const c of r.ch) {

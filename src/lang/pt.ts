@@ -13164,5 +13164,7 @@ const DICT: Record<string, string> = {
  "Plans with {0}: {1}, {2} (they skip work for it).": "Planos com {0}: {1}, {2} (vai faltar ao trabalho por isso).",
  "You agreed to meet {0}, but not clearly where or when: make the plan from their page in People.": "Vocês combinaram de se encontrar com {0}, mas sem deixar claro onde ou quando: faça o plano pela página da pessoa em Pessoas.",
  "{0} can't make the plan after all (see your messages).": "{0} não vai poder ir, afinal (veja suas mensagens).",
+ "The plan with {0} is off: that reply is gone.": "O plano com {0} foi desfeito: aquela resposta não existe mais.",
+ "{0} can't make it then after all, and will say so.": "{0} não vai poder nesse horário, afinal, e vai dizer isso.",
 };
 export default DICT;

@@ -29,7 +29,12 @@ import { scenePlace } from './homerooms.js';
 
 export const MIN_MESSAGES = 4;   // passing through a place (a greeting, a word) costs no AI call
 export const verdictOn = (g: Save) => relCfg(g).verdict !== false;
-const TIME_TALK = /\b\d{1,2}(:\d{2})?\s*(am|pm|h|o'?clock)\b|\b\d{1,2}:\d{2}\b|\b(tonight|tomorrow|this evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i;
+// Talk that names a day or an hour: only then is a plan worth asking about (with the verdict off, or after a reply).
+export const TIME_TALK = /\b\d{1,2}(:\d{2})?\s*(am|pm|h|o'?clock)\b|\b\d{1,2}:\d{2}\b|\b(at|by|around) (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|\d{1,2})\b|\b(tonight|tomorrow|this evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i;
+// The "Plan | …" line's format, for the verdict and the check after a reply (sim/talkplans.ts).
+export const planFormat = (g: Save, w: WorldDef, me: string) =>
+    `Plan | Name | the place, as named in the scene | today 21:00 | hang out\n` +
+    `The day is today, tomorrow or a weekday (now it is ${weekday(g.day)}, ${hm(g.minutes)}), the time in 24-hour form. ${systemOn(w, 'romance') ? 'Write date instead of hang out for a romantic date. ' : ''}For ${me}'s home write: ${me}'s home. If they said or clearly showed they would skip work or take time off for it, end the line with: | skips work. `;
 
 /* ---------- the answer ---------- */
 
@@ -103,9 +108,7 @@ export async function verdictNow(g: Save, w: WorldDef, reason: string, { end = f
         const could = people.filter(p => verdictCould(g, w, p.avatar, privateHere)).map(p => p.avatar);
         const hurt = people.map(p => { const gr = grudgeOf(g, p.avatar); return gr ? `${p.name} (${gr.tag.replace(/^Hurt: /, '')})` : ''; }).filter(Boolean);
         const already = people.map(p => { const c = counted[p.avatar]; return c && (c.f || c.r) ? `${p.name}: friendship ${c.f >= 0 ? '+' : ''}${c.f.toFixed(1)}${c.r ? `, romance ${c.r >= 0 ? '+' : ''}${c.r.toFixed(1)}` : ''}` : ''; }).filter(Boolean);
-        const plansAsk = plans ? `If ${me} and one of them clearly agreed in this scene to meet up later at a definite time (both said yes; not a vague "sometime", not called off), add a line for it, exactly like this:\n` +
-            `Plan | Name | the place, as named in the scene | today 21:00 | hang out\n` +
-            `The day is today, tomorrow or a weekday (now it is ${weekday(g.day)}, ${hm(g.minutes)}), the time in 24-hour form. ${romance ? 'Write date instead of hang out for a romantic date. ' : ''}For ${me}'s home write: ${me}'s home. If they said they would skip work or take time off for it, end the line with: | skips work. ` : '';
+        const plansAsk = plans ? `If ${me} and one of them clearly agreed in this scene to meet up later at a definite time (both said yes; not a vague "sometime", not called off), add a line for it, exactly like this:\n` + planFormat(g, w, me) : '';
         const prompt = `A scene in ${w.name} between ${me} and ${people.map(p => p.name).join(', ')} has just ended.\n\n` +
             `${noted.length ? `What surely happened meanwhile:\n${noted.join('\n')}\n\n` : ''}What was said:\n${talk}\n\n` +
             `${judge && moments.length ? `The story asked for these moments in this scene (judge how ${me} responded to them, if they happened): ${moments.join(' ')}\n\n` : ''}` +
@@ -166,21 +169,24 @@ function apply(g: Save, w: WorldDef, out: string, people: { avatar: string; name
 
 // The plans the scene agreed on, made by the engine (sim/plans.ts); you hear what came of each one.
 async function scenePlans(g: Save, w: WorldDef, out: string, people: { avatar: string; name: string }[]) {
-    const fmt = (t: string, ...a: string[]) => tr(t).replace(/\{(\d)\}/g, (_, n) => a[Number(n)] ?? '');
-    const whenOf = (at: number) => { const d = Math.floor(at / 1440); return d === g.day ? fmt('today at {0}', hm(at % 1440)) : d === g.day + 1 ? fmt('tomorrow at {0}', hm(at % 1440)) : fmt('on {0} at {1}', tr(weekday(d)), hm(at % 1440)); };
     let any = false;
     for (const l of parsePlans(out)) {
         const p = people.find(x => x.name.toLowerCase() === l.name.toLowerCase());
         if (!p) continue;
         const ans = await agreeInScene(g, w, p.avatar, l);
         any = true;
-        if (ans.made) toast(ans.skip ? fmt('Plans with {0}: {1}, {2} (they skip work for it).', p.name, ans.where ?? '', whenOf(ans.at!)) : fmt('Plans with {0}: {1}, {2}.', p.name, ans.where ?? '', whenOf(ans.at!)), 'success');
+        if (ans.made) tellPlan(g, p.name, ans);
         else if (ans.why === 'unclear') toast(fmt('You agreed to meet {0}, but not clearly where or when: make the plan from their page in People.', p.name), 'info');
         else if (!ans.known && ans.why && ans.why !== 'late') toast(fmt("{0} can't make the plan after all (see your messages).", p.name), 'warn');
         console.debug('[Mundi] scene plan:', p.name, l, ans);
     }
     if (any) { saveGame(); notify(); }
 }
+const fmt = (t: string, ...a: string[]) => tr(t).replace(/\{(\d)\}/g, (_, n) => a[Number(n)] ?? '');
+export const whenText = (g: Save, at: number) => { const d = Math.floor(at / 1440); return d === g.day ? fmt('today at {0}', hm(at % 1440)) : d === g.day + 1 ? fmt('tomorrow at {0}', hm(at % 1440)) : fmt('on {0} at {1}', tr(weekday(d)), hm(at % 1440)); };
+/** The notice for a plan made from the scene. */
+export const tellPlan = (g: Save, name: string, ans: { skip?: true; where?: string; at?: number }) =>
+    toast(ans.skip ? fmt('Plans with {0}: {1}, {2} (they skip work for it).', name, ans.where ?? '', whenText(g, ans.at!)) : fmt('Plans with {0}: {1}, {2}.', name, ans.where ?? '', whenText(g, ans.at!)), 'success');
 
 // x's feelings toward y move by verdict steps (gains paced, losses in full); returns what changed, for the records.
 function moveBy(g: Save, x: string, y: string, f: number, r: number) {
