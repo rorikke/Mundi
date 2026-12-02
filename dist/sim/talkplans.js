@@ -4,16 +4,17 @@
 // as if you'd asked in person (sim/plans.ts, agreeInScene). The plan belongs to that reply until the scene is settled:
 // swiped away, edited or deleted, the plan goes with it, and the new reply is read in its turn. A plan the engine
 // refuses isn't texted about: the scene is told, so the character takes it back in their next reply.
-import { game, saveGame, notify, toast } from '../core/store.js';
+import { game, saveGame, notify, toast, nowAbs } from '../core/store.js';
 import { getWorld, systemOn } from '../core/world.js';
 import { tr } from '../core/tr.js';
 import { quiet, personaName, speakerOf, saveChat } from '../st/bridge.js';
 import { fpOf, textOf, openScene, openMessages } from './msglog.js';
 import { parsePlans, planFormat, TIME_TALK, tellPlan } from './verdict.js';
-import { agreeInScene, dropScenePlan, talkFixes, when } from './plans.js';
+import { agreeInScene, dropScenePlan, talkFixes, talkAsks, when } from './plans.js';
 import { social } from './social.js';
 const made = (g) => (social(g).talkPlans ??= []);
 const CONTEXT = 6; // the last messages the question reads
+const ASK_HOLD = 180; // minutes an invitation said in the scene waits for its answer
 const asking = new Set();
 const fmt = (t, ...a) => tr(t).replace(/\{(\d)\}/g, (_, n) => a[Number(n)] ?? '');
 // Called after each reconcile (sim/msglog.ts) with the open messages.
@@ -49,6 +50,12 @@ export function afterReconcile(win) {
     const still = fixes.filter(f => here.has(f.fp) && !(f.avatar === lastWho && f.fp !== lastFp));
     if (still.length !== fixes.length) {
         social(g).talkFix = still;
+        changed = true;
+    }
+    // an invitation said in the scene counts while its time is ahead, for a few hours (swipes keep it)
+    const asks = talkAsks(g), now = nowAbs(g), live = asks.filter(a => a.at > now && now - (a.asked ?? now) <= ASK_HOLD);
+    if (live.length !== asks.length) {
+        social(g).talkAsk = live;
         changed = true;
     }
     if (changed) {
@@ -88,7 +95,7 @@ async function ask(g, w, recent, fp) {
             const p = people.find(x => x.name.toLowerCase() === l.name.toLowerCase());
             if (!p)
                 continue;
-            const ans = await agreeInScene(g, w, p.avatar, l, { text: false });
+            const ans = await agreeInScene(g, w, p.avatar, l, { text: false, asked: talkAsks(g).find(a => a.avatar === p.avatar) ?? null });
             console.debug('[Mundi] plan in the chat:', p.name, l, ans);
             if (ans.made && ans.id) {
                 made(g).push({ fp, scene: openScene(g), appt: ans.id, avatar: p.avatar, facts: ans.facts, prevSkip: ans.prevSkip });

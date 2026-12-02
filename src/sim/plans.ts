@@ -13,7 +13,7 @@ import { note as remember, facts } from './facts.js';
 import { nowAbs, type Save, type Resident } from '../core/store.js';
 import { systemOn, isScenario, type WorldDef } from '../core/world.js';
 import { hm, weekday, WEEKDAYS } from './time.js';
-import { placeOf, playerHomeId, travelMinutes, pins, outingId } from './places.js';
+import { placeOf, playerHomeId, travelMinutes, pins, outingId, isOuting, outingName } from './places.js';
 import { cateringMul, GRAND_PARTY } from './fixtures.js';
 import { routineStep, whereNow, workingAt } from './people.js';
 import { social, bondOf, isPartner, bump, livePlan, textFrom, type Appointment, type PlanKind } from './social.js';
@@ -149,6 +149,33 @@ export function inviteFace(g: Save, w: WorldDef, avatar: string, place: string, 
     return { ...ans, where: place === playerHomeId ? 'my place' : where, when: when(g, from) };
 }
 
+/** An invitation said in the scene, waiting for that person's reply (sim/talkplans.ts reads it): the plan made from
+ *  the reply keeps your place and the event's name when it's the one you asked for. */
+export interface TalkAsk { avatar: string; place: string; at: number; kind: PlanKind; title?: string; asked?: number }
+export const talkAsks = (g: Save): TalkAsk[] => ((social(g) as any).talkAsk ??= []);
+// Asked of someone who is right here in the scene (the plan form, in person or on the phone): nothing is decided yet.
+// The AI gets the invitation and the engine's view of it (their day, how close you are), and answers in their own
+// way: yes, no, or another time or place; the plan comes from what the reply agrees (sim/talkplans.ts), under the
+// usual rules.
+export function askInScene(g: Save, w: WorldDef, avatar: string, place: string, at: number, kind: PlanKind, title = ''): { ask: string; where: string; when: string } {
+    const r = g.cast[avatar];
+    const ans = check(g, w, avatar, place, at, at + PLAN_LENGTH, kind, HANGOUT_BOND);
+    const where = place === playerHomeId ? `${personaName()}'s place` : placeOf(g, w, place)?.name ?? (isOuting(place) ? outingName(place) : '');
+    const view = ans.ok ? `It fits ${r.name}'s day.`
+        : ans.why === 'They work at that time.' ? (canSkipFor(g, avatar, at)
+            ? `${r.name} works then: they may say no, suggest another time, or choose to skip work or take time off for it, if that fits them and the moment.`
+            : `${r.name} works then and can't take time off: they say no, and may suggest another time.`)
+        : `${r.name} can't: ${reasonOf(r, ans)} They say no in their own way, and may suggest something else.`;
+    const list = talkAsks(g).filter(a => a.avatar !== avatar);
+    list.push({ avatar, place, at, kind, asked: nowAbs(g), ...(title.trim() ? { title: title.trim().slice(0, 80) } : {}) });
+    (social(g) as any).talkAsk = list;
+    const what = kind === 'date' ? 'go on a date' : 'hang out';
+    return {
+        ask: `[{{user}} asks ${r.name}, here in the scene, to ${what}${title.trim() ? ` ("${title.trim()}")` : ''} at ${where}, ${when(g, at)}. ${view} ${r.name} answers this in their own way: yes, no, or another time or place. Write ${r.name}'s reply.]`,
+        where: place === playerHomeId ? 'my place' : where, when: when(g, at),
+    };
+}
+
 /* ---------- plans agreed in a scene ---------- */
 
 // The scene verdict (sim/verdict.ts) reports a meet-up agreed in the chat; the engine places it and decides, as if
@@ -220,14 +247,14 @@ export interface SceneAgree { name: string; place: string; when: string; kind: s
  *  already set (the Plans app, the chat after a reply, an earlier verdict); `reason`: why not, for the AI. */
 export type SceneAnswer = Answer & { made?: boolean; known?: boolean; where?: string; at?: number; id?: string; facts?: string[]; prevSkip?: number | null; reason?: string };
 // `text`: a refusal makes them text you to take it back (after the scene; during it, the scene is told instead).
-export async function agreeInScene(g: Save, w: WorldDef, avatar: string, l: SceneAgree, { text = true } = {}): Promise<SceneAnswer> {
+export async function agreeInScene(g: Save, w: WorldDef, avatar: string, l: SceneAgree, { text = true, asked = null as TalkAsk | null } = {}): Promise<SceneAnswer> {
     const r = g.cast[avatar];
     if (!r || !systemOn(w, 'plans')) return { ok: false, why: '' };
-    const place = placeNamed(g, w, l.place), times = timesNamed(g, l.when), now = nowAbs(g);
+    const place = placeNamed(g, w, l.place) || (asked?.place ?? ''), times = timesNamed(g, l.when), now = nowAbs(g);
     if (!place || !times.length) return { ok: false, why: 'unclear' };
     const ahead = times.filter(t => t > now && t <= now + 7 * 1440);
     if (!ahead.length) return { ok: false, why: 'late' };
-    const kind: PlanKind = /date/i.test(l.kind) && systemOn(w, 'romance') && canDate(g, avatar) ? 'date' : 'hangout';
+    const kind: PlanKind = (/date/i.test(l.kind) || (!l.kind.trim() && asked?.kind === 'date')) && systemOn(w, 'romance') && canDate(g, avatar) ? 'date' : 'hangout';
     const where = place === playerHomeId ? `${personaName()}'s place` : placeOf(g, w, place)?.name ?? l.place;
     // already planned then (the Plans app, the chat after a reply, an earlier verdict): nothing new
     const set = ahead.find(t => social(g).appts.some(a => a.avatar === avatar && livePlan(a) && overlaps(a, t, t + PLAN_LENGTH)));
@@ -238,10 +265,11 @@ export async function agreeInScene(g: Save, w: WorldDef, avatar: string, l: Scen
     for (const t of ahead.slice(1)) { if (ans.ok) break; const a = tryAt(t, false); if (a.ok) { from = t; ans = a; } }
     if (!ans.ok && l.skip) for (const t of ahead) { if (!canSkipFor(g, avatar, t)) continue; const a = tryAt(t, true); if (a.ok) { from = t; ans = a; break; } }
     if (ans.ok) {
-        const a = add(g, avatar, place, from, kind);
+        const title = asked && asked.place === place && asked.at === from ? asked.title ?? '' : '';   // the plan you asked for keeps its name
+        const a = add(g, avatar, place, from, kind, false, title);
         const prevSkip = skipped(g)[avatar] ?? null;
         if (ans.skip) { a.skip = true; skipped(g)[avatar] = from; }
-        const noted = [remember(g, inviteFact(kind, ''), [r.name, where, `day ${Math.floor(from / 1440)} at ${hm(from % 1440)}`, ''], [avatar], g.player.loc, 'plan')].map(factKey);
+        const noted = [remember(g, inviteFact(kind, title), [r.name, where, `day ${Math.floor(from / 1440)} at ${hm(from % 1440)}`, title], [avatar], g.player.loc, 'plan')].map(factKey);
         if (ans.skip) noted.push(factKey(remember(g, '{0} skipped work to meet {u}.', [r.name], [avatar], g.player.loc, 'plan')));
         spendFavor(g, ans, r);
         return { ...ans, made: true, where, at: from, id: a.id, facts: noted, prevSkip };

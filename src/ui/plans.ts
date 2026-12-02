@@ -15,7 +15,7 @@ import { getWorld, type WorldDef, isScenario, styleOf, systemOn } from '../core/
 import { outingId } from '../sim/places.js';
 import type { Save } from '../core/store.js';
 import { tr } from '../core/tr.js';
-import { thumb, sendCanned, addUserLine, replyAs, personaName, setAsk } from '../st/bridge.js';
+import { thumb, addUserLine, replyAs, personaName, setAsk, translateTo } from '../st/bridge.js';
 import { weekday } from '../sim/time.js';
 import { fmtClock as hm } from '../core/fmt.js';
 import { placeOf, playerHomeId, pins } from '../sim/places.js';
@@ -24,7 +24,7 @@ import { STUDIO_ID } from '../sim/studio.js';
 import { bondOf, social, type PlanKind } from '../sim/social.js';
 import { canAskByText, looksLikeAsk, readAsk } from '../sim/texting.js';
 import { scheduled, shiftOn, onVacation } from '../sim/dayplan.js';
-import { invite, inviteFace, callOver, askAlong, letGo, cancelPlan, upcoming, planTick, earliest, isWorking, isSleeping, canDate, canHang, canPlan, HANGOUT_BOND, DATE_BOND } from '../sim/plans.js';
+import { invite, askInScene, callOver, askAlong, letGo, cancelPlan, upcoming, planTick, earliest, isWorking, isSleeping, canDate, canHang, canPlan, HANGOUT_BOND, DATE_BOND } from '../sim/plans.js';
 import { shutOut } from '../sim/romance.js';
 import { whereNow } from '../sim/people.js';
 import { icon } from './icons.js';
@@ -126,6 +126,7 @@ export function planForm(g: Save, w: WorldDef, avatar: string, face = false): st
             <div class="mu-row2"><label class="mu-field"><span>Day</span><select data-input="pl-day">${[0, 1, 2, 3, 4, 5, 6].map(d => `<option value="${d}" ${PL.day === d ? 'selected' : ''}>${d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : weekday(g.day + d)}</option>`).join('')}</select></label>
                 <label class="mu-field"><span>Time</span><select data-input="pl-time">${times.map(t => `<option value="${t % 1440}" ${PL.time === t % 1440 ? 'selected' : ''}>${hm(t % 1440)}</option>`).join('') || '<option>—</option>'}</select></label></div>
             ${freeThen(g, w, avatar, (g.day + PL.day) * 1440 + PL.time)}
+            ${!face && inScene(g, w, avatar) ? `<small class="mu-muted">They are here with you: you ask them in the scene, and they answer there.</small>` : ''}
             <button class="mu-primary" data-act="${face ? 'pl-invite-face' : 'pl-invite'}" data-who="${esc(avatar)}" ${PL.busy || !times.length ? 'disabled' : ''}>${icon(face ? 'chat' : 'send')}<span>${face ? 'Ask them' : 'Invite'}</span></button>
         </section>
         ${face ? '' : `<section class="mu-ph-plan"><h4>Right now</h4>
@@ -164,6 +165,23 @@ export const plansBadge = (g: Save) => { const w = getWorld(g.world); return upc
 /* ---------- actions ---------- */
 
 const gw = () => { const g = game(); const w = g && getWorld(g.world); return g && w ? { g, w } : null; };
+// In the scene with you now (the chat is on screen).
+const inScene = (g: Save, w: WorldDef, who: string) => state.view === 'scene' && sceneHere(g, w).some(r => r.avatar === who);
+// An invitation to someone right here: your words go into the scene and they answer in their own way (yes, no, another
+// time or place), with the engine's view of it as guidance (sim/plans.ts, askInScene); the plan comes from what their
+// reply agrees (sim/talkplans.ts).
+async function askHere(g: Save, w: WorldDef, who: string, at: number) {
+    if (state.generating) return;
+    const title = PL.title.trim();
+    const a = askInScene(g, w, who, planPlace(), at, PL.kind, title);
+    PL.title = ''; PL.face = ''; saveGame();
+    { const { P } = await import('./phone.js'); P.open = false; }
+    notify();
+    setAsk(a.ask);
+    const line = PL.kind === 'date' ? `"Would you like to go on a date with me?${title ? ` ${title}:` : ''} ${a.where}, ${a.when}."` : `"${title ? `${title}, want to come?` : 'Want to hang out?'} ${a.where}, ${a.when}."`;
+    await addUserLine(await translateTo(line));
+    await replyAs(who);
+}
 Object.assign(ACT, {
     // a face in Here or With you, or Their card in a sprite's menu: their page in People (the same face again closes
     // it). What you can do with them in the scene is in the sprite's menu (ui/radial.ts).
@@ -205,21 +223,14 @@ Object.assign(ACT, {
         P.open = true; P.app = 'person'; P.who = who; PP.tab = 'about'; notify();   // the plan form is in About
     },
     'pl-face-close': () => { PL.face = ''; notify(); },
-    'pl-invite-face': (el) => {
+    'pl-invite-face': async (el) => {
         const c = gw(); if (!c || PL.busy) return;
         if (PL.place === OUT_PICK && PL.out.trim() && PL.bg) rememberOutingBg(c.g, PL.out, PL.bg);
-        const who = el.dataset.who!; const r = c.g.cast[who]; if (!r) return;
+        const who = el.dataset.who!; if (!c.g.cast[who]) return;
         const at = (c.g.day + PL.day) * 1440 + PL.time;
         if (at < earliest(c.g)) { toast('Pick a later time.', 'info'); return; }
         if (!planPlace()) { toast('Write where.', 'info'); return; }
-        const title = PL.title.trim(); const ans = inviteFace(c.g, c.w, who, planPlace(), at, PL.kind, title); if (ans.ok) PL.title = '';
-        PL.face = ''; saveGame();
-        const what = PL.kind === 'date' ? 'go on a date' : 'hang out';
-        // the scene plays it: your words go into the chat, and the engine's answer guides her reply
-        setAsk(`[{{user}} is asking ${r.name} (a new invitation: it replaces any earlier one in this conversation) to ${what}${title ? ` ("${title}")` : ''}, ${ans.where}, ${ans.when}. ${ans.ok ? `${r.name} says yes to THIS one (it is decided; earlier refusals were about other times), happily, in their own way.` : `${r.name} says no to this one, kindly. Reason: ${ans.why}`} Answer only this invitation, with its time (${ans.when}). Write ${r.name}'s reply.]`);
-        sendCanned(PL.kind === 'date' ? `"Would you like to go on a date with me?${title ? ` ${title}:` : ''} ${ans.where}, ${ans.when}."` : `"${title ? `${title}, want to come?` : 'Want to hang out?'} ${ans.where}, ${ans.when}."`);
-        toast(ans.ok ? `${r.name} said yes: ${ans.where}, ${ans.when}.` : ans.why, ans.ok ? 'success' : 'info');
-        notify();
+        await askHere(c.g, c.w, who, at);
     },
     'pl-kind': (el) => { if (el.getAttribute('aria-disabled')) return; PL.kind = el.dataset.v as PlanKind; notify(); },
     'pl-invite': async (el) => {
@@ -229,6 +240,8 @@ Object.assign(ACT, {
         const at = (c.g.day + PL.day) * 1440 + PL.time;
         if (at < earliest(c.g)) { toast('Pick a later time.', 'info'); return; }
         if (!planPlace()) { toast('Write where.', 'info'); return; }
+        // they're right here with you: you ask them in the scene, not by text
+        if (inScene(c.g, c.w, who)) { await askHere(c.g, c.w, who, at); return; }
         const where = PL.place === playerHomeId ? tr('my place') : placeName(c.g, c.w, planPlace());
         const mine = PL.kind === 'date' ? fmt('Would you like to go on a date with me? {0}, {1}.', where, whenText(c.g, at)) : fmt('Want to hang out? {0}, {1}.', where, whenText(c.g, at));
         PL.busy = who;
