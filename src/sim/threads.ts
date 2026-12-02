@@ -183,6 +183,7 @@ function stageOver(g: Save, w: WorldDef, t: Thread, st: ThreadState): boolean {
     const s = t.stages[st.stage];
     if (!s) return true;
     if (st.stage === 0 && g.day - (st.opened ?? st.since) < half(g)) return false;
+    if (s.lasts && g.day - st.since >= s.lasts) return true;
     return s.when ? !holds(g, w, s, t.id, st.stage) : g.day - st.since >= seasonDays(g);
 }
 function step(g: Save, w: WorldDef, t: Thread, r: Resident): string[] {

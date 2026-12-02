@@ -731,7 +731,16 @@ function upgradeThread(t) {
     }
     // (NE-1) a stage's appointment: a place, hours and what they're doing, or nothing
     for (const st of Array.isArray(t.stages) ? t.stages : []) {
-        if (!st || typeof st !== 'object' || !('ritual' in st))
+        if (!st || typeof st !== 'object')
+            continue;
+        if ('lasts' in st) {
+            const n = Math.round(Number(st.lasts));
+            if (n >= 1 && n <= 365)
+                st.lasts = n;
+            else
+                delete st.lasts;
+        }
+        if (!('ritual' in st))
             continue;
         const r = st.ritual;
         if (!r || typeof r !== 'object' || typeof r.place !== 'string' || typeof r.text !== 'string' || !Number.isFinite(r.from) || !Number.isFinite(r.to))

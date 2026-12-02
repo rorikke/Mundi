@@ -38810,7 +38810,7 @@
    "id": "hd_ban_lifted",
    "keys": [],
    "when": "thread: emi_counter handed_over; track: man",
-   "content": "Emi isn't Honey Drop staff any more, only a Monday guest with a nail kit: the staff romance rule no longer stands between her and {{user}}, and she has mentioned it, twice, loudly.",
+   "content": "Emi works for Kuroda's office now, not Honey Drop's floor, and Kuroda has said the staff romance rule is for the floor: it no longer stands between her and {{user}}, and she has mentioned it, twice, loudly.",
    "adult": true
   },
   {
@@ -65260,9 +65260,9 @@
       {
        "id": "girlsbar_ev_emi_keys",
        "adult": true,
-       "when": "thread: emi_papa nail_school; rank: 4; seen: not girlsbar_ev_emi_keys",
+       "when": "thread: emi_counter handed_over; rank: 4; seen: not girlsbar_ev_emi_keys",
        "title": "the counter left to you",
-       "setup": "Emi's nail-school letter is pinned behind the register, and she has her keys off their pink charm and on the counter in front of you.",
+       "setup": "Your first night opening Honey Drop with Emi's keys: she's at the end of the counter in her area manager's blazer, her nail-school kit beside her highball, watching you set up.",
        "choices": [
         {
          "label": "Take them",
@@ -65273,12 +65273,12 @@
          "text": "She makes you promise to keep the oolong in the shot glasses and the darts board crooked. Kuroda doesn't argue with her; nobody ever has."
         },
         {
-         "label": "Tell her to come back on Mondays",
+         "label": "Ask her to keep her Mondays behind the counter",
          "perf": 1,
          "effects": {
           "mood": 4
          },
-         "text": "\"As a guest,\" she says. \"And you're buying.\" She leaves you the keys."
+         "text": "\"With you,\" she says. \"And you're buying the first round.\" She leaves you the keys."
         }
        ]
       },
@@ -65793,7 +65793,7 @@
        "adult": true,
        "when": "thread: emi_counter handed_over; rank: 4; seen: not girlsbar_m_ev_backing",
        "title": "Emi's backing",
-       "setup": "Emi's last night behind the counter. Kuroda is at the end of it with a highball he hasn't touched, and Emi, in front of the whole staff, Aya included, tells him who should run the bar when she's gone.",
+       "setup": "Emi's last night running Honey Drop before she moves up to Kuroda's office. Kuroda is at the end of the counter with a highball he hasn't touched, and Emi, in front of the whole staff, Aya included, tells him who should run the bar from now on.",
        "choices": [
         {
          "label": "Thank her in front of everyone",
@@ -67027,7 +67027,7 @@
      },
      {
       "id": "hd_rq_emi_last",
-      "name": "Emi's last night",
+      "name": "Emi's last night on the floor",
       "who": "mentor",
       "when": "thread: emi_counter handed_over",
       "takes": "night",
@@ -67041,7 +67041,7 @@
        "farewell",
        "karaoke"
       ],
-      "text": "Emi's last night behind the counter: every regular she has, a darts game she swears she won't cheat at, and a song at closing that she wants you to sing with her."
+      "text": "Emi's last night running the floor before Kuroda's office and nail school take her days: every regular she has, a darts game she swears she won't cheat at, and a song at closing that she wants you to sing with her."
      }
     ],
     "board": {
@@ -81148,9 +81148,9 @@
       "title": "Who gets the counter",
       "adult": true,
       "opens": "job: girlsbar",
-      "hidden": "Kuroda, who owns Honey Drop and two other bars on the street, wants Emi as bar chief and then as his area manager, and she keeps saying no without saying why: she means to leave the counter for nail school the day the jar is full, and she has quietly started choosing who to leave it to.",
-      "known": "{{user}} knows Emi means to leave Honey Drop's counter for nail school, and that she is choosing who gets it after her.",
-      "decide": "Emi's nail-school place is real, Kuroda needs a name for the counter and the floor by the first of the month, and Aya wants it. On the storeroom crates after closing, Emi asks {{user}} straight out whether they want it and mean it: once she names someone to Kuroda in front of the staff, she can't take it back.",
+      "hidden": "Kuroda, who owns Honey Drop and two other bars on the street, wants Emi as bar chief and then as his area manager, and she keeps saying no without saying why: closing at five every night leaves her no mornings, and the day the jar is full she wants nail school's morning classes. She would say yes to Kuroda's office and its set hours only if Honey Drop's counter went to someone she trusts, and she has quietly started choosing who.",
+      "known": "{{user}} knows Emi keeps turning Kuroda down because of nail school, and that she would take his area manager's job only if she could hand Honey Drop's counter to someone she picks.",
+      "decide": "Emi's nail-school place is real, mornings only, and Kuroda has made his offer one last time: his area manager, office hours, home by one, if she names who runs Honey Drop's counter and floor by the first of the month. Aya wants it. On the storeroom crates after closing, Emi asks {{user}} straight out whether they want it and mean it: once she names someone to Kuroda in front of the staff, she can't take it back.",
       "nudges": [
        "kuroda asked me AGAIN today. I said no AGAIN. he's gonna ask who then. u know what I'm gonna say right",
        "aya's been sweet to kuroda all week. sus. come early tmrw, we need to talk about the counter",
@@ -81166,9 +81166,10 @@
        },
        {
         "when": "job: girlsbar; thread: emi_papa nail_school",
+        "lasts": 14,
         "tell": "known",
-        "text": "Emi pins her nail-school letter behind the register and tells the counter she's leaving by spring. Kuroda needs someone for the counter and the floor; Aya, six years behind the bar, wants it, and so does {{user}}.",
-        "rumor": "Emi's leaving Honey Drop for nail school, and the whole counter is guessing who gets it"
+        "text": "Emi pins her nail-school timetable behind the register and has told Kuroda yes, on one condition: she'll be his area manager, on hours that leave her mornings for class, if Honey Drop's counter and floor go to someone she names. Aya, six years behind the bar, wants it, and so does {{user}}.",
+        "rumor": "Emi's moving up to Kuroda's office so she can do nail school, and the whole counter is guessing who gets Honey Drop's floor"
        }
       ],
       "endings": [
@@ -81177,12 +81178,12 @@
         "good": true,
         "when": "knows: emi_counter; feels: Emi good; job: girlsbar; rank: 4",
         "waits": "job: girlsbar",
-        "text": "Emi backed {{user}} to Kuroda in front of the whole staff, Aya included, and hung her keys on their pink charm round {{user}}'s neck: the counter and the floor are {{user}}'s to run, her regulars follow {{user}} and not Aya, and on Mondays she sits at the counter as a guest at last, doing the girls' nails between drinks.",
-        "fact": "Emi left Honey Drop for nail school and backed {u} to its owner for the counter and the floor"
+        "text": "Emi backed {{user}} to Kuroda in front of the whole staff, Aya included, and hung her keys on their pink charm round {{user}}'s neck: Honey Drop's counter and floor are {{user}}'s to run, her regulars stay with {{user}} and not Aya, and Emi, Kuroda's area manager now, goes to nail school in the mornings, keeps the books for his three bars, and still comes behind the counter on Mondays, doing the girls' nails between drinks.",
+        "fact": "Emi took Kuroda's area manager job so she could go to nail school, and backed {u} to run Honey Drop's counter and floor"
        },
        {
         "id": "aya_gets_it",
-        "text": "Kuroda gave the counter to Aya; Emi left for nail school with a hug for {{user}} and a sticker on their name tag that says \"next time\", and Kuroda goes on watching {{user}}, as he watches everyone, slowly."
+        "text": "Kuroda gave the counter to Aya; Emi took his office and her nail-school mornings anyway, stuck a sticker on {{user}}'s name tag that says \"next time\", and Kuroda goes on watching {{user}}, as he watches everyone, slowly."
        }
       ]
      },
@@ -81588,6 +81589,7 @@
        },
        {
         "when": "job: smbar; rank: 3",
+        "lasts": 14,
         "tell": "known",
         "text": "Kurenai has to answer Berlin by spring, and has said, to {{user}} and nobody else, that she won't leave her frame to anyone she hasn't tested; she has started timing {{user}} on her watch and writing on a card under the counter.",
         "rumor": "Kurenai at Akai Ito might be leaving for Berlin, and the regulars are guessing who gets the frame"
@@ -81817,6 +81819,7 @@
        },
        {
         "when": "job: happening; rank: 3",
+        "lasts": 14,
         "tell": "known",
         "text": "The buyer is a chain of couples' cafés that would let single men in free and put cameras on the stairs. Saki has her divorce money, and it's half of Ōgami's price; she asks {{user}}, very precisely, whether {{user}} is with her.",
         "rumor": "Salon Eclipse's owner might sell to a chain, and its door hostess says she won't stay if he does"
@@ -101320,8 +101323,8 @@
      "living"
     ],
     "plaques": {
-     "handed_over": "Emi named {{user}} to Kuroda before the whole staff and gave them her keys on the pink charm; on Mondays she's a guest at the counter, doing nails.",
-     "aya_gets_it": "The counter went to Aya; Emi left for nail school with a hug and a sticker on {{user}}'s name tag: \"next time\"."
+     "handed_over": "Emi named {{user}} to Kuroda before the whole staff and gave them her keys on the pink charm, then went off to nail school and Kuroda's office; on Mondays she's back behind the counter, doing nails.",
+     "aya_gets_it": "The counter went to Aya; Emi took Kuroda's office and nail school anyway, with a sticker on {{user}}'s name tag: \"next time\"."
     },
     "hint": "See Emi's story through to its end."
    },

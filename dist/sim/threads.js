@@ -175,6 +175,8 @@ function stageOver(g, w, t, st) {
         return true;
     if (st.stage === 0 && g.day - (st.opened ?? st.since) < half(g))
         return false;
+    if (s.lasts && g.day - st.since >= s.lasts)
+        return true;
     return s.when ? !holds(g, w, s, t.id, st.stage) : g.day - st.since >= seasonDays(g);
 }
 function step(g, w, t, r) {

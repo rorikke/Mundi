@@ -4221,7 +4221,7 @@ function threadsEditor(w, p, e) {
             const s = `${q}.stages.${j}`;
             return `<div class="mu-cw-path"><div class="mu-row mu-cw-inline"><b class="mu-cw-stepno">${j + 1}</b>${st.id ? idTag(st.id) : ''}${sel('Told as', `${s}.tell`, [['hidden', 'Hidden'], ['hinted', 'Hinted'], ['known', 'Known']])}<span class="mu-cw-spacer"></span>
                     <button class="mu-ghost mu-ibtn" data-act="cw-del" data-path="${esc(s)}" title="Remove">${icon('x')}</button></div>
-                ${cond('Begins when', `${s}.when`, 'season: summer; seasonDays: 8-14')}${area('What is going on', `${s}.text`, 2)}
+                ${cond('Begins when', `${s}.when`, 'season: summer; seasonDays: 8-14')}${j === (t.stages ?? []).length - 1 ? `${bounded('Lasts at most (days; empty: while its condition holds)', `${s}.lasts`, 1, 365)}<small class="mu-muted">A last stage held up by something that keeps holding (a job the player keeps) never ends without this.</small>` : ''}${area('What is going on', `${s}.text`, 2)}
                 <div class="mu-row2">${optTxt('A moment it brings', `${s}.moment`)}${optTxt('A rumor it starts', `${s}.rumor`)}</div>${optTxt('Remembered (a fact)', `${s}.fact`)}
                 ${st.ritual ? `<span class="mu-cw-sub">A standing appointment while at this stage</span>${ritualRow(w, `${s}.ritual`, st.ritual, peopleOpts(w).filter(([n]) => n !== e.name))}`
                 : `<button class="mu-ghost" data-act="cw-add" data-what="tritual" data-path="${esc(`${s}.ritual`)}">${icon('plus')}<span>Add an appointment for this stage</span></button>`}${stageIndustry(w, s, st)}</div>`;

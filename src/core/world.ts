@@ -802,6 +802,9 @@ export interface ThreadStage { id?: string; when?: When; tell?: 'hidden' | 'hint
     /** (NE-1) A standing appointment its person keeps while the storyline is at this stage (at the last stage, until it
      *  ends): a person's `rituals` format (Lisa's physio twice a week while her shoulder heals). */
     ritual?: Ritual;
+    /** The most days the last stage lasts, though its condition still holds (a stage held up by a job you keep would
+     *  never end otherwise: Emi's counter, Kurenai's frame, Saki's door). Not set: as long as the condition holds. */
+    lasts?: number;
     /** (adult industry) An offer it brings: an entry of the industry's job by id (the lens: `lens`), made when the entry's
      *  own condition holds (sim/titles.ts). */
     offer?: string;
