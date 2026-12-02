@@ -33,16 +33,22 @@ const isKid = (g: Save, a: string) => ((g as any).family?.kids ?? []).some((k: a
 const memo = new WeakMap<Save, Map<string, Break | null>>();   // asked often (where is everyone?): worked out once
 export function breakOf(g: Save, w: WorldDef, r: Resident, day: number): Break | null {
     if (!systemOn(w, 'living') || isKid(g, r.avatar)) return null;
-    const tense = regionState(g, w, regionOf(g, w, homeOf(r))).tension >= 60;
+    const home = homeOf(r), tense = regionState(g, w, regionOf(g, w, home)).tension >= 60;
     // (a job with a schedule: its shifts depend on the whole team, so on the day plan's stamp too)
-    const key = `${w.id}|${day}|${r.avatar}|${homeOf(r)}|${r.occupation}|${tense}|${scheduled(g, w, r) ? stampOf(g, w).id : ''}`;
+    const sid = scheduled(g, w, r) ? stampOf(g, w).id : '';
+    // the same key as the last ask for this person (every key field equal): its answer, without building the key
+    let l = lastBreak.get(g); if (!l) lastBreak.set(g, l = new Map());
+    const x = l.get(r.avatar);
+    if (x && x.wid === w.id && x.day === day && x.home === home && x.occ === r.occupation && x.tense === tense && x.sid === sid) return x.b;
+    const key = `${w.id}|${day}|${r.avatar}|${home}|${r.occupation}|${tense}|${sid}`;
     let m = memo.get(g); if (!m) memo.set(g, m = new Map());
-    if (m.has(key)) return m.get(key)!;
-    const b = work(g, w, r, day, tense);
-    if (m.size > 5000) m.clear();
-    m.set(key, b);
+    let b: Break | null;
+    if (m.has(key)) b = m.get(key)!;
+    else { b = work(g, w, r, day, tense); if (m.size > 5000) m.clear(); m.set(key, b); }
+    l.set(r.avatar, { wid: w.id, day, home, occ: r.occupation, tense, sid, b });
     return b;
 }
+const lastBreak = new WeakMap<Save, Map<string, { wid: string; day: number; home: string; occ: Resident['occupation']; tense: boolean; sid: string | number; b: Break | null }>>();
 function work(g: Save, w: WorldDef, r: Resident, day: number, tense: boolean): Break | null {
     const k = `${g.world}|${day}|${r.avatar}`;
     const roll = H(`${k}|brk`), at = (h: number) => day * 1440 + h * 60;

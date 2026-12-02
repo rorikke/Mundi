@@ -6,7 +6,7 @@ import { festivalSpot } from './festivals.js';
 import { eventSpot } from './cityevents.js';
 import { lockedHere } from './life.js';
 import { nowAbs, changes, residentsOf } from '../core/store.js';
-import { systemOn, isScenario } from '../core/world.js';
+import { systemOn, isScenario, placeById } from '../core/world.js';
 import { isWeekend } from './time.js';
 import { appointmentNow, isWith, skipsWork } from './social.js';
 import { worldWeather } from './weather.js';
@@ -25,7 +25,7 @@ const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) {
     h = Math.imul(h, 16777619);
 } return h >>> 0; };
 // Outdoor places are the ones only for leisure (a park, a beach); a café or a mall has a roof.
-const outdoors = (w, id) => { const t = w.places.find(p => p.id === id)?.tags ?? []; return t.includes('leisure') && !t.some(x => ['food', 'shop', 'service', 'work', 'study'].includes(x)); };
+const outdoors = (w, id) => { const t = placeById(w, id)?.tags ?? []; return t.includes('leisure') && !t.some(x => ['food', 'shop', 'service', 'work', 'study'].includes(x)); };
 // Her neighborhood: the map her home is on (the player's, for someone who lives with you).
 export const homeMapOf = (g, w, r) => {
     const h = r.homeWith === '__you' ? g.player.home : r.home;
@@ -52,7 +52,7 @@ function leisurePool(g, w, r, day, stepHour, st) {
     const homeMap = homeMapOf(g, w, r);
     if (!homeMap || w.maps.length < 2)
         return mine;
-    const mapOf = (id) => w.places.find(p => p.id === id)?.map;
+    const mapOf = (id) => placeById(w, id)?.map;
     const job = isScenario(w) ? null : jobOf(g, w, r);
     const workMap = job ? mapOf(job.place) : undefined;
     const near = (map) => w.places.filter(p => wild(p) && p.map === map).map(p => p.id);
@@ -76,7 +76,7 @@ function leisurePool(g, w, r, day, stepHour, st) {
     // a day out: one in three days off (one in two on a holiday with no place of its own, like Golden Week)
     const holiday = festivalsOn(g, w, day).some(f => !f.place && (!!f.audience?.length || f.crowd !== undefined));
     if (hash(`${r.avatar}|out|${day}`) % (holiday ? 2 : 3) === 0) {
-        const trip = (id) => w.maps.find(m => m.id === mapOf(id))?.trip ?? 0;
+        const trip = (id) => { const m = mapOf(id); return w.maps.find(x => x.id === m)?.trip ?? 0; };
         const away = w.places.filter(p => wild(p) && p.map !== homeMap).map(p => p.id).filter(id => trip(id) <= 30 || hash(`${r.avatar}|far|${mapOf(id)}|${day}`) % 1000 < 30000 / trip(id));
         if (away.length)
             return [...mine, ...away];
@@ -182,7 +182,7 @@ function routineCore(g, w, r, at, st) {
     }
     if (target === 'leisure')
         return eventSpot(g, w, r.avatar, at) ?? festivalSpot(g, w, at, { map: homeMapOf(g, w, r) }) ?? leisureSpot(g, w, r, day, start, st); // on a festival day, free time is spent there
-    return w.places.some(p => p.id === target) && placeOn(g, w, target) && (adultOn(g) || !w.places.find(p => p.id === target)?.adult) ? target : homeId;
+    return !!placeById(w, target) && placeOn(g, w, target) && (adultOn(g) || !placeById(w, target)?.adult) ? target : homeId;
 }
 // People come in a while before their shift and stay on a while after it (a chance to talk with them off the clock).
 // Only on their own time: their plans (a date, a standing appointment, a role, an errand) are checked before this, so

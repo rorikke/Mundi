@@ -2,7 +2,7 @@
 // your photo studio. Distances and travel time.
 import { travelFactor } from './life.js';
 import { cfg, type Save, residentsOf } from '../core/store.js';
-import { isScenario, systemOn, type WorldDef, type Place } from '../core/world.js';
+import { isScenario, systemOn, placeById, type WorldDef, type Place } from '../core/world.js';
 import { effectMul } from './effects.js';
 import { housingOn, ownsFixtureIn, secondHome, SECOND_HOME_ID } from './housing.js';
 import { placeGates } from './hooks.js';
@@ -91,7 +91,7 @@ export function mapOf(g: Save, w: WorldDef, id: string): string | undefined {
         return w.homes.zones.find(z => z.id === r.home.zone)?.map ?? w.maps[0].id;
     }
     if (isOuting(id)) return w.maps[0]?.id ?? '';
-    return (w.places.find(p => p.id === id) ?? extraRooms(g).find(p => p.id === id))?.map;
+    return (placeById(w, id) ?? extraRooms(g).find(p => p.id === id))?.map;
 }
 /** Home: a place out of the house, named by the player ("out:the beach"). Going out, or a plan made somewhere out. */
 export const OUTING = 'out:';

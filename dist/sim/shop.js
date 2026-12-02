@@ -646,11 +646,12 @@ privateResults.push((g, w, x, done) => {
 onHour.push((g, w) => {
     if (!systemOn(w, 'shop') || g.player.loc !== playerHomeId || !adultOn(g))
         return [];
-    const who = intimateCompany(g, w);
-    if (!who.length)
-        return [];
+    // (what's put away first: who is home means placing everyone, and most hours there's nothing to come across)
     const away = adultThings(g, w).filter(it => seenOf(it) === 'away' && !isFixtureOf(w, it)); // (a room isn't found in a drawer)
     if (!away.length)
+        return [];
+    const who = intimateCompany(g, w);
+    if (!who.length)
         return [];
     for (const p of who) {
         const looked = peek(g).looked?.[p.avatar];

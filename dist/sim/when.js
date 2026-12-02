@@ -897,7 +897,10 @@ function zoneOf(g, place, depth = 0) {
 }
 // One of the world's people by name (the full name, or the first one: "Kyōko" for Kyōko Shirai; accents and case
 // don't matter). A full name wins over a first name.
-const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+// (kept: conditions ask for people by name every game hour, and stripping accents was a large part of a long stretch)
+const plainKept = new Map();
+const plain = (s) => { let p = plainKept.get(s); if (p === undefined)
+    plainKept.set(s, p = s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()); return p; };
 export function personNamed(g, name) {
     const n = plain(name), all = Object.values(g.cast ?? {}).filter(r => !r.onset); // ((adult industry) never a performer on a set)
     return all.find(r => plain(r.name ?? '') === n) ?? all.find(r => plain(r.name ?? '').split(/\s+/)[0] === n);
@@ -939,15 +942,26 @@ export const withHere = (g, t) => !t.with?.length || t.with.every(n => !!personN
 /** The storylines of the people in this game (an adult person's, or an adult thread, only with adult content on; one
  *  that needs someone who isn't here, not at all), by id. */
 export function threadsInGame(g, w) {
-    const out = new Set();
-    for (const r of Object.values(g.cast ?? {})) {
+    // the same until someone comes or goes, is renamed or changes place on a set, or adult content is switched
+    // (asked for every storyline condition, every game hour; callers only read it)
+    // (compared field by field, as the day plan's stamp is: building one long key each time cost more than the answer)
+    const cast = Object.values(g.cast ?? {}), adult = adultOn(g), kept = threadsKept.get(g);
+    const onsetOf = (r) => r.onset ? JSON.stringify(r.onset) : ''; // (its content: a set can change in place)
+    if (kept && kept.w === w && kept.adult === adult && kept.sig.length === cast.length * 4
+        && cast.every((r, i) => kept.sig[i * 4] === r.avatar && kept.sig[i * 4 + 1] === r.name && kept.sig[i * 4 + 2] === !!r.onset && (!r.onset || kept.sig[i * 4 + 3] === onsetOf(r))))
+        return kept.out;
+    const out = new Set(), sig = [];
+    for (const r of cast) {
+        sig.push(r.avatar, r.name, !!r.onset, onsetOf(r));
         const ex = exampleOf(w, r);
         for (const t of ex?.threads ?? [])
-            if (t.id && ((!t.adult && !ex?.adult) || adultOn(g)) && withHere(g, t))
+            if (t.id && ((!t.adult && !ex?.adult) || adult) && withHere(g, t))
                 out.add(t.id);
     }
+    threadsKept.set(g, { w, adult, sig, out });
     return out;
 }
+const threadsKept = new WeakMap();
 // A thread's state (sim/threads.ts): `known` the day the player learned it, `ended` how it ended.
 const threadState = (g, id) => g.threads?.[id];
 /** How many favors someone (a name of the world's people, or a stranger's id) owes you (sim/stories.ts keeps them,

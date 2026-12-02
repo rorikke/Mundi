@@ -228,6 +228,21 @@ export const SYSTEMS = [
     { id: 'pins', name: 'Pin a memory', desc: 'no button to turn a reply into a memory.', apps: [], blocks: [] },
     { id: 'faith', name: 'Divine favor', desc: 'no devotion or miracles, even with gods in the realm.', apps: [], blocks: [], tag: 'fantasy' },
 ];
+/** A place of the world by id: the same answer as `w.places.find(p => p.id === id)`, through an index (where everyone
+ *  is asks for places by id thousands of times a game hour). The index is made again when the list is replaced or its
+ *  length changes, and a hit is checked, so a place whose id was changed since is found the plain way. */
+const placeIndex = new WeakMap();
+export function placeById(w, id) {
+    let k = placeIndex.get(w);
+    if (!k || k.list !== w.places || k.n !== w.places.length) {
+        const at = new Map();
+        w.places.forEach((p, i) => { if (!at.has(p.id))
+            at.set(p.id, i); }); // (the first of an id, as find gives)
+        placeIndex.set(w, k = { list: w.places, n: w.places.length, at });
+    }
+    const i = k.at.get(id), p = i === undefined ? undefined : w.places[i];
+    return p && p.id === id ? p : w.places.find(x => x.id === id);
+}
 export const systemOn = (w, id) => {
     if (!w)
         return true;
