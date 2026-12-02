@@ -8,7 +8,7 @@ import { lockedHere } from './life.js';
 import { nowAbs, changes, residentsOf, type Save, type Resident } from '../core/store.js';
 import { systemOn, isScenario, type WorldDef, type Routine } from '../core/world.js';
 import { isWeekend } from './time.js';
-import { appointmentNow, isWith } from './social.js';
+import { appointmentNow, isWith, skipsWork } from './social.js';
 import { worldWeather } from './weather.js';
 import { weatherAt } from './worldstate.js';
 import { breakNow } from './daylife.js';
@@ -203,7 +203,7 @@ function stayOut(g: Save, w: WorldDef, r: Resident, last: number, first: number,
  *  late), or null when they aren't working. */
 export function workingAt(g: Save, w: WorldDef, r: Resident, at: number): string | null {
     const job = isScenario(w) ? (systemOn(w, 'jobs') ? w.occupations.find(o => o.id === r.occupation) : null) : jobOf(g, w, r);
-    if (!job) return null;
+    if (!job || skipsWork(g, r.avatar, at)) return null;
     const place = isScenario(w) ? job.place : workPlace(g, w, r, job);
     if (scheduled(g, w, r)) { const s = shiftAt(g, w, r, at); if (s) return s.place; }
     else if (routineStep(r, at)[1] === 'work') return place;

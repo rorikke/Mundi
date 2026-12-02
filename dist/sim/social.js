@@ -107,6 +107,8 @@ export function loseBond(g, avatar, amount) { return lose(g, 'f', avatar, YOU, a
 export const MEET_BOND = 35;
 export const PARTNER_BOND = 85;
 export const livePlan = (a) => a.state === 'set' || a.state === 'met';
+// A plan made in a scene where they said they'd skip work for it (sim/plans.ts, agreeInScene): off work while it lasts.
+export const skipsWork = (g, avatar, at) => social(g).appts.some(a => a.skip && a.avatar === avatar && livePlan(a) && a.from <= at && at < a.to);
 export function appointmentNow(g, avatar) {
     const now = nowAbs(g);
     return social(g).appts.find(a => a.avatar === avatar && livePlan(a) && a.from <= now && now < a.to) ?? null;

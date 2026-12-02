@@ -29,7 +29,7 @@ export interface Text { me: boolean; text: string; at: number; heart?: boolean; 
 // (adult industry) `set`: someone in a title's cast comes to the set at the call time (sim/onset.ts).
 export type PlanKind = 'hangout' | 'date' | 'party' | 'shoot' | 'set';
 export type PlanState = 'set' | 'met' | 'missed' | 'cancelled';
-export interface Appointment { id: string; avatar: string; place: string; from: number; to: number; kind: PlanKind; state: PlanState; come?: boolean; warned?: boolean; title?: string }
+export interface Appointment { id: string; avatar: string; place: string; from: number; to: number; kind: PlanKind; state: PlanState; come?: boolean; warned?: boolean; title?: string; skip?: true }
 export interface Companion { avatar: string; until: number }
 // (Friendship toward you, the old `bond`, and the partner list live in the relationships store, sim/rel.ts.)
 export interface Social {
@@ -123,6 +123,8 @@ export function loseBond(g: Save, avatar: string, amount: number) { return lose(
 export const MEET_BOND = 35;
 export const PARTNER_BOND = 85;
 export const livePlan = (a: Appointment) => a.state === 'set' || a.state === 'met';
+// A plan made in a scene where they said they'd skip work for it (sim/plans.ts, agreeInScene): off work while it lasts.
+export const skipsWork = (g: Save, avatar: string, at: number) => social(g).appts.some(a => a.skip && a.avatar === avatar && livePlan(a) && a.from <= at && at < a.to);
 export function appointmentNow(g: Save, avatar: string): Appointment | null {
     const now = nowAbs(g);
     return social(g).appts.find(a => a.avatar === avatar && livePlan(a) && a.from <= now && now < a.to) ?? null;

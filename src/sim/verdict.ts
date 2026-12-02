@@ -5,10 +5,15 @@
 // "Relationships between people" on, it also says how the scene changed what two residents who both spoke feel about
 // each other (`A > B | …`). With adult content on, where a private moment could have happened (a private place, with
 // someone ready for it), a line may end with `| intimate`: it counts as one, for less than a private action
-// (sim/private.ts).
+// (sim/private.ts). With the Plans system on, a meet-up agreed in the scene comes back as a `Plan | …` line, and the
+// engine makes the plan (or the person takes it back by text) as if you had asked in person (sim/plans.ts,
+// agreeInScene); it is asked for even with the verdict itself switched off.
 // Capture, settle, then ask: the scene is read and its messages settled at once (so swiping or hiding lines later
 // can't race with it), and the answer is applied when it comes back. A failure applies nothing and isn't retried.
-import { saveGame, nowAbs, notify, TUT, adultOn, type Save, residentIds } from '../core/store.js';
+import { saveGame, nowAbs, notify, toast, TUT, adultOn, type Save, residentIds } from '../core/store.js';
+import { tr } from '../core/tr.js';
+import { agreeInScene, type SceneAgree } from './plans.js';
+import { hm, weekday } from './time.js';
 import { systemOn, type WorldDef } from '../core/world.js';
 import { quiet, personaName, speakerOf } from '../st/bridge.js';
 import { openMessages, openTotals, openSince, readyToSettle, settleNow, addSettled, textOf } from './msglog.js';
@@ -24,6 +29,7 @@ import { scenePlace } from './homerooms.js';
 
 export const MIN_MESSAGES = 4;   // passing through a place (a greeting, a word) costs no AI call
 export const verdictOn = (g: Save) => relCfg(g).verdict !== false;
+const TIME_TALK = /\b\d{1,2}(:\d{2})?\s*(am|pm|h|o'?clock)\b|\b\d{1,2}:\d{2}\b|\b(tonight|tomorrow|this evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i;
 
 /* ---------- the answer ---------- */
 
@@ -40,6 +46,17 @@ export function parseVerdict(text: string): VerdictLine[] {
         if (!m) continue;
         const marks = (m[6] ?? '').toLowerCase();
         out.push({ name: m[1].trim(), ...(m[2] ? { to: m[2].trim() } : {}), f: step(m[3]), r: step(m[4]), why: m[5].trim().slice(0, 160), madeUp: /made\s*up/.test(marks), ...(marks.includes('intimate') ? { intimate: true as const } : {}) });
+    }
+    return out;
+}
+
+// "Plan | Name | place | when | hang out [| skips work]": a meet-up the scene agreed on.
+export function parsePlans(text: string): SceneAgree[] {
+    const out: SceneAgree[] = [];
+    for (const raw of String(text ?? '').replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, '').split('\n')) {
+        const p = raw.replace(/\*\*/g, '').replace(/^\s*[-*•]\s*/, '').split('|').map(x => x.trim());
+        if (p.length < 4 || !/^plans?$/i.test(p[0]) || !p[1] || !p[2] || !p[3]) continue;
+        out.push({ name: p[1], place: p[2].slice(0, 80), when: p[3], kind: p[4] ?? '', skip: p.slice(4).some(x => /skip|time off|day off/i.test(x)) });
     }
     return out;
 }
@@ -75,7 +92,9 @@ export async function verdictNow(g: Save, w: WorldDef, reason: string, { end = f
         const moments = finishMoments(g, spoke).map(m => `${g.cast[m.who]?.name ?? ''}: ${m.text}`);
         // then settle: from here on, editing these messages changes nothing
         settleNow(`v${nowAbs(g)}`);
-        if (msgs.length < MIN_MESSAGES || !people.length || !verdictOn(g)) { console.debug('[Mundi] scene verdict skipped:', reason, `${msgs.length} messages`); return NONE; }
+        // with the verdict off, a call only for plans, and only when the talk named a day or an hour
+        const judge = verdictOn(g), plans = systemOn(w, 'plans') && (judge || TIME_TALK.test(talk));
+        if (msgs.length < MIN_MESSAGES || !people.length || (!judge && !plans)) { console.debug('[Mundi] scene verdict skipped:', reason, `${msgs.length} messages`); return NONE; }
         console.debug('[Mundi] scene verdict queued:', reason, `${msgs.length} messages`);
         const romance = systemOn(w, 'romance');
         const between = systemOn(w, 'relations') && people.length >= 2;
@@ -84,22 +103,25 @@ export async function verdictNow(g: Save, w: WorldDef, reason: string, { end = f
         const could = people.filter(p => verdictCould(g, w, p.avatar, privateHere)).map(p => p.avatar);
         const hurt = people.map(p => { const gr = grudgeOf(g, p.avatar); return gr ? `${p.name} (${gr.tag.replace(/^Hurt: /, '')})` : ''; }).filter(Boolean);
         const already = people.map(p => { const c = counted[p.avatar]; return c && (c.f || c.r) ? `${p.name}: friendship ${c.f >= 0 ? '+' : ''}${c.f.toFixed(1)}${c.r ? `, romance ${c.r >= 0 ? '+' : ''}${c.r.toFixed(1)}` : ''}` : ''; }).filter(Boolean);
+        const plansAsk = plans ? `If ${me} and one of them clearly agreed in this scene to meet up later at a definite time (both said yes; not a vague "sometime", not called off), add a line for it, exactly like this:\n` +
+            `Plan | Name | the place, as named in the scene | today 21:00 | hang out\n` +
+            `The day is today, tomorrow or a weekday (now it is ${weekday(g.day)}, ${hm(g.minutes)}), the time in 24-hour form. ${romance ? 'Write date instead of hang out for a romantic date. ' : ''}For ${me}'s home write: ${me}'s home. If they said they would skip work or take time off for it, end the line with: | skips work. ` : '';
         const prompt = `A scene in ${w.name} between ${me} and ${people.map(p => p.name).join(', ')} has just ended.\n\n` +
             `${noted.length ? `What surely happened meanwhile:\n${noted.join('\n')}\n\n` : ''}What was said:\n${talk}\n\n` +
-            `${moments.length ? `The story asked for these moments in this scene (judge how ${me} responded to them, if they happened): ${moments.join(' ')}\n\n` : ''}` +
-            `${already.length ? `Already counted during the scene (from talking and warm replies, in points): ${already.join('; ')}. Judge only what that missed; do not count the same warmth again.\n\n` : ''}` +
-            `Judge how this scene changed how each of these people feels about ${me}: ${people.map(p => p.name).join(', ')}. Write one line for each, exactly like this:\n` +
+            `${judge && moments.length ? `The story asked for these moments in this scene (judge how ${me} responded to them, if they happened): ${moments.join(' ')}\n\n` : ''}` +
+            `${judge && already.length ? `Already counted during the scene (from talking and warm replies, in points): ${already.join('; ')}. Judge only what that missed; do not count the same warmth again.\n\n` : ''}` +
+            (judge ? `Judge how this scene changed how each of these people feels about ${me}: ${people.map(p => p.name).join(', ')}. Write one line for each, exactly like this:\n` +
             `Name | friendship +1 | romance 0 | a short reason\n` +
             `Friendship${romance ? ' and romance go' : ' goes'} from -3 to +3; 0 when nothing changed. ${romance ? 'Romance only moves with flirting, a date or intimacy. ' : 'Always write romance 0. '}` +
-            `Insults, fights, cruelty or broken promises are negative. Be honest, not generous. ` +
-            (hurt.length ? `Still hurt by ${me}: ${hurt.join('; ')}. If ${me} sincerely apologized or made amends to one of them in this scene, end that person's line with: | made up. ` : '') +
-            (could.length ? `If ${me} and ${could.length > 1 ? 'one of them' : people.find(p => p.avatar === could[0])!.name} clearly had sex in this scene (more than flirting or kissing), end that person's line with: | intimate. ` : '') +
-            (between ? `When the scene clearly changed how one of them feels about another of them (not about ${me}), add a line for that too, like this:
+            `Insults, fights, cruelty or broken promises are negative. Be honest, not generous. ` : `Say only whether ${me} made plans with ${people.map(p => p.name).join(', ')}. `) +
+            (judge && hurt.length ? `Still hurt by ${me}: ${hurt.join('; ')}. If ${me} sincerely apologized or made amends to one of them in this scene, end that person's line with: | made up. ` : '') +
+            (judge && could.length ? `If ${me} and ${could.length > 1 ? 'one of them' : people.find(p => p.avatar === could[0])!.name} clearly had sex in this scene (more than flirting or kissing), end that person's line with: | intimate. ` : '') +
+            (judge && between ? `When the scene clearly changed how one of them feels about another of them (not about ${me}), add a line for that too, like this:
 ${people[0].name} > ${people[1].name} | friendship -1 | romance 0 | a short reason
 ` : '') +
-            `Write only the lines.`;
+            plansAsk + `Write only the lines${judge ? '' : ' (nothing if there were no such plans)'}.`;
         const done = quiet(prompt, 400, 'You judge how a scene changed relationships. You answer only with lines in the given format.')
-            .then(out => apply(g, w, out, people, playing, day, could))
+            .then(async out => { const v = judge ? apply(g, w, out, people, playing, day, could) : null; if (plans) await scenePlans(g, w, out, people); return v; })
             .catch(e => { console.warn('[Mundi] scene verdict', e); return null; });
         return { done };
     } finally { capturing = false; }
@@ -140,6 +162,24 @@ function apply(g: Save, w: WorldDef, out: string, people: { avatar: string; name
     }
     saveGame(); notify();
     return { day, changes };
+}
+
+// The plans the scene agreed on, made by the engine (sim/plans.ts); you hear what came of each one.
+async function scenePlans(g: Save, w: WorldDef, out: string, people: { avatar: string; name: string }[]) {
+    const fmt = (t: string, ...a: string[]) => tr(t).replace(/\{(\d)\}/g, (_, n) => a[Number(n)] ?? '');
+    const whenOf = (at: number) => { const d = Math.floor(at / 1440); return d === g.day ? fmt('today at {0}', hm(at % 1440)) : d === g.day + 1 ? fmt('tomorrow at {0}', hm(at % 1440)) : fmt('on {0} at {1}', tr(weekday(d)), hm(at % 1440)); };
+    let any = false;
+    for (const l of parsePlans(out)) {
+        const p = people.find(x => x.name.toLowerCase() === l.name.toLowerCase());
+        if (!p) continue;
+        const ans = await agreeInScene(g, w, p.avatar, l);
+        any = true;
+        if (ans.made) toast(ans.skip ? fmt('Plans with {0}: {1}, {2} (they skip work for it).', p.name, ans.where ?? '', whenOf(ans.at!)) : fmt('Plans with {0}: {1}, {2}.', p.name, ans.where ?? '', whenOf(ans.at!)), 'success');
+        else if (ans.why === 'unclear') toast(fmt('You agreed to meet {0}, but not clearly where or when: make the plan from their page in People.', p.name), 'info');
+        else if (!ans.known && ans.why && ans.why !== 'late') toast(fmt("{0} can't make the plan after all (see your messages).", p.name), 'warn');
+        console.debug('[Mundi] scene plan:', p.name, l, ans);
+    }
+    if (any) { saveGame(); notify(); }
 }
 
 // x's feelings toward y move by verdict steps (gains paced, losses in full); returns what changed, for the records.

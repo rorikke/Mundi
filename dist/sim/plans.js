@@ -12,8 +12,8 @@ import { feel } from './life.js';
 import { note as remember } from './facts.js';
 import { nowAbs } from '../core/store.js';
 import { systemOn, isScenario } from '../core/world.js';
-import { hm, weekday } from './time.js';
-import { placeOf, playerHomeId, travelMinutes } from './places.js';
+import { hm, weekday, WEEKDAYS } from './time.js';
+import { placeOf, playerHomeId, travelMinutes, pins, outingId } from './places.js';
 import { cateringMul, GRAND_PARTY } from './fixtures.js';
 import { routineStep, whereNow, workingAt } from './people.js';
 import { social, bondOf, isPartner, bump, livePlan, textFrom } from './social.js';
@@ -66,7 +66,8 @@ export function when(g, at) {
     const day = d === g.day ? 'today' : d === g.day + 1 ? 'tomorrow' : `on ${weekday(d)}`;
     return `${day} at ${hm(at % 1440)}`;
 }
-export function check(g, w, avatar, place, from, to, kind, need) {
+// `skipWork`: they may skip work for it (a plan agreed in a scene where they said so): their shift doesn't say no.
+export function check(g, w, avatar, place, from, to, kind, need, skipWork = false) {
     const r = g.cast[avatar];
     if (!r)
         return { ok: false, why: 'They are not in this world.' };
@@ -92,15 +93,19 @@ export function check(g, w, avatar, place, from, to, kind, need) {
             return { ok: false, why: 'They are not comfortable going to your home yet.' };
         favor = true;
     }
+    let skip = false;
     for (let t = from; t < to; t += 30) {
-        if (isWorking(g, w, r, t))
-            return { ok: false, why: 'They work at that time.' };
+        if (isWorking(g, w, r, t)) {
+            if (!skipWork)
+                return { ok: false, why: 'They work at that time.' };
+            skip = true;
+        }
         if (isSleeping(r, t))
             return { ok: false, why: 'It is too late (or too early) for them.' };
     }
     if (social(g).appts.some(a => a.avatar === avatar && livePlan(a) && overlaps(a, from, to)))
         return { ok: false, why: 'They already have plans with you then.' };
-    return favor ? { ok: true, why: '', favor: true } : yes;
+    return favor || skip ? { ok: true, why: '', ...(favor ? { favor: true } : {}), ...(skip ? { skip: true } : {}) } : yes;
 }
 // A favor that made them say yes is spent, and remembered.
 function spendFavor(g, ans, r) {
@@ -124,6 +129,8 @@ const inviteFact = (kind, title) => title.trim()
     ? (kind === 'date' ? '{u} asked {0} out on a date ("{3}") at {1} for {2}, and {0} said yes.' : '{u} invited {0} to "{3}" at {1} for {2}, and {0} said yes.')
     : (kind === 'date' ? '{u} asked {0} out on a date at {1} for {2}, and {0} said yes.' : '{u} invited {0} to meet up at {1} for {2}, and {0} said yes.');
 export const planWhat = (a) => a.title ? `"${a.title}"` : '';
+// A refusal's reason with their name in it, for the AI ("Shiori works at that time.").
+const reasonOf = (r, ans) => ans.why.replace(/^They (are|do|work|already have) /, (_m, v) => `${r.name} ${{ are: 'is', do: 'does', work: 'works', already: 'already has' }[v.split(' ')[0]] ?? v} `);
 // Asks her (by phone) to meet at `place` at `from`. She answers by text, written by the AI to match the decision.
 export async function invite(g, w, avatar, place, from, kind, mine, title = '') {
     const r = g.cast[avatar];
@@ -138,7 +145,7 @@ export async function invite(g, w, avatar, place, from, kind, mine, title = '') 
     const what = (kind === 'date' ? 'a date' : 'hanging out') + (title.trim() ? ` ("${title.trim()}")` : '');
     const note = ans.ok
         ? `${r.name} ${ans.favor ? 'accepts' : 'happily accepts'} ${what} at ${where}, ${when(g, from)}${favorNote(ans, r)}, in one short ${lex(w, 'msgNoun')}.`
-        : `${r.name} declines in one short, ${ans === NOT_YOU ? 'cold' : 'kind'} ${lex(w, 'msgNoun')}. Reason: ${ans.why.replace(/^They (are|do|work|already have) /, (_m, v) => `${r.name} ${{ are: 'is', do: 'does', work: 'works', already: 'already has' }[v.split(' ')[0]] ?? v} `).replace(/^__never__/, `${r.name} `)}`;
+        : `${r.name} declines in one short, ${ans === NOT_YOU ? 'cold' : 'kind'} ${lex(w, 'msgNoun')}. Reason: ${reasonOf(r, ans)}`;
     await textFrom(g, w, avatar, note, ans.ok ? 'Sure! See you there.' : 'Sorry, I can\'t then.', mine);
     return ans;
 }
@@ -154,6 +161,98 @@ export function inviteFace(g, w, avatar, place, from, kind, title = '') {
         spendFavor(g, ans, r);
     }
     return { ...ans, where: place === playerHomeId ? 'my place' : where, when: when(g, from) };
+}
+/* ---------- plans agreed in a scene ---------- */
+// The scene verdict (sim/verdict.ts) reports a meet-up agreed in the chat; the engine places it and decides, as if
+// you had asked in person. They may skip work for it when the scene says so, if they're close enough to you, and once
+// a week at most: the AI picks the moment, the engine keeps it rare.
+export const SKIP_BOND = COME_BOND;
+const SKIP_EVERY = 7 * 1440;
+const skipped = (g) => (social(g).skipped ??= {});
+export const canSkipFor = (g, avatar, from) => (close(g, avatar, SKIP_BOND) || crushOn(g, avatar)) && !(from - (skipped(g)[avatar] ?? -Infinity) < SKIP_EVERY);
+const norm = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const SMALL = new Set(['the', 'and', 'at', 'in', 'of', 'a', 'an', 'to', 'by', 'near', 'outside', 'front']);
+const words = (t) => norm(t).split(' ').filter(x => x.length > 1 && !SMALL.has(x));
+// The place a scene named, among the places a plan can be at (as in the Plans app). A Home's "somewhere out" takes
+// any name; elsewhere a name that matches nothing makes no plan ('').
+export function placeNamed(g, w, said) {
+    const t = norm(said), me = norm(personaName());
+    if (!t)
+        return '';
+    if (/\b(my|your) (place|home|flat|apartment|room)\b/.test(t) || (me && t.startsWith(me) && /\b(place|home|flat|apartment|room)\b/.test(t)))
+        return playerHomeId;
+    const list = (isScenario(w) ? pins(g, w).filter(p => !p.link && !p.home) : w.places.filter(p => !p.link)).map(p => ({ id: p.id, n: norm(p.name) }));
+    const exact = list.find(p => p.n === t || norm(p.id) === t);
+    if (exact)
+        return exact.id;
+    const within = list.filter(p => p.n && (t.includes(p.n) || p.n.includes(t))).sort((a, b) => b.n.length - a.n.length)[0];
+    if (within)
+        return within.id;
+    const ws = new Set(words(said));
+    const scored = list.map(p => { const pw = words(p.n); return { id: p.id, s: pw.length ? pw.filter(x => ws.has(x)).length / pw.length : 0 }; }).sort((a, b) => b.s - a.s);
+    if (scored[0] && scored[0].s >= 0.67 && !(scored[1] && scored[1].s === scored[0].s))
+        return scored[0].id;
+    return isScenario(w) ? outingId(said) : '';
+}
+// The time a scene named: "today 21:00", "tomorrow 9:30 pm", "Friday 20:00" (within the week ahead); -1 if unclear.
+export function timeNamed(g, said) {
+    const t = norm(said);
+    const m = /\b(\d{1,2})(?: (\d{2}))?(?: ?(am|pm))?\b/.exec(t.replace(/(\d)(am|pm)\b/, '$1 $2'));
+    if (!m)
+        return -1;
+    let h = Number(m[1]);
+    const min = Number(m[2] ?? 0), ap = m[3];
+    if (ap === 'pm' && h < 12)
+        h += 12;
+    else if (ap === 'am' && h === 12)
+        h = 0;
+    if (h > 24 || min > 59)
+        return -1;
+    let d = /\btomorrow\b/.test(t) ? g.day + 1 : g.day;
+    const wd = WEEKDAYS.findIndex(x => t.includes(x.toLowerCase()));
+    if (wd >= 0) {
+        for (let k = 0; k < 7; k++)
+            if (weekday(g.day + k) === WEEKDAYS[wd]) {
+                d = g.day + k;
+                break;
+            }
+    }
+    else if (/\btonight\b|\bthis evening\b/.test(t) && h < 12 && !ap)
+        h += 12;
+    return d * 1440 + (h % 24) * 60 + min + (h === 24 ? 1440 : 0);
+}
+// `made`: the plan stands (new); `known`: it was already set (the Plans app, or an earlier verdict of this scene).
+export async function agreeInScene(g, w, avatar, l) {
+    const r = g.cast[avatar];
+    if (!r || !systemOn(w, 'plans'))
+        return { ok: false, why: '' };
+    const place = placeNamed(g, w, l.place), from = timeNamed(g, l.when), now = nowAbs(g);
+    if (!place || from < 0)
+        return { ok: false, why: 'unclear' };
+    if (from <= now || from > now + 7 * 1440)
+        return { ok: false, why: 'late' };
+    const kind = /date/i.test(l.kind) && systemOn(w, 'romance') && canDate(g, avatar) ? 'date' : 'hangout';
+    const skipOk = l.skip && canSkipFor(g, avatar, from);
+    const ans = check(g, w, avatar, place, from, from + PLAN_LENGTH, kind, HANGOUT_BOND, skipOk);
+    const where = place === playerHomeId ? `${personaName()}'s place` : placeOf(g, w, place)?.name ?? l.place;
+    if (!ans.ok && ans.why === 'They already have plans with you then.')
+        return { ...ans, known: true, where, at: from };
+    if (ans.ok) {
+        const a = add(g, avatar, place, from, kind);
+        if (ans.skip) {
+            a.skip = true;
+            skipped(g)[avatar] = from;
+        }
+        remember(g, inviteFact(kind, ''), [r.name, where, `day ${Math.floor(from / 1440)} at ${hm(from % 1440)}`, ''], [avatar], g.player.loc, 'plan');
+        if (ans.skip)
+            remember(g, '{0} skipped work to meet {u}.', [r.name], [avatar], g.player.loc, 'plan');
+        spendFavor(g, ans, r);
+        return { ...ans, made: true, where, at: from };
+    }
+    // agreed in the scene, but the engine says no: they write to take it back
+    const what = kind === 'date' ? 'a date' : 'meeting up';
+    await textFrom(g, w, avatar, `In person, ${r.name} agreed to ${what} with ${personaName()} at ${where}, ${when(g, from)}, but now realizes they can't make it after all. They apologize in one short, ${ans === NOT_YOU ? 'cool' : 'kind'} ${lex(w, 'msgNoun')} and may suggest another time. Reason: ${reasonOf(r, ans)}`, "I'm so sorry, I can't make it then after all.");
+    return { ...ans, where, at: from };
 }
 // (photography) A photo shoot for a brief (sim/assignments.ts, the Lens app's Set the shoot): the subject already said
 // yes to the brief, so it doesn't ask how close you are; their day still does (work, sleep, other plans with you), and
@@ -421,6 +520,39 @@ export function beforeSleep(g) {
         out.push(`${g.cast[c.avatar]?.name ?? ''} went home.`);
     }
     return out;
+}
+// When the people here work for the rest of today and tomorrow. Without it the scene happily agrees to meet at an
+// hour the engine then refuses (a streamer's night shift, unseen from a lecture hall). Only for the people you're
+// with (talking only with them, along with you, here for your plan, or alone with you): a crowded bar's every shift
+// would cost more than it helps.
+export function busyLine(g, w, present) {
+    if (!systemOn(w, 'plans'))
+        return '';
+    const s = social(g), now = nowAbs(g), end = (g.day + 2) * 1440;
+    const near = (r) => present.length === 1 || s.solo === r.avatar || s.with.some(c => c.avatar === r.avatar)
+        || s.appts.some(a => a.avatar === r.avatar && livePlan(a) && a.from <= now && now < a.to);
+    const parts = present.filter(r => r.met && !goneAway(g, r.avatar) && near(r)).map(r => {
+        const spans = [];
+        for (let t = now - (now % 30); t < end; t += 30) {
+            if (!isWorking(g, w, r, t))
+                continue;
+            const last = spans[spans.length - 1];
+            if (last && last[1] === t)
+                last[1] = t + 30;
+            else
+                spans.push([Math.max(t, now), t + 30]);
+        }
+        const days = [g.day, g.day + 1].map(d => {
+            const own = spans.filter(([a]) => Math.floor(a / 1440) === d);
+            if (!own.length)
+                return '';
+            const at = own.map(([a, b]) => `${hm(a % 1440)}–${b % 1440 ? hm(b % 1440) : '24:00'}`).join(', ');
+            return `${d === g.day ? 'today' : 'tomorrow'} ${at}`;
+        }).filter(Boolean);
+        // skipping is the character's call, within the engine's limits (canSkipFor): say when it can't be
+        return days.length ? `${r.name} ${days.join('; ')}${canSkipFor(g, r.avatar, now) ? '' : ' (no time off possible)'}` : '';
+    }).filter(Boolean);
+    return parts.length ? `At work then, so they can't meet {{user}} at those hours unless they choose to skip work or take time off for it, if that fits them and the moment (then they say so); otherwise they say no, keeping any secret: ${parts.join('. ')}.` : '';
 }
 // For the world prompt: who came with the player, who came to meet them.
 export function planLines(g, present, w) {
