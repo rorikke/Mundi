@@ -7195,6 +7195,8 @@ const DICT: Record<string, string> = {
  "Add an appointment": "Añadir una cita",
  "A standing appointment while at this stage": "Una cita fija mientras esté en esta etapa",
  "Add an appointment for this stage": "Añadir una cita para esta etapa",
+ "Lasts at most (days; empty: while its condition holds)": "Dura como máximo (días; vacío: mientras se cumpla su condición)",
+ "A last stage held up by something that keeps holding (a job the player keeps) never ends without this.": "Sin esto, una última etapa sujeta a algo que se sigue cumpliendo (un trabajo que el jugador conserva) nunca termina.",
  "An appointment on the last stage lasts until the storyline ends.": "Una cita en la última etapa dura hasta que termina la historia.",
  "Add an ending": "Añadir un final",
  "Add an outcome": "Añadir un resultado",

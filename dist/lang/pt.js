@@ -7182,6 +7182,8 @@ const DICT = {
     "Add an appointment": "Adicionar um compromisso",
     "A standing appointment while at this stage": "Um compromisso fixo enquanto estiver nesta etapa",
     "Add an appointment for this stage": "Adicionar um compromisso para esta etapa",
+    "Lasts at most (days; empty: while its condition holds)": "Dura no máximo (dias; vazio: enquanto a condição valer)",
+    "A last stage held up by something that keeps holding (a job the player keeps) never ends without this.": "Sem isto, uma última etapa presa a algo que continua valendo (um emprego que o jogador mantém) nunca termina.",
     "An appointment on the last stage lasts until the storyline ends.": "Um compromisso na última etapa dura até a história terminar.",
     "Add an ending": "Adicionar um final",
     "Add an outcome": "Adicionar um resultado",
