@@ -21,6 +21,7 @@ import { fr, ro, gain, lose, relOf, relCfg, SOURCES, YOU, type Applied, type Day
 import { facts, factText, placeName } from './facts.js';
 import { romanceBlocked, familyBlocked } from './family.js';
 import { finishMoments } from './moments.js';
+import { toldInScene } from './threads.js';
 import { grudgeOf, holdGrudge, makeUp, GRUDGE } from './grudges.js';
 import type { Change } from './romance.js';
 import { verdictCould, verdictIntimate } from './private.js';
@@ -94,7 +95,9 @@ export async function verdictNow(g: Save, w: WorldDef, reason: string, { end = f
         const playing = String((g as any).swap?.avatar ?? '');
         const day = g.day;
         // the moments the story was asked to play with the people who spoke are done (A-0)
-        const moments = finishMoments(g, spoke).map(m => `${g.cast[m.who]?.name ?? ''}: ${m.text}`);
+        const finished = finishMoments(g, spoke);
+        toldInScene(g, w, finished);   // a secret told in this scene is known from now
+        const moments = finished.map(m => `${g.cast[m.who]?.name ?? ''}: ${m.text}`);
         // then settle: from here on, editing these messages changes nothing
         settleNow(`v${nowAbs(g)}`);
         // with the verdict off, a call only for plans, and only when the talk named a day or an hour

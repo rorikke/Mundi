@@ -35,7 +35,7 @@ import { settleRejoin } from '../sim/happenings.js';   // schema 11's settle
 import '../sim/titles.js';   // (adult industry) titles and bookings: their hooks
 
 /** The save format this version of Mundi writes. Raise it together with a new migration. */
-export const SCHEMA = 11;
+export const SCHEMA = 12;
 
 interface Migration { to: number; what: string; run: (g: any) => void }
 // In order. `run` gets a save at schema `to - 1` and leaves it at `to`.
@@ -68,6 +68,9 @@ const MIGRATIONS: Migration[] = [
     // 11 (named people keep their jobs): the life dilemmas no longer move the world's named people out of their jobs;
     // those they moved go back, settled once the world is known (settleRejoin, sim/happenings.ts).
     { to: 11, what: 'named people back in their jobs', run: g => { g.rejoinTodo = true; } },
+    // 12 (secrets told in the scene): a friend's secret is learned once the scene where they tell it is played, not
+    // when they decide to; secrets marked known by a telling that hasn't been played yet are unknown again.
+    { to: 12, what: 'secrets known once told', run: g => untoldSecrets(g) },
 ];
 
 // Schema 2. Every value moves as it is: friendship toward you (`social.bond`) and romance (`romance[a]`) become the
@@ -239,6 +242,23 @@ function apprenticesToTraining(g: any) {
 // A second run finds the flag set, or settled and gone, and does nothing new.
 function storylinesTodo(g: any) {
     if (g.threads && typeof g.threads === 'object' && Object.keys(g.threads).length) g.threadsTodo = true;
+}
+
+// Schema 12. A friend deciding to tell you their secret marked it known at once, while the moment that tells it waited
+// for a scene (and sometimes never came). For each telling not yet sent to the AI, the secret goes back to unknown and
+// the life points it paid go back too (they're paid again when it's told). Changes nothing the second time: the
+// secret is no longer known, and the points' line is gone.
+function untoldSecrets(g: any) {
+    const threads = g.threads, moments = g.social?.init?.moments;
+    if (!threads || typeof threads !== 'object' || !Array.isArray(moments)) return;
+    for (const m of moments) {
+        if (m?.kind !== 'thread' || m.sent !== undefined || !String(m.tier ?? '').endsWith(':tell')) continue;
+        const id = String(m.tier).slice(0, -5), st = threads[id];
+        if (!st || st.how !== 'friend' || st.known === undefined) continue;
+        const p = g.points, i = Array.isArray(p?.log) ? p.log.findIndex((e: any) => e?.why === `secret:${id}` && e.day === st.known) : -1;
+        if (i >= 0) { const n = Number(p.log[i].n) || 0; p.have = Math.max(0, (p.have ?? 0) - n); p.earned = Math.max(0, (p.earned ?? 0) - n); p.log.splice(i, 1); }
+        delete st.known; delete st.how;
+    }
 }
 
 // Schema 8. Homes can be bought, and the dearest rents went up. Whether this save rents where the rent changed depends

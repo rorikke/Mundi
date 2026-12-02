@@ -6,7 +6,7 @@ import { residents } from './people.js';
 import { whenHolds, levelHolds, parseWhen, calendarOnly, missingWords, threadOwner, withHere } from './when.js';
 import { effectAdd } from './effects.js';
 import { startRumor, rumorPool, liveTogether, YOU } from './living.js';
-import { queueMoment, inviteSoon } from './moments.js';
+import { queueMoment, inviteSoon, momentsOf } from './moments.js';
 import { note, facts } from './facts.js';
 import { homeSpot, takenHomes, normalizeHomes } from './homes.js';
 import { earn } from './points.js';
@@ -26,7 +26,8 @@ const rnd = (g, salt) => { let h = 2166136261; const s = `${g.world}|${g.day}|${
 export const threadStates = (g) => (g.threads ??= {});
 // How long an ending is still news for the AI.
 const NEWS_DAYS = 14;
-// How likely, each day you're together, someone who trusts you enough tells you their secret.
+// How likely, each day you're together, someone who trusts you enough decides to tell you their secret (it's learned
+// once the scene where they tell it is played: toldInScene).
 const TELL = 0.5;
 /** Storylines' numbers: days to answer a last chance; the hours a text can come (from `TEXT_FROM`, when you haven't
  *  been together that day) and an in-person one (from `DAY_FROM`); the most last chances (and nudge texts). */
@@ -822,9 +823,9 @@ export function revealThread(g, w, id, how) {
     return true;
 }
 export const knowsThread = (g, id) => threadStates(g)[id]?.known !== undefined;
-// Who tells you, here and now: someone who trusts you enough tells their secret (a moment: they open up in this scene);
-// a stage that's out in the open is simply known once you see them; a rumor you overheard tells you too. Storylines
-// open as soon as they can, and the deciding scenes come.
+// Who tells you, here and now: someone who trusts you enough tells their secret (a moment: they open up in this scene,
+// and it's known once that scene is played); a stage that's out in the open is simply known once you see them; a rumor
+// you overheard tells you too. Storylines open as soon as they can, and the deciding scenes come.
 export function lookThreads(g, w) {
     const list = systemOn(w, 'living') ? threadsOf(g, w) : [];
     if (!list.length)
@@ -851,20 +852,27 @@ export function lookThreads(g, w) {
         }
         const trust = t.reveal ?? `feels: ${r.name} good`;
         if (rnd(g, `tell|${t.id}`) < TELL && whenHolds(g, w, trust, { key: `thread|${t.id}|reveal` })) {
-            revealThread(g, w, t.id, 'friend');
             queueMoment(g, { who: r.avatar, kind: 'thread', tier: `${t.id}:tell`, text: `${r.name} trusts {{user}} enough now: in this scene ${r.name} tells {{user}} what they have kept to themselves (${t.hidden.replace(/[.\s]+$/, '')}), in their own way.`, until: g.day + 3 });
         }
     }
     decideHere(g, w, list.filter(x => present.has(x.r.avatar)));
 }
-/** Does a thread moment still fit (the stage it came with is still on, or the secret is still being told)? */
+/** Does a thread moment still fit (the stage it came with is still on, or the secret is still to be told)? */
 export function threadMomentFits(g, tier) {
     const [id, i] = tier.split(':');
     const st = threadStates(g)[id];
     if (!st || st.ended)
         return false;
-    return i === 'tell' ? st.known !== undefined : st.stage === Number(i);
+    return i === 'tell' ? st.known === undefined : st.stage === Number(i);
 }
+/** A scene was played where these moments were sent and their people spoke: a secret they were to tell is known now.
+ *  Not before: a telling that waits for its turn (or never gets one) mustn't mark it known. */
+export function toldInScene(g, w, done) {
+    for (const m of done)
+        if (m.kind === 'thread' && m.tier?.endsWith(':tell'))
+            revealThread(g, w, m.tier.slice(0, -5), 'friend');
+}
+const tellingNow = (g, who, id) => momentsOf(g, who).some(m => m.kind === 'thread' && m.tier === `${id}:tell`);
 /* ---------- for the AI ---------- */
 /** The `threads` block: for each person here, their storyline as the player knows it (or doesn't), a recent ending,
  *  an ending played in this scene, the deciding scene, a storyline waiting for you or on another. A secret the player
@@ -901,6 +909,8 @@ export function threadLines(g, w, present) {
         }
         else if (s.tell === 'known')
             out.push(`${n} no longer hides it: ${trim(t.hidden)}.${now} ${n} tells {{user}} if it comes up.`);
+        else if (tellingNow(g, r.avatar, t.id))
+            out.push(`${n} has kept a secret from {{user}}: ${trim(t.hidden)}.${now} {{user}} doesn't know it yet.`); // (the moment says when they tell it)
         else if (s.tell === 'hinted' || (hint() && levelHolds(g, w, r.avatar, 'friend')))
             out.push(`${n} keeps something from {{user}}, but small signs show: ${trim(t.hidden)}.${now} ${n} doesn't say it outright; {{user}} doesn't know it.`);
         else
