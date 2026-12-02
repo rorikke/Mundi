@@ -14,7 +14,7 @@ import { ACT } from './reg.js';
 import { ASKS, canAsk, coolingDown, readiness, stayReadiness, forcedNo, tierNo, notYetAnswer, applyAnswer, pushTooSoon, endRelationship, romOf, friendTier, romanceTier, tierPct, labelToward, addRomance, slowedDown, FRIEND_TIERS, ROMANCE_TIERS, type AskKind, type Change, type Tier } from '../sim/romance.js';
 import { bondOf, social, isPartner, textFrom } from '../sim/social.js';
 import { visitAnswer, askToStay, visitOf, sayGoodbye, atTheDoor, letIn, visitWhen, nightsOf, visitsOn, type Visitor, type VisitNights, type VisitSleep } from '../sim/visitors.js';
-import { myJob, hire, feeOf, waitDays, realDays, WORK_MODES, workShift, jobDef, rankOf, canWork, atWork, offScreen, promoNeeds, promoProgress, perfOf, pendingEvent, chooseEvent, dropEvent, shiftOn, shiftHours, scheduleOf, vacationLeft, sickNo, workRules, weekText, jobPlace, bookOff, callSick, chooseShift, whenText as shiftWhen, noShifts, matesOnShift, type WorkMode, type JobState, type ShiftTime } from '../sim/work.js';
+import { myJob, hire, feeOf, waitDays, realDays, WORK_MODES, workShift, jobDef, rankOf, canWork, atWork, offScreen, promoNeeds, promoProgress, perfOf, pendingEvent, chooseEvent, dropEvent, shiftOn, shiftHours, scheduleOf, vacationLeft, sickNo, workRules, weekText, jobPlace, bookOff, callSick, offClashes, chooseShift, whenText as shiftWhen, noShifts, matesOnShift, type WorkMode, type JobState, type ShiftTime } from '../sim/work.js';
 import { placeOf } from '../sim/places.js';
 import { skillName } from '../sim/hobbies.js';
 import { hm } from '../sim/time.js';
@@ -504,6 +504,13 @@ export function relOverlays() { return `${visitFormHtml()}${trackPickHtml()}${wo
 
 Object.assign(INPUT, { 'birth-name': (el) => { BIRTH.name = el.value; notify(); } });
 
+// A shift taken off (a day off, a sick call), then a warning for each plan it leaves without a slot (a bar request
+// booked for that shift): the days newly off are those it marked.
+function takeOff(g: Save, w: WorldDef, take: () => string) {
+    const j = g.player.job as JobState | null, before = new Set(Object.keys(j?.off ?? {}));
+    const m = take(); if (m) toast(m, 'info');
+    for (const d of Object.keys(j?.off ?? {})) if (!before.has(d)) offClashes(g, w, Number(d)).forEach(x => toast(x, 'warn'));
+}
 Object.assign(ACT, {
     'vis-open': (el) => { const g = game(); const who = el.dataset.who!; Object.assign(VIS, { who, nights: 2, sleep: g && isPartner(g, who) ? 'yours' : 'sofa' }); notify(); },
     'vis-cancel': () => { VIS.who = ''; notify(); },
@@ -592,8 +599,8 @@ Object.assign(ACT, {
         saveGame(); refreshPrompt(); notify();
     },
     'work-ev-skip': () => { const g = game(); if (g) { dropEvent(g); saveGame(); } notify(); },
-    'wk-off': (el) => { const g = game(); const w = g && getWorld(g.world); if (!g || !w) return; const m = bookOff(g, w, Number(el.dataset.day)); if (m) toast(m, 'info'); saveGame(); notify(); },
-    'wk-sick': () => { const g = game(); const w = g && getWorld(g.world); if (!g || !w) return; const m = callSick(g, w); if (m) toast(m, 'info'); saveGame(); refreshPrompt(); notify(); },
+    'wk-off': (el) => { const g = game(); const w = g && getWorld(g.world); if (!g || !w) return; takeOff(g, w, () => bookOff(g, w, Number(el.dataset.day))); saveGame(); notify(); },
+    'wk-sick': () => { const g = game(); const w = g && getWorld(g.world); if (!g || !w) return; takeOff(g, w, () => callSick(g, w)); saveGame(); refreshPrompt(); notify(); },
     'wk-shift': (el) => { const g = game(); const w = g && getWorld(g.world); if (!g || !w) return; const m = chooseShift(g, w, el.dataset.id!); if (m) toast(m, 'success'); saveGame(); notify(); },
 });
 

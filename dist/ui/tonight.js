@@ -2,7 +2,9 @@
 // your job's card while the bars play (the `nightwork` system and adult content on) and your job has a night. It shows
 // the bar and whether it opens tonight, the night's card (the lines the last bar shift summed up), tonight's patrons
 // with their faces where they're drawn, your book (the regulars and their loyalty), the month's ranking with your row
-// marked, and the requests offered (Take, Refuse) and booked; and the Work app's badge for requests you haven't seen.
+// marked, and the requests: offered (until when, Take on a day that fits, Refuse) and booked (for which day, Move to
+// another day that fits, Give up), with a warning on one whose day lost its slot; and the Work app's badge for requests
+// you haven't seen.
 // The engine owns every number: the view is `nightApi.tonight` (sim/patrons.ts fills it in, session A), the night's
 // lines `nightApi.nightDone` (A), and the answers to a request go through `tonightActs` (sim/barnights.ts's take and
 // refuse, session B). This file only draws and calls; until those come, it draws nothing and the buttons do nothing.
@@ -14,16 +16,15 @@ import { worldFile, getWorld } from '../core/world.js';
 import { num, safeUrl } from '../core/safe.js';
 import { nightPeopleOf } from '../core/nightwork.js';
 import { nightApi, myNight, peekNight } from '../sim/nightwork.js';
-import { takeRequest, refuseRequest } from '../sim/barnights.js';
+import { takeRequest, refuseRequest, bookRequest, dropRequest, requestsView } from '../sim/barnights.js';
+import { NIGHT_KEEP } from '../sim/nightwork.js';
+import { money } from '../sim/needs.js';
 import { weekday } from '../sim/time.js';
 import { peekLife } from '../sim/stance.js';
 import { thumb } from '../st/bridge.js';
 import { nightTalkInApp } from './nighttalk.js';
-import { ACT } from './reg.js';
-/* ---------- the calls the merge fills in ---------- */
-/** What a request's buttons call: sim/barnights.ts's `takeRequest`/`refuseRequest`, each answering with the line to
- *  show ('' for none). A hook object, so a test can put its own in. */
-export const tonightActs = { take: (g, w, id) => takeRequest(g, w, id).text, refuse: (g, w, id) => refuseRequest(g, w, id).text };
+import { ACT, INPUT } from './reg.js';
+export const tonightActs = { list: requestsView, take: takeRequest, refuse: refuseRequest, move: bookRequest, drop: dropRequest };
 /* ---------- the night's card ---------- */
 /** The last bar shift's card (memory only: it's the end of a shift's result, as its toasts are, kept to read again in
  *  the panel until the next night): the bar job, the day it was worked, its lines, and whether it's been seen. */
@@ -120,12 +121,60 @@ function boardHtml(v) {
         return '';
     return `<h5>This month's ranking</h5><ol class="mu-tn-board">${rows.map((r, i) => `<li class="${r.you ? 'is-you' : ''}"><b>${n(i + 1)}</b><span data-notr>${esc(r.who)}</span><small>${n(r.score)}</small>${r.you ? '<em>You</em>' : ''}</li>`).join('')}</ol>`;
 }
-function requestsHtml(v) {
-    const list = Array.isArray(v.requests) ? v.requests : [];
-    const open = list.filter(r => !r.booked), booked = list.filter(r => r.booked);
-    const row = (r) => `<li class="mu-tn-req${r.booked ? ' is-booked' : ''}" data-req="${esc(r.id)}"><b data-notr>${esc(r.name)}</b>${r.text ? `<small data-notr>${esc(r.text)}</small>` : ''}
-        ${r.booked ? '<em>Booked</em>' : `<span class="mu-tn-btns"><button data-act="tn-take" data-id="${esc(r.id)}">Take</button><button class="mu-ghost" data-act="tn-refuse" data-id="${esc(r.id)}">Refuse</button></span>`}</li>`;
-    return `<h5>Requests</h5>${open.length || booked.length ? `<ul class="mu-tn-reqs">${[...booked, ...open].map(row).join('')}</ul>` : `<p class="mu-muted">${esc('No requests this week.')}</p>`}`;
+// A request's day as the panel says it: tonight (today for a day off's), tomorrow, or its weekday and number.
+function dayLabel(g, d, takes) {
+    if (d === g.day)
+        return takes === 'day' ? 'Today' : 'Tonight';
+    if (d === g.day + 1)
+        return 'Tomorrow';
+    return `${weekday(d)}, day ${Math.round(d)}`;
+}
+const TAKES = { night: 'During a shift', after: 'After closing', event: 'At an event night', day: 'On a day off' };
+// Who asks, when it's done and what it pays when it goes well (the engine's numbers: a great one pays a little more).
+function reqMeta(w, r) {
+    const p = r.pays, bits = [...(r.who ? [`For ${r.who}`] : []), TAKES[r.takes] ?? TAKES.night];
+    if (num(p.money) > 0)
+        bits.push(`Pays ${money(w, num(p.money))}`);
+    if (num(p.loyalty) > 0)
+        bits.push(`Loyalty +${Math.round(num(p.loyalty))}`);
+    if (num(p.board) > 0)
+        bits.push(`Ranking +${Math.round(num(p.board))}`);
+    return `<small class="mu-tn-req-meta">${esc(bits.join(' · '))}</small>`;
+}
+const dayOptions = (g, r, days, pick) => days.map(d => `<option value="${n(d)}" ${d === pick ? 'selected' : ''}>${esc(dayLabel(g, d, r.takes))}</option>`).join('');
+// A booked request: its day (or Now), a warning when its shift was taken off, Move to another day that fits, Give up.
+// One that is a part of tonight's live event night (`fixed`) has neither.
+function bookedRow(g, w, r) {
+    const fixed = r.fixed;
+    const other = r.days.filter(d => d !== r.day);
+    const choice = r.fits ? [r.day, ...other].sort((a, b) => a - b) : other;
+    const move = fixed || !other.length ? ''
+        : `<label class="mu-tn-move"><span>${esc('Move to')}</span><select data-input="tn-move" data-id="${esc(r.id)}">${r.fits ? '' : `<option value="" selected disabled>${esc('Pick a day')}</option>`}${dayOptions(g, r, choice, r.day)}</select></label>`;
+    const note = r.now ? `<p class="mu-tn-req-now">${esc('You can do it now: it\'s in your actions.')}</p>`
+        : r.fits ? ''
+            : `<p class="mu-tn-req-warn">${esc(other.length ? 'That shift is off now, so there\'s no slot for it: move it to another day or it\'s missed.' : 'That shift is off now and no other day fits it: give it up, or it\'s missed (which costs more loyalty).')}</p>`;
+    return `<li class="mu-tn-req is-booked${r.fits ? '' : ' is-lost'}${r.now ? ' is-now' : ''}" data-req="${esc(r.id)}"><div class="mu-tn-req-top"><b data-notr>${esc(r.name)}</b><em>${esc(r.now ? 'Now' : dayLabel(g, r.day, r.takes))}</em></div>
+        ${r.text ? `<small data-notr>${esc(r.text)}</small>` : ''}${reqMeta(w, r)}${note}
+        ${fixed ? '' : `<span class="mu-tn-btns">${move}<button class="mu-ghost" data-act="tn-drop" data-id="${esc(r.id)}" title="${esc('Costs a little loyalty, less than missing it')}">${esc('Give up')}</button></span>`}</li>`;
+}
+// An offered request: how long it stays open, Take on the day picked (the first that fits, chosen), Refuse.
+function offeredRow(g, w, r, full) {
+    const until = num(r.until), open = until <= g.day ? 'Last day to take it' : until === g.day + 1 ? 'Open until tomorrow' : `Open until ${weekday(until)}`;
+    const take = full ? `<small class="mu-muted">${esc(`You already have ${NIGHT_KEEP.booked} requests booked.`)}</small>`
+        : r.days.length ? `<select class="mu-tn-day" aria-label="${esc('Day')}">${dayOptions(g, r, r.days, r.days[0])}</select><button data-act="tn-take" data-id="${esc(r.id)}">${esc('Take')}</button>`
+            : `<small class="mu-muted">${esc('No day fits it in the next two weeks.')}</small>`;
+    return `<li class="mu-tn-req" data-req="${esc(r.id)}"><div class="mu-tn-req-top"><b data-notr>${esc(r.name)}</b><em class="is-open">${esc(open)}</em></div>
+        ${r.text ? `<small data-notr>${esc(r.text)}</small>` : ''}${reqMeta(w, r)}
+        <span class="mu-tn-btns">${take}<button class="mu-ghost" data-act="tn-refuse" data-id="${esc(r.id)}">${esc('Refuse')}</button></span></li>`;
+}
+function requestsHtml(g, w) {
+    const list = tonightActs.list(g, w);
+    const booked = list.filter(r => r.booked).sort((a, b) => a.day - b.day), open = list.filter(r => !r.booked).sort((a, b) => num(a.until) - num(b.until));
+    const full = booked.length >= NIGHT_KEEP.booked;
+    const head = `<h5>Requests${booked.length ? ` <small>${esc(`${booked.length} of ${NIGHT_KEEP.booked} booked`)}</small>` : ''}</h5>`;
+    if (!list.length)
+        return `${head}<p class="mu-muted">${esc('No requests this week.')}</p>`;
+    return `${head}<ul class="mu-tn-reqs">${booked.map(r => bookedRow(g, w, r)).join('')}${open.map(r => offeredRow(g, w, r, full)).join('')}</ul>`;
 }
 /** The Tonight panel for the Work app ('' when it doesn't show: the bars off, adult off, no job with a night). */
 export function tonightHtml(g, w) {
@@ -134,7 +183,7 @@ export function tonightHtml(g, w) {
         return '';
     const { job, v } = t;
     return `<section class="mu-ph-card mu-tn" data-keep="tonight"><h4><span data-notr>${esc(v.name)}</span><em class="mu-tn-open${v.open ? ' is-open' : ''}">${esc(v.open ? 'Open tonight' : 'Closed tonight')}</em></h4>
-        ${lawHtml(g, job)}${nightTalkInApp(g, w)}${cardHtml(g, job)}${patronsHtml(g, w, job, v)}${boardHtml(v)}${requestsHtml(v)}</section>`;
+        ${lawHtml(g, job)}${nightTalkInApp(g, w)}${cardHtml(g, job)}${patronsHtml(g, w, job, v)}${boardHtml(v)}${requestsHtml(g, w)}</section>`;
 }
 /* ---------- the badge ---------- */
 // Which offered requests you've seen (the save's night record, `seen`: a request's id → the day it was offered), so the
@@ -161,19 +210,26 @@ export function seeTonight(g, w) {
     return true;
 }
 /* ---------- the buttons ---------- */
+// Take reads the day picked beside its button; Move is the day list itself, on change.
 function answer(el, how) {
     const g = game();
     const w = g && getWorld(g.world);
     const id = el.dataset.id;
     if (!g || !w || !id || !tonightView(g, w))
         return;
-    const said = tonightActs[how](g, w, id);
-    if (said)
-        toast(said, how === 'take' ? 'success' : 'info');
+    const pick = how === 'take' ? el.closest?.('li')?.querySelector('.mu-tn-day')?.value : how === 'move' ? el.value : '';
+    const day = pick ? Number(pick) : undefined;
+    if (how === 'move' && day === undefined)
+        return;
+    const said = how === 'take' ? tonightActs.take(g, w, id, day) : how === 'move' ? tonightActs.move(g, w, id, day) : tonightActs[how](g, w, id);
+    if (said.text)
+        toast(said.text, !said.ok ? 'warn' : how === 'take' || how === 'move' ? 'success' : 'info');
     saveGame();
     notify();
 }
 Object.assign(ACT, {
     'tn-take': (el) => answer(el, 'take'),
     'tn-refuse': (el) => answer(el, 'refuse'),
+    'tn-drop': (el) => answer(el, 'drop'),
 });
+INPUT['tn-move'] = (el) => answer(el, 'move');

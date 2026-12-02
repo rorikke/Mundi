@@ -713,6 +713,10 @@ export const shiftStarts: ((g: Save, w: WorldDef, o: Occupation, s: ShiftTime) =
 /** Minutes of a shift's day already worked inside it some other way (the night bars' event-night parts,
  *  sim/barnights.ts), taken off the time a late start is measured by. */
 export const shiftCredit: ((g: Save, day: number) => number)[] = [];
+/** What a shift taken off (a day off booked, a sick call) clashes with, as warnings to show after its own line
+ *  (sim/barnights.ts: the bar's requests booked for that day). A hook list, as `shiftStarts`. */
+export const offTaken: ((g: Save, w: WorldDef, day: number) => string[])[] = [];
+export const offClashes = (g: Save, w: WorldDef, day: number) => offTaken.flatMap(f => f(g, w, day));
 // `hours`: a shorter shift (leaving early for a date): pay, tiredness and progress are for the hours worked.
 export function workShift(g: Save, w: WorldDef, mode: WorkMode = 'normal', hours?: number): string[] {
     const j = jobOf(g); const o = myJob(g, w);

@@ -18,7 +18,7 @@ import { WEEKDAY_IDS, exampleTag } from '../core/world.js';
 import { nightOn, myNight, nightOf, peekNight, barOf, NIGHT_KEEP, nightScores, nightRolls } from './nightwork.js';
 import { nightLink, engineActions, sceneLines, onLook, onHour, onDay, onRoll } from './hooks.js';
 import { dressRules, kindOf, keptOutfit } from './dress.js';
-import { myJob, shiftOn, jobPlace, addPerf, hourlyPay, rankOf, shiftCredit, shiftStarts } from './work.js';
+import { myJob, shiftOn, jobPlace, addPerf, hourlyPay, rankOf, shiftCredit, shiftStarts, offTaken } from './work.js';
 import { trackOf } from './tracks.js';
 import { presentAt } from './people.js';
 import { rollBonus, rollD20 } from './dice.js';
@@ -489,16 +489,18 @@ export function fillOffers(g, w, rnd = Math.random) {
         offered.push({ id: r.id, bar: b.job, day: g.day });
     return got.length ? [`New request${got.length === 1 ? '' : 's'} at ${b.o.name}: ${listed(got.map(r => r.name))}.`] : [];
 }
-/** (For session U) Your bar's requests: offered (until when) and booked (for which day). */
+/** Your bar's requests (the Tonight panel): offered (until when) and booked (for which day). */
 export function requestsView(g, w) {
     const b = myBar(g, w), n = peekNight(g);
     if (!b || !n)
         return [];
+    const ready = requestNow(g, w)?.r.id;
     const view = (o, booked) => {
         const r = reqDef(w, o);
         if (!r)
             return null;
-        return { id: r.id, name: r.name, text: r.text ?? '', who: askerOf(g, w, b.job, b.night, r.who).name, takes: takesOf(r), booked, day: o.day, ...(booked ? {} : { until: o.day + REQUESTS.week }), days: booked ? [o.day] : requestDays(g, w, r.id), pays: { ...(r.pays ?? {}) } };
+        const days = requestDays(g, w, r.id), live = booked && inLiveNight(g, w, r.id), fit = booked ? days.includes(o.day) || ready === r.id || live : days.length > 0;
+        return { id: r.id, name: r.name, text: r.text ?? '', who: askerOf(g, w, b.job, b.night, r.who).name, takes: takesOf(r), booked, day: o.day, ...(booked ? {} : { until: o.day + REQUESTS.week - 1 }), days, fits: fit, now: booked && ready === r.id, fixed: live, pays: { ...(r.pays ?? {}) } };
     };
     return [...n.requests.offered.filter(o => o.bar === b.job).map(o => view(o, false)), ...n.requests.booked.filter(o => o.bar === b.job).map(o => view(o, true))].filter((x) => !!x);
 }
@@ -583,6 +585,34 @@ export function refuseRequest(g, w, id) {
     loyalty(g, w, b.job, b.night, ask, -REQUESTS.refused);
     return { ok: true, text: `You turned down ${r.name}.${ask.key && ask.kind !== 'manager' ? ` ${ask.name} is a little disappointed.` : ''}` };
 }
+/** Give up a booked request before its day: it goes, and costs the asker's loyalty as turning it down would (less than
+ *  missing it). Not one already playing in tonight's event night. */
+export function dropRequest(g, w, id) {
+    const b = myBar(g, w), n = peekNight(g), i = n?.requests?.booked?.findIndex(x => x.id === id && x.bar === b?.job) ?? -1;
+    const r = b?.night.requests?.find(x => x.id === id);
+    if (!b || !n || i < 0 || !r)
+        return { ok: false, text: 'That request isn\'t booked.' };
+    if (inLiveNight(g, w, id))
+        return { ok: false, text: 'It\'s part of tonight\'s event night now.' };
+    n.requests.booked.splice(i, 1);
+    const ask = askerOf(g, w, b.job, b.night, r.who);
+    loyalty(g, w, b.job, b.night, ask, -REQUESTS.refused);
+    return { ok: true, text: `You gave up ${r.name}.${ask.key && ask.kind !== 'manager' ? ` ${ask.name} is a little disappointed.` : ''}` };
+}
+const inLiveNight = (g, w, id) => !!liveNight(g, w)?.scenes.some(s => s.req === id);
+// A shift taken off (a day off, a sick call): a warning for each request booked for that day that no longer has a slot.
+offTaken.push((g, w, day) => {
+    const b = myBar(g, w), n = peekNight(g);
+    if (!b || !n)
+        return [];
+    return n.requests.booked.filter(o => o.bar === b.job && o.day === day).flatMap(o => {
+        const r = reqDef(w, o);
+        if (!r || fits(g, w, r, day) || inLiveNight(g, w, r.id))
+            return [];
+        return [requestDays(g, w, r.id).length ? `${r.name} was booked for that shift: move it to another day in the Tonight panel, or it's missed.`
+                : `${r.name} was booked for that shift and no other day fits it: give it up in the Tonight panel, or it's missed.`];
+    });
+});
 const dayWord = (g, d) => (d === g.day ? 'tonight' : d === g.day + 1 ? 'tomorrow' : `on day ${d}`);
 // Loyalty into the book (by the asker's key; a patron type with nobody in the book yet: no one to hold it).
 function loyalty(g, w, bar, night, ask, n) {
@@ -669,8 +699,8 @@ function requestNow(g, w) {
                 return { r, o };
             continue;
         }
-        if (!s || g.player.loc !== b.place)
-            continue;
+        if (!s || g.player.loc !== b.place || g.player.job?.off?.[o.day])
+            continue; // (a shift taken off: no slot)
         if (k === 'night' && now >= s.start - 60 && now <= s.end + 60 - REQUESTS.minutes.night)
             return { r, o };
         if (k === 'after' && now >= s.end - 30 && now <= s.end + 120)
@@ -891,7 +921,8 @@ export function nightAgenda(g, w, d) {
             continue;
         const s = shiftOn(g, w, b.o, d), k = takesOf(r);
         const from = k === 'day' || !s ? d * 1440 : k === 'after' ? s.end : s.start;
-        out.push({ from, ...(k === 'day' ? { allDay: true } : {}), title: `Request: ${r.name}`, sub: k === 'after' ? 'After closing' : k === 'day' ? 'A day off' : k === 'event' ? 'At the event night' : b.o.name, done: false, kind: 'request' });
+        const lost = d >= g.day && !fits(g, w, r, d) && !inLiveNight(g, w, r.id) && requestNow(g, w)?.r.id !== r.id;
+        out.push({ from, ...(k === 'day' ? { allDay: true } : {}), title: `Request: ${r.name}`, sub: lost ? 'No slot that day: move it' : k === 'after' ? 'After closing' : k === 'day' ? 'A day off' : k === 'event' ? 'At the event night' : b.o.name, done: false, kind: 'request' });
     }
     return out;
 }
