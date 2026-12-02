@@ -194,49 +194,92 @@ export function placeNamed(g, w, said) {
         return scored[0].id;
     return isScenario(w) ? outingId(said) : '';
 }
-// The time a scene named: "today 21:00", "tomorrow 9:30 pm", "Friday 20:00" (within the week ahead); -1 if unclear.
-export function timeNamed(g, said) {
-    const t = norm(said);
-    const m = /\b(\d{1,2})(?: (\d{2}))?(?: ?(am|pm))?\b/.exec(t.replace(/(\d)(am|pm)\b/, '$1 $2'));
-    if (!m)
-        return -1;
-    let h = Number(m[1]);
-    const min = Number(m[2] ?? 0), ap = m[3];
-    if (ap === 'pm' && h < 12)
-        h += 12;
-    else if (ap === 'am' && h === 12)
-        h = 0;
-    if (h > 24 || min > 59)
-        return -1;
-    let d = /\btomorrow\b/.test(t) ? g.day + 1 : g.day;
-    const wd = WEEKDAYS.findIndex(x => t.includes(x.toLowerCase()));
+// The day a scene named (today, tonight, tomorrow, a weekday within the week ahead), or null.
+function dayNamed(g, t) {
+    if (/\btomorrow\b/.test(t))
+        return g.day + 1;
+    const wd = WEEKDAYS.findIndex(x => new RegExp(`\\b${x.toLowerCase()}\\b`).test(t));
     if (wd >= 0) {
         for (let k = 0; k < 7; k++)
-            if (weekday(g.day + k) === WEEKDAYS[wd]) {
-                d = g.day + k;
-                break;
-            }
+            if (weekday(g.day + k) === WEEKDAYS[wd])
+                return g.day + k;
     }
-    else if (/\btonight\b|\bthis evening\b/.test(t) && h < 12 && !ap)
-        h += 12;
-    return d * 1440 + (h % 24) * 60 + min + (h === 24 ? 1440 : 0);
+    return /\b(today|tonight|this (morning|afternoon|evening))\b/.test(t) ? g.day : null;
 }
+// A part of the day said without an hour: the hours to try, the likeliest first (minutes after midnight).
+const PARTS = [
+    [/\btonight\b/, [1200, 1140, 1260]],
+    [/\bmorning\b/, [600, 540, 660]],
+    [/\b(lunch|noon|midday)\b/, [720, 750, 780]],
+    [/\bafternoon\b/, [900, 840, 780, 960]],
+    [/\b(evening|dinner|after work)\b/, [1140, 1080, 1200]],
+    [/\bnight\b/, [1260, 1200, 1320]],
+];
+const DAY_ONLY = [1140, 1080, 1200, 900]; // a day and nothing more: an evening, else the afternoon
+// The times a scene named, the likeliest first: one for "today 21:00", "tomorrow 9:30 pm", "Friday 20:00"; a few for
+// "tomorrow evening" or "Sunday" (the engine takes the first that suits them). None if no day or hour was said.
+export function timesNamed(g, said) {
+    const t = norm(said), d = dayNamed(g, t);
+    const m = /\b(\d{1,2})(?: (\d{2}))?(?: ?(am|pm))?\b/.exec(t.replace(/(\d)(am|pm)\b/, '$1 $2'));
+    if (m) {
+        let h = Number(m[1]);
+        const min = Number(m[2] ?? 0), ap = m[3];
+        if (ap === 'pm' && h < 12)
+            h += 12;
+        else if (ap === 'am' && h === 12)
+            h = 0;
+        else if (!ap && h < 12 && /\b(tonight|evening|night)\b/.test(t))
+            h += 12;
+        if (h > 24 || min > 59)
+            return [];
+        return [(d ?? g.day) * 1440 + (h % 24) * 60 + min + (h === 24 ? 1440 : 0)];
+    }
+    const part = PARTS.find(([re]) => re.test(t))?.[1];
+    if (part)
+        return part.map(x => (d ?? g.day) * 1440 + x);
+    return d == null ? [] : DAY_ONLY.map(x => d * 1440 + x);
+}
+export const timeNamed = (g, said) => timesNamed(g, said)[0] ?? -1;
 // `text`: a refusal makes them text you to take it back (after the scene; during it, the scene is told instead).
 export async function agreeInScene(g, w, avatar, l, { text = true } = {}) {
     const r = g.cast[avatar];
     if (!r || !systemOn(w, 'plans'))
         return { ok: false, why: '' };
-    const place = placeNamed(g, w, l.place), from = timeNamed(g, l.when), now = nowAbs(g);
-    if (!place || from < 0)
+    const place = placeNamed(g, w, l.place), times = timesNamed(g, l.when), now = nowAbs(g);
+    if (!place || !times.length)
         return { ok: false, why: 'unclear' };
-    if (from <= now || from > now + 7 * 1440)
+    const ahead = times.filter(t => t > now && t <= now + 7 * 1440);
+    if (!ahead.length)
         return { ok: false, why: 'late' };
     const kind = /date/i.test(l.kind) && systemOn(w, 'romance') && canDate(g, avatar) ? 'date' : 'hangout';
-    const skipOk = l.skip && canSkipFor(g, avatar, from);
-    const ans = check(g, w, avatar, place, from, from + PLAN_LENGTH, kind, HANGOUT_BOND, skipOk);
     const where = place === playerHomeId ? `${personaName()}'s place` : placeOf(g, w, place)?.name ?? l.place;
-    if (!ans.ok && ans.why === 'They already have plans with you then.')
-        return { ...ans, known: true, where, at: from };
+    // already planned then (the Plans app, the chat after a reply, an earlier verdict): nothing new
+    const set = ahead.find(t => social(g).appts.some(a => a.avatar === avatar && livePlan(a) && overlaps(a, t, t + PLAN_LENGTH)));
+    if (set != null)
+        return { ok: false, why: 'They already have plans with you then.', known: true, where, at: set };
+    // the likeliest hour that suits them; skipping work only when no hour does, and the scene said so
+    const tryAt = (t, skip) => check(g, w, avatar, place, t, t + PLAN_LENGTH, kind, HANGOUT_BOND, skip);
+    let from = ahead[0], ans = tryAt(from, false);
+    for (const t of ahead.slice(1)) {
+        if (ans.ok)
+            break;
+        const a = tryAt(t, false);
+        if (a.ok) {
+            from = t;
+            ans = a;
+        }
+    }
+    if (!ans.ok && l.skip)
+        for (const t of ahead) {
+            if (!canSkipFor(g, avatar, t))
+                continue;
+            const a = tryAt(t, true);
+            if (a.ok) {
+                from = t;
+                ans = a;
+                break;
+            }
+        }
     if (ans.ok) {
         const a = add(g, avatar, place, from, kind);
         const prevSkip = skipped(g)[avatar] ?? null;
@@ -244,9 +287,9 @@ export async function agreeInScene(g, w, avatar, l, { text = true } = {}) {
             a.skip = true;
             skipped(g)[avatar] = from;
         }
-        const noted = [remember(g, inviteFact(kind, ''), [r.name, where, `day ${Math.floor(from / 1440)} at ${hm(from % 1440)}`, ''], [avatar], g.player.loc, 'plan').id];
+        const noted = [remember(g, inviteFact(kind, ''), [r.name, where, `day ${Math.floor(from / 1440)} at ${hm(from % 1440)}`, ''], [avatar], g.player.loc, 'plan')].map(factKey);
         if (ans.skip)
-            noted.push(remember(g, '{0} skipped work to meet {u}.', [r.name], [avatar], g.player.loc, 'plan').id);
+            noted.push(factKey(remember(g, '{0} skipped work to meet {u}.', [r.name], [avatar], g.player.loc, 'plan')));
         spendFavor(g, ans, r);
         return { ...ans, made: true, where, at: from, id: a.id, facts: noted, prevSkip };
     }
@@ -257,6 +300,8 @@ export async function agreeInScene(g, w, avatar, l, { text = true } = {}) {
     await textFrom(g, w, avatar, `In person, ${r.name} agreed to ${what} with ${personaName()} at ${where}, ${when(g, from)}, but now realizes they can't make it after all. They apologize in one short, ${ans === NOT_YOU ? 'cool' : 'kind'} ${lex(w, 'msgNoun')} and may suggest another time. Reason: ${reasonOf(r, ans)}`, "I'm so sorry, I can't make it then after all.");
     return { ...ans, where, at: from };
 }
+// A fact told apart from the others: ids alone repeat once the list is full (the minute and the list's length).
+const factKey = (f) => `${f.id}|${f.t}|${(f.a ?? []).join('|')}`;
 // A plan made from a reply that is gone (swiped away, edited, deleted) before it started: taken back without a trace,
 // as if never agreed (no grudge, unlike calling it off). A favor it spent stays spent.
 export function dropScenePlan(g, p) {
@@ -274,7 +319,7 @@ export function dropScenePlan(g, p) {
     if (gone.size) {
         const list = facts(g);
         for (let i = list.length - 1; i >= 0; i--)
-            if (gone.has(list[i].id))
+            if (gone.has(factKey(list[i])))
                 list.splice(i, 1);
     }
     return true;

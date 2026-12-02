@@ -34,7 +34,7 @@ export const TIME_TALK = /\b\d{1,2}(:\d{2})?\s*(am|pm|h|o'?clock)\b|\b\d{1,2}:\d
 // The "Plan | …" line's format, for the verdict and the check after a reply (sim/talkplans.ts).
 export const planFormat = (g: Save, w: WorldDef, me: string) =>
     `Plan | Name | the place, as named in the scene | today 21:00 | hang out\n` +
-    `The day is today, tomorrow or a weekday (now it is ${weekday(g.day)}, ${hm(g.minutes)}), the time in 24-hour form. ${systemOn(w, 'romance') ? 'Write date instead of hang out for a romantic date. ' : ''}For ${me}'s home write: ${me}'s home. If they said or clearly showed they would skip work or take time off for it, end the line with: | skips work. `;
+    `The day is today, tomorrow or a weekday (now it is ${weekday(g.day)}, ${hm(g.minutes)}), then the time in 24-hour form; if only a part of the day was said, write that instead (tomorrow evening), and if no time at all, the day alone (Sunday). One line for each plan. ${systemOn(w, 'romance') ? 'Write date instead of hang out for a romantic date. ' : ''}For ${me}'s home write: ${me}'s home. If they said or clearly showed they would skip work or take time off for it, end the line with: | skips work. `;
 
 /* ---------- the answer ---------- */
 
@@ -108,7 +108,7 @@ export async function verdictNow(g: Save, w: WorldDef, reason: string, { end = f
         const could = people.filter(p => verdictCould(g, w, p.avatar, privateHere)).map(p => p.avatar);
         const hurt = people.map(p => { const gr = grudgeOf(g, p.avatar); return gr ? `${p.name} (${gr.tag.replace(/^Hurt: /, '')})` : ''; }).filter(Boolean);
         const already = people.map(p => { const c = counted[p.avatar]; return c && (c.f || c.r) ? `${p.name}: friendship ${c.f >= 0 ? '+' : ''}${c.f.toFixed(1)}${c.r ? `, romance ${c.r >= 0 ? '+' : ''}${c.r.toFixed(1)}` : ''}` : ''; }).filter(Boolean);
-        const plansAsk = plans ? `If ${me} and one of them clearly agreed in this scene to meet up later at a definite time (both said yes; not a vague "sometime", not called off), add a line for it, exactly like this:\n` + planFormat(g, w, me) : '';
+        const plansAsk = plans ? `If ${me} and one of them clearly agreed in this scene to meet up later on a given day (both said yes; not a vague "sometime", not called off), add a line for each plan, exactly like this:\n` + planFormat(g, w, me) : '';
         const prompt = `A scene in ${w.name} between ${me} and ${people.map(p => p.name).join(', ')} has just ended.\n\n` +
             `${noted.length ? `What surely happened meanwhile:\n${noted.join('\n')}\n\n` : ''}What was said:\n${talk}\n\n` +
             `${judge && moments.length ? `The story asked for these moments in this scene (judge how ${me} responded to them, if they happened): ${moments.join(' ')}\n\n` : ''}` +

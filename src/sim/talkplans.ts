@@ -9,8 +9,8 @@ import { getWorld, systemOn, type WorldDef } from '../core/world.js';
 import { tr } from '../core/tr.js';
 import { quiet, personaName, speakerOf, saveChat } from '../st/bridge.js';
 import { fpOf, textOf, openScene, openMessages } from './msglog.js';
-import { parsePlans, planFormat, TIME_TALK, tellPlan, whenText } from './verdict.js';
-import { agreeInScene, dropScenePlan, talkFixes } from './plans.js';
+import { parsePlans, planFormat, TIME_TALK, tellPlan } from './verdict.js';
+import { agreeInScene, dropScenePlan, talkFixes, when } from './plans.js';
 import { social } from './social.js';
 
 /** A plan made from a reply: `fp` the reply, `scene` the open window it belongs to (msglog's openScene). */
@@ -59,9 +59,9 @@ async function ask(g: Save, w: WorldDef, recent: any[], fp: string) {
         if (!people.length) return;
         const talk = recent.map(m => `${m.is_user ? me : String(m.name ?? '')}: ${textOf(m).slice(0, 600)}`).join('\n');
         const prompt = `In ${w.name}, ${me} is in a scene with ${people.map(p => p.name).join(', ')}. The latest messages:\n${talk}\n\n` +
-            `Did ${me} and one of them just agree, in these messages, to meet up later at a definite time (both said yes; not a vague "sometime", not called off)? If so, write one line exactly like this:\n` +
+            `Did ${me} and one of them just agree, in these messages, to meet up later on a given day (both said yes; not a vague "sometime", not called off)? If so, write a line for each plan, exactly like this:\n` +
             planFormat(g, w, me) + `If not, write only: none.`;
-        const out = await quiet(prompt, 120, 'You read a scene for plans it made. You answer only with a line in the given format, or none.');
+        const out = await quiet(prompt, 200, 'You read a scene for plans it made. You answer only with lines in the given format, or none.');
         // swiped away or settled while the question ran: this reply's answer no longer counts
         const now = game();
         const shown = now === g ? openMessages().find(m => fpOf(m) === fp) : null;
@@ -80,10 +80,10 @@ async function ask(g: Save, w: WorldDef, recent: any[], fp: string) {
                 changed = true;
             } else if (!ans.ok && !ans.known && ans.reason) {
                 const what = /date/i.test(l.kind) ? 'go on a date' : 'meet up';
-                talkFixes(g).push({ fp, avatar: p.avatar, line: `${p.name} just agreed to ${what} with {{user}} ${whenText(g, ans.at!)}${ans.where ? ` at ${ans.where}` : ''}, but can't: ${ans.reason} In ${p.name}'s next reply, ${p.name} realizes it and says so in their own words (keeping any secret), and may offer another time.` });
+                talkFixes(g).push({ fp, avatar: p.avatar, line: `${p.name} just agreed to ${what} with {{user}} ${when(g, ans.at!)}${ans.where ? ` at ${ans.where}` : ''}, but can't: ${ans.reason} In ${p.name}'s next reply, ${p.name} realizes it and says so in their own words (keeping any secret), and may offer another time.` });
                 toast(fmt("{0} can't make it then after all, and will say so.", p.name), 'info');
                 changed = true;
-            }
+            } else if (ans.why === 'unclear') toast(fmt('You agreed to meet {0}, but not clearly where or when: make the plan from their page in People.', p.name), 'info');
         }
         if (changed) { saveGame(); notify(); void refresh(); }
     } catch (e) { console.warn('[Mundi] plans in the chat', e); }
