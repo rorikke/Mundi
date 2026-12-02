@@ -5,6 +5,7 @@
 // A new field nobody can edit fails the build. Run: node tests/parity.test.mjs [repo root]
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { stage, browser, world } from './env.mjs';
 
@@ -21,7 +22,9 @@ const DYNAMIC = [/^homes\.kinds\.[^.]+/, /^cast\.routineTemplates\.[^.]+/, /^lex
     /^actions\.\*\.roll\.(success|fail)\.effects\.[^.]+/, /^cast\.routineTemplates\.\*\.(weekday|weekend)/, /^traitInfo\.[^.]+/,
     /^goals\.names\.[^.]+/, /^rewards\.(names|prices)\.[^.]+/, /^tables\.[^.]+/, /^occupations\.\*\.tracks\.[^.]+/,
     /^homes\.(kinds\.\*|zones\.\*)\.rooms\.\*\.images\.[^.]+/, /^cast\.examples\.\*\.bedroom\.images\.[^.]+/, /^actions\.\*\.bgs\.[^.]+/, /^actions\.\*\.bgAt\.[^.]+/];
-const norm = (p) => { let s = p.replace(/\.\d+(?=\.|$)/g, '.*'); for (const re of DYNAMIC) s = s.replace(re, m => m.replace(/[^.]+$/, '*')); return s; };
+const normed = new Map();   // the same few thousand paths come back in every one of the creator's drawings
+const norm = (p) => { let n = normed.get(p); if (n === undefined) normed.set(p, n = norm1(p)); return n; };
+const norm1 = (p) => { let s = p.replace(/\.\d+(?=\.|$)/g, '.*'); for (const re of DYNAMIC) s = s.replace(re, m => m.replace(/[^.]+$/, '*')); return s; };
 const leaves = (o, at = '') => (o === null || typeof o !== 'object' ? [at] : Array.isArray(o) ? o.flatMap((x, i) => leaves(x, `${at}.${i}`)) : Object.keys(o).length ? Object.entries(o).flatMap(([k, v]) => leaves(v, at ? `${at}.${k}` : k)) : [at]);
 
 // Fields edited by the creator's own tools rather than a form field (and why).
@@ -92,11 +95,23 @@ for (const id of ['modern', 'urban', 'medieval', 'house', 'tokyo']) {
     cw.CW.w = structuredClone(w);
     const shown = new Set();
     // (a Remove, move or Add button names a whole item or list: it doesn't make the fields inside editable)
-    const grab = () => { for (const m of cw.creatorHtml().matchAll(/<[^<>]*data-path="([^"]+)"[^<>]*>/g)) if (!/data-act="cw-(del|move|add)"/.test(m[0])) shown.add(norm(m[1])); };
+    // a drawing already scanned adds nothing new (selecting another tab's item leaves this tab's drawing as it was)
+    const seen = new Set();
+    const grab = () => {
+        const html = cw.creatorHtml(), h = createHash('sha1').update(html).digest('hex'); if (seen.has(h)) return h; seen.add(h);
+        for (const m of html.matchAll(/<[^<>]*data-path="([^"]+)"[^<>]*>/g)) if (!/data-act="cw-(del|move|add)"/.test(m[0])) shown.add(norm(m[1]));
+        return h;
+    };
     const lists = { needs: 'statuses', actions: 'actions', jobs: 'occupations', zones: 'homes.zones', origins: 'catalogs.origins', people: 'cast.examples', lore: 'lore', courses: 'catalogs.courses', shop: 'catalogs.shop', fixtures: 'homes.fixtures', chall: 'collection.halls', cslot: 'collection.slots', mup: 'collection.museum.upgrades', cdig: 'collection.digs', expenses: 'homes.expenses', breakables: 'homes.breakables', rattr: 'rpg.attributes', rskill: 'rpg.skills', rclass: 'rpg.classes', rschool: 'rpg.schools', rspell: 'rpg.spells', rtitle: 'rpg.titles', rfoe: 'rpg.bestiary', festival: 'festivals', cevent: 'cityEvents', hobby: 'hobbies', pet: 'pets', god: 'realm.pantheon', faction: 'factions', inst: 'institutions', rtal: 'rpg.talents', good: 'goods', recipe: 'recipes', tower: 'towers', blade: 'blades', crop: 'crops', biz: 'businesses', sky: 'skies.events', hazard: 'skies.hazards', goal: 'goals.add', reward: 'rewards.add', skill: 'skills', story: 'stories', keep: 'keepsakes', start: 'starts', venture: 'ventures', 'photo-clients': 'photo.clients', 'photo-briefs': 'photo.briefs', 'photo-books': 'photo.books', studios: 'homes.studios', igenre: 'industry.genres', ilabel: 'industry.labels', iset: 'industry.sets', iroster: 'industry.roster' };
     for (const tab of ['general', 'features', 'needs', 'maps', 'homes', 'actions', 'jobs', 'photo', 'industry', 'goals', 'business', 'courses', 'shop', 'collection', 'words', 'character', 'rpg', 'customs', 'realm', 'economy', 'people', 'lore', 'books']) {
         cw.CW.tab = tab; grab();
-        for (const [key, p] of Object.entries(lists)) { const n = (p.split('.').reduce((o, k) => o?.[k], cw.CW.w) ?? []).length; for (let i = 0; i < n; i++) { cw.CW.sel[key] = i; grab(); } cw.CW.sel[key] = 0; }
+        // a list this tab doesn't draw: its second item gives the same drawing as its first, so the rest are skipped
+        // (Tokyo has ~3,000 items in these lists: walking them all on every tab was ~70,000 drawings)
+        for (const [key, p] of Object.entries(lists)) {
+            const n = (p.split('.').reduce((o, k) => o?.[k], cw.CW.w) ?? []).length;
+            if (n) { cw.CW.sel[key] = 0; const first = grab(); if (n > 1) { cw.CW.sel[key] = 1; if (grab() !== first) for (let i = 2; i < n; i++) { cw.CW.sel[key] = i; grab(); } } }
+            cw.CW.sel[key] = 0;
+        }
         for (const r of Object.keys(cw.CW.w.cast.routineTemplates)) { cw.CW.sel.routine = r; grab(); }
         // each job's work events, its tracks and theirs (an event's form opens below its list)
         if (tab === 'jobs') for (let i = 0; i < cw.CW.w.occupations.length; i++) {

@@ -1,16 +1,20 @@
 // Test environment: runs Mundi's compiled engine in Node. SillyTavern's modules are replaced by empty stubs and the
-// browser by a few globals; `stage(root)` copies a build (dist + worlds) into a fake SillyTavern tree.
+// browser by a few globals; `stage(root)` puts a build (dist copied, worlds linked) into a fake SillyTavern tree.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
 export function stage(root, tag = 'cur') {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), `mundi-${tag}-`));
-    process.on('exit', () => fs.rmSync(base, { recursive: true, force: true }));
     const scripts = path.join(base, 'public', 'scripts');
     const ext = path.join(scripts, 'extensions', 'third-party', 'Mundi');
+    const worlds = path.join(ext, 'worlds');
+    // the link goes first, so deleting the copy can never reach into the real worlds/
+    process.on('exit', () => { try { fs.unlinkSync(worlds); } catch {} fs.rmSync(base, { recursive: true, force: true }); });
     fs.mkdirSync(ext, { recursive: true });
-    for (const d of ['dist', 'worlds']) fs.cpSync(path.join(root, d), path.join(ext, d), { recursive: true });
+    fs.cpSync(path.join(root, 'dist'), path.join(ext, 'dist'), { recursive: true });   // stubs are written next to it
+    // worlds/ is only read, and copying its pictures took most of each test's time (a junction needs no admin on Windows)
+    fs.symlinkSync(path.resolve(root, 'worlds'), worlds, 'junction');
     // every SillyTavern module the build imports gets a stub with the same names
     const mods = new Map();
     const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (p.endsWith('.js')) scan(fs.readFileSync(p, 'utf8')); } };
