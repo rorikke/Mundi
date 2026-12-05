@@ -1714,6 +1714,7 @@ const DICT = {
     "Sure, see you there!": "Claro, te vejo lá!",
     "{0} invited {u} to {1}, and {u} said yes.": "{0} convidou {u} para {1}, e {u} disse sim.",
     "It is in your calendar.": "Está no seu calendário.",
+    "It is too late for that now.": "Agora já é tarde para isso.",
     "Sorry, I can't make it this time.": "Desculpa, não vou conseguir desta vez.",
     "Bought!": "Comprado!",
     "The house knows: party on!": "A casa já sabe: tem festa!",

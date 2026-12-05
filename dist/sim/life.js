@@ -237,6 +237,9 @@ onDay.push((g, w) => {
     social(g).feel = feelingsOf(g).filter(f => f.until > nowAbs(g));
     return out;
 });
+// (an invitation whose time came before you could answer it is let go: nobody's fault)
+onHour.push(g => { const inv = pendingInvite(g); if (inv && inv.from <= nowAbs(g))
+    clearInvite(g); return []; });
 onHour.push((g, w) => maybeInvite(g, w));
 // How the player looks, for the AI.
 export const physiqueLine = (g) => { const f = life(g).fitness; return f >= 70 ? '{{user}} is visibly fit and athletic.' : f >= 40 ? '{{user}} is in good shape.' : ''; };

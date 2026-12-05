@@ -24,8 +24,22 @@ export function toNextPeriod(w, minutes) {
     return (next ? next.from : 1440 + w.time.periods[0].from) - minutes;
 }
 // Other systems hook in (hooks.ts): once per game hour, and once per new day (breakdowns, invitations, goals…).
+// Where the time passing now ends (a shift, a night, a trip): what hourly rules plan on the way, like an invitation
+// texted in the middle of a shift, is for after it, when you can answer.
+let runsTo = 0;
+export const busyUntil = () => runsTo;
 // Moves time forward. Returns the messages the world's rules produced (rent, passing out…).
 export function advance(g, w, mins) {
+    const prev = runsTo;
+    runsTo = Math.max(prev, nowAbs(g) + Math.max(0, mins));
+    try {
+        return passTime(g, w, mins);
+    }
+    finally {
+        runsTo = prev;
+    }
+}
+function passTime(g, w, mins) {
     const out = [];
     // (homerooms) the room you were in belongs to the home you were at: once you're elsewhere, it's gone, so coming
     // back starts at the entry (sim/homerooms.ts reads it the same way)

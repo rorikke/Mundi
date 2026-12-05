@@ -214,6 +214,8 @@ onDay.push((g, w) => {
     (social(g) as any).feel = feelingsOf(g).filter(f => f.until > nowAbs(g));
     return out;
 });
+// (an invitation whose time came before you could answer it is let go: nobody's fault)
+onHour.push(g => { const inv = pendingInvite(g); if (inv && inv.from <= nowAbs(g)) clearInvite(g); return []; });
 onHour.push((g, w) => maybeInvite(g, w));
 
 // How the player looks, for the AI.

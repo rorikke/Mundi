@@ -10,6 +10,7 @@ import { personNamed } from './when.js';
 import { romanceBlocked } from './family.js';
 import { CRUSH } from './romance.js';
 import { note } from './facts.js';
+import { busyUntil } from './time.js';
 import { aiLangName } from '../core/i18n.js';
 import { hm, weekday } from './time.js';
 import { placeOf, isHome } from './places.js';
@@ -54,8 +55,10 @@ export function mayInvite(g, avatar) {
 }
 const MEET_LENGTH = 120; // a plan's two hours (sim/plans.ts)
 /** The time to invite you for: the first half hour from `from` (to `latest`, 22:00 that day by default) when neither
- *  you nor they are at work during the two hours of the plan (your shift; their shift or work hours). Null: none. */
+ *  you nor they are at work during the two hours of the plan (your shift; their shift or work hours), and at least
+ *  an hour after what you're in the middle of (sim/time.ts busyUntil). Null: none. */
 export function freeToMeet(g, w, avatar, from, latest = Math.floor(from / 1440) * 1440 + 22 * 60) {
+    from = Math.max(from, busyUntil() > nowAbs(g) ? busyUntil() + 60 : 0);
     const r = g.cast[avatar], j = g.player.job, o = systemOn(w, 'jobs') ? jobDef(w, j?.id) : null;
     const youWork = (a, b) => !!o && [Math.floor(a / 1440) - 1, Math.floor(a / 1440)].some(d => {
         const s = shiftOn(g, w, o, d);

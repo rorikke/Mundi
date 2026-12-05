@@ -201,6 +201,7 @@ Object.assign(ACT, {
     'inv-yes': async () => {
         const g = game(); const w = g && getWorld(g.world); const inv = g && pendingInvite(g);
         if (!g || !w || !inv) return;
+        if (inv.from <= nowAbs(g)) { clearInvite(g); saveGame(); toast('It is too late for that now.', 'info'); notify(); return; }
         const r = g.cast[inv.avatar];
         add(g, inv.avatar, inv.place, inv.from, inv.kind);
         (social(g).threads[inv.avatar] ??= []).push({ me: true, text: 'Sure, see you there!', at: nowAbs(g) });
