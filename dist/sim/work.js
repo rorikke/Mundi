@@ -880,7 +880,7 @@ export function workShift(g, w, mode = 'normal', hours) {
         out.push(...addPerf(g, w, rules.gentle ? Math.max(0, perf) : perf));
         if (!g.player.job)
             return out; // fired
-        rollWorkEvent(g, w, o);
+        rollWorkEvent(g, w, o, overtime);
     }
     // (night bars) a shift at a bar is a night: who came, its earning lines, a patron's moment (sim/nightwork.ts)
     for (const f of shiftEnds) {
@@ -954,8 +954,9 @@ function namedEvent(g, e, who) {
 }
 const choiceOk = (g, w, o, c, i) => choiceOpen(g, w, c, jobPlace(g, o), `workc|${o.id}|${i}`);
 // After a shift, now and then (as often as the work rules say): one of the job's events whose condition holds, or the
-// boss asking for overtime. It waits for your choice on the work screen.
-export function rollWorkEvent(g, w, o) {
+// boss asking for overtime (not after an overtime shift: you were already staying longer). It waits for your choice on
+// the work screen.
+export function rollWorkEvent(g, w, o, overtime = false) {
     const j = jobOf(g);
     const chance = workRules(g, w).events;
     delete j.event;
@@ -978,7 +979,7 @@ export function rollWorkEvent(g, w, o) {
         }
         return false;
     });
-    if (o.overtime && Math.random() < (ready.length ? 0.3 : 0.6)) {
+    if (o.overtime && !overtime && Math.random() < (ready.length ? 0.3 : 0.6)) {
         j.event = { id: OVERTIME_ASK.id, day: g.day };
         return;
     }

@@ -766,7 +766,7 @@ export function workShift(g: Save, w: WorldDef, mode: WorkMode = 'normal', hours
         if (mode === 'easy' && !rules.gentle && Math.random() < 0.25) { perf -= 3; out.push('Your boss noticed you were slacking.'); }
         out.push(...addPerf(g, w, rules.gentle ? Math.max(0, perf) : perf));
         if (!g.player.job) return out;   // fired
-        rollWorkEvent(g, w, o);
+        rollWorkEvent(g, w, o, overtime);
     }
     // (night bars) a shift at a bar is a night: who came, its earning lines, a patron's moment (sim/nightwork.ts)
     for (const f of shiftEnds) { out.push(...f(g, w, o, h)); if (!g.player.job) return out; }
@@ -818,8 +818,9 @@ function namedEvent(g: Save, e: WorkEvent, who: string | undefined): WorkEvent {
 }
 const choiceOk = (g: Save, w: WorldDef, o: Occupation, c: WorkChoice, i: number) => choiceOpen(g, w, c, jobPlace(g, o), `workc|${o.id}|${i}`);
 // After a shift, now and then (as often as the work rules say): one of the job's events whose condition holds, or the
-// boss asking for overtime. It waits for your choice on the work screen.
-export function rollWorkEvent(g: Save, w: WorldDef, o: Occupation) {
+// boss asking for overtime (not after an overtime shift: you were already staying longer). It waits for your choice on
+// the work screen.
+export function rollWorkEvent(g: Save, w: WorldDef, o: Occupation, overtime = false) {
     const j = jobOf(g)!; const chance = workRules(g, w).events;
     delete j.event;
     if (Math.random() >= chance) return;
@@ -833,7 +834,7 @@ export function rollWorkEvent(g: Save, w: WorldDef, o: Occupation) {
         if (e.from.fallback && Math.random() < Math.max(0, Math.min(1, e.from.odds ?? 0.5))) { who.set(e.id, ''); return true; }
         return false;
     });
-    if (o.overtime && Math.random() < (ready.length ? 0.3 : 0.6)) { j.event = { id: OVERTIME_ASK.id, day: g.day }; return; }
+    if (o.overtime && !overtime && Math.random() < (ready.length ? 0.3 : 0.6)) { j.event = { id: OVERTIME_ASK.id, day: g.day }; return; }
     // (business) a step a rank's gate asks for (an event with a `title`: the nomination) comes before the everyday ones
     const gate = ready.filter(e => e.title), pool = gate.length ? gate : ready;
     if (pool.length) { const e = pool[Math.floor(Math.random() * pool.length)]; j.event = { id: e.id, day: g.day }; if (who.has(e.id)) j.event.who = who.get(e.id); }
