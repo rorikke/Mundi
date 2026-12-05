@@ -1,11 +1,12 @@
 // An action played out in the scene (E14.6), on the screen: starting it from the things to do, the row that shows it
-// going on (click it to finish now), the clock's step with each line you send, and finishing it before you leave,
+// going on (click it to finish now), the clock moving with each line you send (as talk does), and finishing it before you leave,
 // sleep or do something else. What it does is in sim/actions.ts.
 import { esc, game, toast, notify, saveGame } from '../core/store.js';
 import { getWorld } from '../core/world.js';
 import { ACT } from './reg.js';
 import { sceneAct, sceneActLeft, startSceneAction, sceneActStep, finishSceneAction } from '../sim/actions.js';
 import { fpOf } from '../sim/msglog.js';
+import { actionLineMinutes } from '../sim/chattime.js';
 import { refreshPrompt } from '../sim/prompt.js';
 import { syncScene } from '../sim/game.js';
 import { runPlans } from './plans.js';
@@ -18,7 +19,7 @@ export async function startInScene(g, w, a) {
     if (act.priv?.stop)
         finishSceneAction(g, w); // (adult) a private action a check stopped ends at once with that
     else
-        toast(`${a.label}${act.with.length ? ` with ${names(g, act.with)}` : ''}: it plays out here, about ${a.minutes} min. Keep talking; it ends when its time is up.`, 'info');
+        toast(`${a.label}${act.with.length ? ` with ${names(g, act.with)}` : ''}: it plays out here, about ${a.minutes} min. Keep talking; finish it when you're done.`, 'info');
     saveGame();
     refreshPrompt(); // the scene's focus
     notify();
@@ -33,14 +34,15 @@ export function sceneActRow(g, w) {
     const left = sceneActLeft(g);
     return `<button class="mh-act mh-glass is-quest" data-act="act-finish" title="Finish it now (the rest of its time passes)"><i>${esc(act.a.icon ?? '⏳')}</i><b>${esc(act.a.label)}</b><small>Going on${act.with.length ? ` · with <span data-notr>${esc(names(g, act.with))}</span>` : ''} · about ${esc(String(left))} min left · Finish now</small></button>`;
 }
-/** A line you sent (SillyTavern's MESSAGE_SENT): the clock of the action going on moves one step, and it may end
+/** A line you sent (SillyTavern's MESSAGE_SENT): the clock of the action going on moves by the line's talk minutes
+ *  (none with talk time off), and it may end
  *  (then the reply tells how). Returns whether anything changed. */
 export async function sceneActTick(m) {
     const g = game();
     const w = g && getWorld(g.world);
     if (!g || !w || !sceneAct(g))
         return false;
-    const r = sceneActStep(g, w, fpOf(m));
+    const r = sceneActStep(g, w, fpOf(m), actionLineMinutes(g, m));
     if (!r)
         return false;
     runPlans();

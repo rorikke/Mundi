@@ -26,7 +26,7 @@ export function chatMinutes(g, words) {
 }
 const wordsOf = (text) => (text.match(/\S+/g) ?? []).length;
 // Talking moves the clock only in the scene, with the clock off (a running clock already moves) and no action going on
-// (it moves its own clock with each line, sim/actions.ts).
+// (a line then moves the action's clock instead, by the same minutes: `actionLineMinutes`).
 const counts = (g) => perMessage(g) && clockMode(g) !== 'live' && state.view === 'scene' && !sceneAct(g);
 let pending = 0;
 // lines Mundi sends for you that already spent their time (an action you did: map.ts), not counted as talk
@@ -54,6 +54,16 @@ export function chatSent(g, m) {
     pending += n;
     saveGame();
     return n;
+}
+/** A line you sent while an action plays out in the scene: the minutes it moves the action's clock, the same as talk
+ *  (none with talk time off, the live clock, or a line Mundi sent for you). They pass at once (sim/actions.ts). */
+export function actionLineMinutes(g, m) {
+    const own = done.indexOf(textOf(m));
+    if (own >= 0) {
+        done.splice(own, 1);
+        return 0;
+    }
+    return perMessage(g) && clockMode(g) !== 'live' ? chatMinutes(g, wordsOf(textOf(m))) : 0;
 }
 /** The reply ended (or was stopped, or never came and you send again): the waiting minutes pass. Returns whether any did. */
 export async function chatSettle() {

@@ -3,7 +3,8 @@
 // it leaves, the time together with whoever is with you, the fact that's remembered, and a line telling the AI what
 // just happened. ui/map.ts runs it once the waiting screen is done; the tests run it as is.
 // (E14.6) An action can also be played out in the scene: it starts at once (price and needs), becomes the scene's
-// focus while the clock runs (a step with each line you send, or the live clock), and ends once its time is up, with
+// focus while the clock runs (each line you send is worth its talk minutes, or the live clock), and ends once its time
+// is up or you finish it, with
 // the same results; its time passes once, whatever moved the clock. ui/sceneact.ts is its screen side.
 import { nowAbs, toast, clockMode, adultOn, type Save } from '../core/store.js';
 import { isScenario, systemOn, type WorldDef, type ActionDef, type ActionOutcome, type RollOutcome } from '../core/world.js';
@@ -183,9 +184,8 @@ export interface SceneAct { a: ActionDef; place: string; start: number; until: n
     /** (adult) a private action's check, kept for its result; `priv.stop`: it didn't play (it ends at once with that) */
     priv?: PrivateCtx }
 export const sceneAct = (g: Save): SceneAct | undefined => (g as any).act ?? undefined;
-// `min`: the shortest action a world's `scene.actions` plays out (a ten-minute omikuji is just done); `lines`: about
-// how many of your lines it lasts; `step`: the clock moves in steps of this many minutes.
-export const SCENE_ACT = { min: 20, lines: 3, step: 5 };
+// `min`: the shortest action a world's `scene.actions` plays out (a ten-minute omikuji is just done).
+export const SCENE_ACT = { min: 20 };
 
 /** Is this action played out in the scene? Its own `scene`, else the world's `scene.actions` when it takes a while and
  *  someone is with you (sim/social.ts: who came along, a plan, the one you've just been talking with; people who are
@@ -215,17 +215,15 @@ export function startSceneAction(g: Save, w: WorldDef, a: ActionDef, rnd = Math.
 
 /** Minutes left of the action going on. */
 export const sceneActLeft = (g: Save) => { const act = sceneAct(g); return act ? Math.max(0, act.until - nowAbs(g)) : 0; };
-// How far one of your lines moves its clock: its time over about `lines` lines, in whole steps.
-export const stepOf = (a: ActionDef) => Math.max(SCENE_ACT.step, Math.round(a.minutes / SCENE_ACT.lines / SCENE_ACT.step) * SCENE_ACT.step);
-
-/** A line you sent while the action goes on (`fp`: its fingerprint): the clock moves one step (never past the
- *  action's end, and not with the live clock, which runs by itself), and once its time is up it ends. A line already
- *  counted moves nothing. Returns what the clock brought and how it ended, if it did. */
-export function sceneActStep(g: Save, w: WorldDef, fp = '', rnd = Math.random): { lines: string[]; done: ActionDone | null } | null {
+/** A line you sent while the action goes on (`fp`: its fingerprint, `mins`: what the line is worth as talk,
+ *  sim/chattime.ts, 0 with talk time off): the clock moves that much (never past the action's end, and not with the
+ *  live clock, which runs by itself), and once its time is up it ends. A line already counted moves nothing. Returns
+ *  what the clock brought and how it ended, if it did. */
+export function sceneActStep(g: Save, w: WorldDef, fp = '', mins = 0, rnd = Math.random): { lines: string[]; done: ActionDone | null } | null {
     const act = sceneAct(g);
     if (!act || g.player.loc !== act.place || (fp && act.lines.includes(fp))) return null;
     if (fp) act.lines.push(fp);
-    const n = clockMode(g) === 'live' ? 0 : Math.min(stepOf(act.a), sceneActLeft(g));
+    const n = clockMode(g) === 'live' ? 0 : Math.min(Math.max(0, mins), sceneActLeft(g));
     const lines = n > 0 ? advance(g, w, n) : [];
     lines.forEach(m => toast(m, 'warn'));
     const done = sceneAct(g) === act && nowAbs(g) >= act.until ? finishSceneAction(g, w, { rnd }) : null;
