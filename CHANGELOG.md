@@ -1,5 +1,52 @@
 # Changelog
 
+## 1.4.1 · 2026-12-07
+
+Small changes after 1.4.0: plans agreed in conversation become real plans, invitations that wait for your shift to
+end, bar requests you can move, degree finals as a sitting, and long stretches of time that pass faster. **Your saves
+move to format 12** (a backup is kept): a friend's secret whose telling hadn't been played yet is unknown again until
+it's told.
+
+### Plans and invitations
+
+- **Meet-ups agreed in the chat become real plans,** right after the reply that agrees them: the engine reads the last
+  messages for who, where and when, and makes the plan at once. A reply swiped or edited away takes its plan with it,
+  and a plan the engine refuses is told to the scene, so the character takes it back. The scene's verdict still
+  catches what this misses when it ends.
+- **"Tomorrow evening" or just "Sunday"** is made at the first hour that suits the person, and the notice and the
+  scene say which. One reply can make several plans, and a plan agreed with no clear day shows a notice.
+- **Someone close enough may skip work for a plan,** once a week, and the scene is told when the people you're with
+  work today and tomorrow.
+- **Inviting someone who is in your scene** (Invite on the phone's plan form, or Ask them in person) asks them there:
+  your invitation goes into the chat with whether it fits their day, and they say yes, no, or offer another time or
+  place.
+- **Invitations texted during a shift** or another long stretch are for after it, and one whose time passed before you
+  could answer goes away without hurting the friendship.
+- **A friend's secret is learned** once the scene where they tell it is played, not when they decide to tell it.
+
+### Work and the night bars
+
+- **Bar requests show their day,** who asked, when they're done and what they pay in the Tonight panel, and can be
+  moved to another day that fits or given up (for as much loyalty as refusing, less than missing it). Offers say how
+  long they stay open and are taken on a day you pick; booking a day off or calling in sick over a booked request warns
+  you, and shift requests are no longer offered on a day off.
+- **Emi stays at Honey Drop:** her counter storyline has her take Kuroda's area manager job to fit nail school, and it
+  comes to its deciding scene. A storyline's last stage can say how many days it lasts at most (shown in the World
+  creator); Emi's counter, Kurenai's frame and Saki's door last two weeks, so a job you keep no longer holds them up.
+- **The boss no longer asks you to stay longer** after you've worked overtime.
+
+### Smaller things
+
+- **Degree finals are a 3-hour sitting** at the school in the term's last days, starting between 9:00 and 17:00, with a
+  window showing each module's roll and score. Classes end before finals week, and a final not sat counts nothing.
+- **An action played out in the scene** follows the "messages pass time" setting: each line is worth its talk minutes,
+  and with the setting off the clock waits until you finish it (before, each line moved it by about a third of the
+  action's time).
+- **Long stretches of time pass faster,** with nothing playing differently.
+- A life goal with a long step on the Today card is cut short with an ellipsis instead of making the card scroll
+  sideways.
+- Everything new in Portuguese and Spanish.
+
 ## 1.4.0 · 2026-12-01
 
 Tokyo's night bars as careers, a way into photography without a job, and a few things that sit better: the Calendar's
